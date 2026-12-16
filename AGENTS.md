@@ -72,3 +72,8 @@ The Jade desktop application, written in Rust. It is one of the repositories of 
 
 - Before finishing a change, run the formatter, the linter and the tests through devenv. Checks must pass without warnings.
 - Do not commit or push unless the person asks.
+
+## Commits
+
+- Write commit messages as Conventional Commits: `<type>(<scope>): <summary>`, with a type such as `feat`, `fix`, `docs` or `chore`. Start the summary with a capital letter.
+- When a commit carries out a record of the planning database (`Database/` in the Jade workspace), put the record's identifier in the scope: `feat(T-0012): Sign in with a passkey`, `chore(D-0005): Install the humanizer skill`. Use the task when there is one, and otherwise the decision, refinement or epic that the change carries out. Leave the scope out when no record applies.
