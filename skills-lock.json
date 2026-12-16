@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "humanizer": {
+      "commit": "a7d8ee075f06e624024beac0d4485b179a5e16ab",
+      "computedHash": "5b1f74c933f91161808a82179bbd2b93b2d352c7275ca04e74bd4d691651a6ab",
+      "skillPath": "SKILL.md",
+      "source": "blader/humanizer",
+      "sourceType": "github"
+    },
+    "rust-code-review": {
+      "commit": "0727a45244caa460be11d2c446e9b79a518bd8c4",
+      "computedHash": "d27f54cf44ff18877c9d6cf7a4367ac5b715e21d87da8664aec87909c13bfe65",
+      "skillPath": ".codex/skills/rust-code-review/SKILL.md",
+      "source": "apollographql/rust-best-practices",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

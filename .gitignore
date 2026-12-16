@@ -3,3 +3,8 @@
 .direnv/
 .claude/settings.local.json
 result
+/.editorconfig
+/.rustfmt.toml
+/.mcp.json
+/.claude/skills/
+/.claude/settings.json

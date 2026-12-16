@@ -1,8 +1,6 @@
-#!/usr/bin/env bash
 # WorktreeRemove hook: removes a git twig worktree only when nothing would be lost.
 # Refuses (exit 1, directory kept) on uncommitted, untracked or ignored files, or commits
-# not pushed. Devenv and direnv caches are ignored by this check. Branches are kept.
-set -euo pipefail
+# not pushed. Devenv caches and devenv-generated files are ignored by this check. Branches are kept.
 
 base_branch="main"
 
@@ -22,7 +20,7 @@ common_directory="$(git -C "$worktree_path" rev-parse --path-format=absolute --g
 repository_path="$(dirname "$common_directory")"
 
 unexpected_entries="$(git -C "$worktree_path" status --porcelain --ignored=matching \
-  | grep -v -E '^!! (\.devenv/|\.devenv\.flake\.nix|\.direnv/)$' || true)"
+  | grep -v -E '^!! (\.devenv/|\.devenv\.flake\.nix|\.direnv/|\.editorconfig|\.rustfmt\.toml|\.mcp\.json|\.claude/settings\.json|\.claude/skills/)$' || true)"
 if [[ -n "$unexpected_entries" ]]; then
   fail "$worktree_path has uncommitted, untracked or ignored files:
 $unexpected_entries"
