@@ -57,11 +57,11 @@
     "jade": {
       "flake": false,
       "locked": {
-        "lastModified": 1797455803,
-        "narHash": "sha256-IkPJoFcqAktZO7bcbVSW/eAnt5zVYrz0d6c3X5UGtLI=",
+        "lastModified": 1797456434,
+        "narHash": "sha256-BGMkI2loBqON03aVdjmdYnzVTRbMeSem9tzep7ddxvY=",
         "owner": "JadeCommunity",
         "repo": "Nix",
-        "rev": "e0203c142dfa05873c74d92724850dc04065cb45",
+        "rev": "ffd9cc5abd0772fc2401d54c938b714d1b9ae3df",
         "type": "github"
       },
       "original": {

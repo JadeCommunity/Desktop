@@ -28,6 +28,7 @@ The Jade desktop application, written in Rust. It is one of the repositories of 
 
 ## Rust
 
+- Run Cargo through cargo gc: `cargo gc build`, `cargo gc test`, `cargo gc clippy`, and so on. It removes the build artefacts that no recent build used, and `.cargo/config.toml` caps each profile directory at 20G. Do not run `cargo clean` to free space.
 - Load the rust-best-practices skill (`.claude/skills/rust-best-practices`, from https://github.com/apollographql/skills) before writing or reviewing Rust.
 - Use idiomatic Rust: `Result` and the `?` operator for errors, `thiserror` for library error types, iterators instead of index loops, and explicit lifetimes only where elision does not apply.
 - The toolchain is stable, with a nightly rustfmt for the unstable options in `.rustfmt.toml`, such as `imports_granularity`. Format with `cargo fmt`; clippy runs as a git hook.

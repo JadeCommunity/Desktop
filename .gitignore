@@ -10,3 +10,4 @@ result
 /.claude/settings.json
 /.pre-commit-config.yaml
 /target
+/.cargo/config.toml
