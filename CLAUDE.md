@@ -32,6 +32,22 @@ The Jade desktop application, written in Rust. It is one of the repositories of 
 - Load the rust-best-practices skill (`.claude/skills/rust-best-practices`, from https://github.com/apollographql/skills) before writing or reviewing Rust.
 - Use idiomatic Rust: `Result` and the `?` operator for errors, `thiserror` for library error types, iterators instead of index loops, and explicit lifetimes only where elision does not apply.
 - The toolchain is stable, with a nightly rustfmt for the unstable options in `.rustfmt.toml`, such as `imports_granularity`. Format with `cargo fmt`; clippy runs as a git hook.
+- Configure lints in the root `Cargo.toml` of every workspace, and keep them exactly like this:
+
+  ```toml
+  [workspace.lints.clippy]
+  needless_return = "allow"
+
+  nursery = { level = "warn", priority = -1 }
+  pedantic = { level = "warn", priority = -1 }
+
+  [workspace.lints.rust]
+  unsafe_code = "forbid"
+  ```
+
+- Every member crate opts in with `[lints] workspace = true` in its own `Cargo.toml`. Without it the workspace lints do not apply, and Cargo warns `missing [lints] to inherit [workspace.lints]`. Check for that warning and fix it.
+- Do not write `unsafe` code. `unsafe_code` is forbidden, so the build fails on any `unsafe` block. Ask before adding a dependency or a change that needs `unsafe`.
+- Fix `pedantic` and `nursery` warnings instead of allowing them. The clippy git hook denies warnings, so these lints block commits. If one must be allowed, put a narrow `#[allow(clippy::...)]` on the item, with a comment that says why. Do not allow a lint for a whole crate without asking.
 
 ## Layout
 
