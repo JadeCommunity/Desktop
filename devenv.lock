@@ -17,14 +17,51 @@
         "type": "github"
       }
     },
+    "flake-compat": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1767039857,
+        "narHash": "sha256-vNpUSpF5Nuw8xvDLj2KCwwksIbjua2LZCqhV1LNRDns=",
+        "owner": "NixOS",
+        "repo": "flake-compat",
+        "rev": "5edf11c44bc78a0d334f6334cdaf7d60d732daab",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "flake-compat",
+        "type": "github"
+      }
+    },
+    "git-hooks": {
+      "inputs": {
+        "flake-compat": "flake-compat",
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796777749,
+        "narHash": "sha256-qcyNjaO/v0malsq7dh6Q8xyRVg1Q5GuRKPokD8iQVCM=",
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "rev": "98ad280009bf252197b1ea9f47830b1792c48659",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cachix",
+        "repo": "git-hooks.nix",
+        "type": "github"
+      }
+    },
     "jade": {
       "flake": false,
       "locked": {
-        "lastModified": 1797453080,
-        "narHash": "sha256-IME+TQ1ODOzMXkoQqat4SdpI5jDADe4ophwwY+KZFM8=",
+        "lastModified": 1797454948,
+        "narHash": "sha256-rYIaxnN4szAilFZIYqVmAL9dj1qjre1+IAaMxiDE3xc=",
         "owner": "JadeCommunity",
         "repo": "Nix",
-        "rev": "e1d1f9c293074d45ebdab52a1fa4c4f26d915c9c",
+        "rev": "61e8e5acc348e2f8e0f1b6cf7efb4336107810a1",
         "type": "github"
       },
       "original": {
@@ -72,8 +109,30 @@
     "root": {
       "inputs": {
         "devenv": "devenv",
+        "git-hooks": "git-hooks",
         "jade": "jade",
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "rust-overlay": "rust-overlay"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797427257,
+        "narHash": "sha256-aJDw22pKz/G37ccUC6a38gSKImWBa9qIQmrRWjXcmmI=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "5c68049ceaec8a437a9b51c325e2f6fd40dedd94",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
       }
     }
   },

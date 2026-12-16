@@ -8,3 +8,4 @@ result
 /.mcp.json
 /.claude/skills/
 /.claude/settings.json
+/.pre-commit-config.yaml
