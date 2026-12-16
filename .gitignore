@@ -1,13 +1,12 @@
 .devenv/
 .devenv.flake.nix
 .direnv/
-.claude/settings.local.json
 result
 /.editorconfig
 /.rustfmt.toml
-/.mcp.json
-/.claude/skills/
-/.claude/settings.json
 /.pre-commit-config.yaml
+/.pi/mcp.json
+/.pi/extensions/
+/.agents/skills/
 /target
 /.cargo/config.toml
