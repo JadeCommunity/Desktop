@@ -17,6 +17,22 @@
         "type": "github"
       }
     },
+    "jade": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797453080,
+        "narHash": "sha256-IME+TQ1ODOzMXkoQqat4SdpI5jDADe4ophwwY+KZFM8=",
+        "owner": "JadeCommunity",
+        "repo": "Nix",
+        "rev": "e1d1f9c293074d45ebdab52a1fa4c4f26d915c9c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "JadeCommunity",
+        "repo": "Nix",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "inputs": {
         "nixpkgs-src": "nixpkgs-src"
@@ -56,6 +72,7 @@
     "root": {
       "inputs": {
         "devenv": "devenv",
+        "jade": "jade",
         "nixpkgs": "nixpkgs"
       }
     }

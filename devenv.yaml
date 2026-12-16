@@ -1,0 +1,6 @@
+inputs:
+  jade:
+    url: github:JadeCommunity/Nix
+    flake: false
+imports:
+  - jade/profiles/rust

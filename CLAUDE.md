@@ -1,6 +1,6 @@
 # Desktop
 
-The Jade desktop application, written in Rust. It is one of the five repositories of the Jade workspace. The workspace rules are in `../CLAUDE.md`.
+The Jade desktop application, written in Rust. It is one of the repositories of the Jade workspace. The workspace rules are in `../CLAUDE.md`.
 
 ## Language
 
@@ -41,7 +41,7 @@ The Jade desktop application, written in Rust. It is one of the five repositorie
 
 - Run project tools through devenv: `devenv shell -- <command>`, or `devenv tasks run <task>` for reusable commands.
 - Reusable commands are devenv tasks (decision D-0008 in the Jade planning database). Do not add another task runner or package manager.
-- Generated files (`.editorconfig`, `.rustfmt.toml`, `.mcp.json`, `.claude/settings.json`, `.claude/skills/`) come from `devenv.nix`. Change `devenv.nix`, not the generated files. They are ignored by git.
+- Generated files (`.editorconfig`, `.rustfmt.toml`, `.mcp.json`, `.claude/settings.json`, `.claude/skills/`) come from the profile that `devenv.yaml` imports from the Nix repository (`github:JadeCommunity/Nix`). Change the profile there, not the generated files. They are ignored by git.
 - Skills are installed by devenv tasks with `bunx skills add`. Their versions are pinned in `skills-lock.json`, which is committed.
 
 ## Worktrees
