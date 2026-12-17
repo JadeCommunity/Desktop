@@ -43,6 +43,11 @@ impl IdempotencyStore {
 		return Self { entries: Mutex::new(Entries::default()), capacity: capacity.max(1) };
 	}
 
+	#[cfg(test)]
+	pub(super) fn len(&self) -> usize {
+		return self.entries.lock().unwrap_or_else(PoisonError::into_inner).by_key.len();
+	}
+
 	/// Runs `handler` unless `key` was seen before, and returns the first
 	/// result either way.
 	///
@@ -96,23 +101,28 @@ impl IdempotencyStore {
 		return Ok(receiver);
 	}
 
-	/// Forgets the oldest keys whose requests finished.
+	/// Forgets the oldest keys whose requests finished, wherever they are in
+	/// the order, until the store is within its capacity. A request that has
+	/// not finished stays, and it does not hold back the ones behind it.
 	fn evict(&self, entries: &mut Entries) {
-		while entries.by_key.len() > self.capacity {
-			let Some(oldest) = entries.oldest_first.front() else {
-				return;
-			};
+		let mut excess = entries.by_key.len().saturating_sub(self.capacity);
 
-			let finished = entries.by_key.get(oldest).is_none_or(|entry| entry.outcome.borrow().is_some());
-
-			if !finished {
-				return;
-			}
-
-			if let Some(oldest) = entries.oldest_first.pop_front() {
-				entries.by_key.remove(&oldest);
-			}
+		if excess == 0 {
+			return;
 		}
+
+		let Entries { by_key, oldest_first } = entries;
+
+		oldest_first.retain(|key| {
+			if excess == 0 || by_key.get(key).is_some_and(|entry| entry.outcome.borrow().is_none()) {
+				return true;
+			}
+
+			by_key.remove(key);
+			excess -= 1;
+
+			return false;
+		});
 	}
 }
 

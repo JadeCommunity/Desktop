@@ -12,6 +12,10 @@
 //! ```
 
 use std::fs;
+use std::fs::DirBuilder;
+use std::io::ErrorKind;
+use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -30,6 +34,10 @@ mod version;
 
 /// Name of the only profile in the first milestone (D-0036).
 pub const DEFAULT_PROFILE: &str = "Default";
+
+/// The mode of the state directory. The socket (D-0029), the logs and the
+/// profiles are inside it, and no other user has a reason to open it.
+pub const DIRECTORY_MODE: u32 = 0o700;
 
 /// How many copies made before a migration the host keeps (D-0046).
 pub const BACKUP_COUNT: usize = 3;
@@ -58,6 +66,9 @@ impl StateDirectory {
 	/// A directory of an older version is copied first, migrated step by step,
 	/// and then its version file is written. A newer directory is left alone.
 	///
+	/// The directory is private to the user (mode 0700), whether it is new or
+	/// already existed with a wider mode.
+	///
 	/// # Errors
 	///
 	/// Same as [`StateDirectory::open`].
@@ -70,6 +81,7 @@ impl StateDirectory {
 
 		match version::read(&path)? {
 			None => {
+				secure(&path)?;
 				create_layout(&path)?;
 				version::write(&path, current_version)?;
 			}
@@ -77,13 +89,17 @@ impl StateDirectory {
 				return Err(StateError::NewerDirectory { path, found, supported: current_version });
 			}
 			Some(found) if found < current_version => {
+				secure(&path)?;
 				backup::create(&path, found)?;
 				migration::run(&path, found, current_version, migrations)?;
 				create_layout(&path)?;
 				version::write(&path, current_version)?;
 				backup::prune(&path, BACKUP_COUNT)?;
 			}
-			Some(_) => create_layout(&path)?,
+			Some(_) => {
+				secure(&path)?;
+				create_layout(&path)?;
+			}
 		}
 
 		return Ok(Self { path });
@@ -124,6 +140,24 @@ impl StateDirectory {
 	pub fn backups(&self) -> Result<Vec<PathBuf>, StateError> {
 		return backup::list(&self.path);
 	}
+}
+
+/// Creates the directory with mode 0700, or tightens one that exists. The
+/// socket is inside it, so no other user reaches the socket even before the
+/// socket's own mode is set.
+fn secure(path: &Path) -> Result<(), StateError> {
+	if let Some(parent) = path.parent() {
+		fs::create_dir_all(parent).map_err(|source| StateError::io(parent, source))?;
+	}
+
+	match DirBuilder::new().mode(DIRECTORY_MODE).create(path) {
+		Ok(()) => {}
+		Err(source) if source.kind() == ErrorKind::AlreadyExists => {}
+		Err(source) => return Err(StateError::io(path, source)),
+	}
+
+	return fs::set_permissions(path, fs::Permissions::from_mode(DIRECTORY_MODE))
+		.map_err(|source| StateError::io(path, source));
 }
 
 fn create_layout(path: &Path) -> Result<(), StateError> {
