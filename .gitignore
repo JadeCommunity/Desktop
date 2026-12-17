@@ -10,3 +10,4 @@ result
 /.agents/skills/
 /target
 /.cargo/config.toml
+/test-plugins/*/target
