@@ -1,4 +1,5 @@
-name: Continuous integration
+name: CI
+run-name: CI (${{ github.event.pull_request.title || github.event.head_commit.message }})
 
 on:
   pull_request:
@@ -26,15 +27,17 @@ jobs:
           - name: Linux
             runner: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Checkout Repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - name: Install Nix
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
         with:
           extra_nix_config: |
             extra-substituters = https://devenv.cachix.org
             extra-trusted-public-keys = devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw=
 
-      - name: Cache the Nix store
+      - name: Cache Nix Store
         uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6
         with:
           primary-key: nix-${{ runner.os }}-${{ hashFiles('devenv.lock', 'devenv.nix', 'devenv.yaml') }}
@@ -53,21 +56,21 @@ jobs:
           restore-keys: cargo-${{ runner.os }}-
 
       # The devenv of nixpkgs (2.4.0) rejects this configuration, so CI uses the revision the project is developed with (2.4.1).
-      - name: Install devenv
+      - name: Install Devenv
         run: nix profile install github:cachix/devenv/e3f2634a300e0a638d8968863d83aa17b8b0d97a
 
       # Entering the shell generates .rustfmt.toml and .cargo/config.toml, which the tasks read.
-      - name: Enter devenv
+      - name: Enter Devenv
         run: devenv shell -- true
 
-      - name: Format
+      - name: Check Format
         run: devenv tasks run desktop:format
 
-      - name: Lint
+      - name: Run Lint
         run: devenv tasks run desktop:lint
 
-      - name: Test
+      - name: Run Tests
         run: devenv tasks run desktop:test
 
-      - name: Plugins
+      - name: Build Plugins
         run: devenv tasks run desktop:plugins
