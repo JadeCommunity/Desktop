@@ -1,6 +1,6 @@
 //! Stories for Rune's Playground: the tokens and the main `rune-kit` components in Jade's theme.
 //!
-//! The application around the stories is empty. The Playground (`--playground`, or ⌘⇧D) is the
+//! The shell stories show the window in each state of T-0016. The application around the stories is empty. The Playground (`--playground`, or ⌘⇧D) is the
 //! gallery: it browses the stories, picks a size and reduced motion, and renders a story to a PNG
 //! by its path. Its own chrome follows Rune's tokens. The stories draw with Jade's.
 
@@ -12,6 +12,7 @@ use crate::theme::Theme;
 
 mod components;
 mod context;
+mod shell;
 mod tokens;
 
 #[cfg(test)]
@@ -37,5 +38,7 @@ fn stories() -> Playground<()> {
 	let playground = Playground::<()>::new().group_order(GROUPS);
 	let playground = tokens::add(playground);
 
-	return components::add(playground);
+	let playground = components::add(playground);
+
+	return shell::add(playground);
 }
