@@ -1,10 +1,11 @@
 name: CI
-run-name: CI (${{ github.event.pull_request.title || github.event.head_commit.message }})
+run-name: CI (${{ github.event.pull_request.title || github.event.head_commit.message || format('Manual run by {0}', github.actor) }})
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -20,12 +21,9 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      # Pull requests run on Linux only. Pushes to main and manual runs add macOS (D-0079).
       matrix:
-        include:
-          - name: macOS
-            runner: macos-15
-          - name: Linux
-            runner: ubuntu-24.04
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"Linux","runner":"ubuntu-24.04"}]' || '[{"name":"Linux","runner":"ubuntu-24.04"},{"name":"macOS","runner":"macos-15"}]') }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
