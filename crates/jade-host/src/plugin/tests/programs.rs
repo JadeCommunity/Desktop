@@ -8,7 +8,10 @@ use std::time::Duration;
 use std::time::Instant;
 
 fn access() -> ProgramAccess {
-	return ProgramAccess::new(["echo", "sleep", "yes", "false", "jade-no-such-program"], Arc::new(environment()));
+	return ProgramAccess::new(
+		["echo", "sh", "sleep", "yes", "false", "jade-no-such-program"],
+		Arc::new(environment()),
+	);
 }
 
 fn limits(timeout_milliseconds: u32, output_bytes: u32) -> Limits {
@@ -84,4 +87,22 @@ fn run_stops_a_program_at_its_output_limit() {
 
 	assert!(matches!(result, Err(Failure::OutputTooLarge)));
 	assert!(start.elapsed() < Duration::from_secs(10));
+}
+
+#[test]
+fn run_returns_at_the_timeout_when_a_background_process_keeps_the_output_open() {
+	let start = Instant::now();
+	let result = access().run("sh".to_owned(), arguments(&["-c", "sleep 5 & echo started"]), limits(500, 1024));
+
+	assert!(matches!(result, Err(Failure::TimedOut)));
+	assert!(start.elapsed() < Duration::from_secs(3), "{:?}", start.elapsed());
+}
+
+#[test]
+fn run_returns_the_output_of_a_program_that_leaves_nothing_behind() {
+	let output = access()
+		.run("sh".to_owned(), arguments(&["-c", "echo started"]), limits(5000, 1024))
+		.expect("sh runs");
+
+	assert_eq!(output.standard_output, "started\n");
 }
