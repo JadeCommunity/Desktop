@@ -6,8 +6,8 @@ license.workspace = true
 
 [dependencies]
 agent-client-protocol = { workspace = true, features = ["process", "stdio"] }
-clap.workspace = true
-serde.workspace = true
+clap = { workspace = true, features = ["derive"] }
+serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
