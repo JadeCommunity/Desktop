@@ -1,0 +1,121 @@
+use super::Command;
+use super::CommandLine;
+use super::StatusError;
+use super::StatusReport;
+use clap::Parser;
+use clap::error::ErrorKind;
+use jade_protocol::FailedPlugin;
+use jade_protocol::HostStatusResult;
+use jade_protocol::LoadedPlugin;
+use jade_protocol::PluginIdentifier;
+use std::path::PathBuf;
+
+fn status() -> HostStatusResult {
+	return HostStatusResult {
+		version: "1.2.3".to_owned(),
+		state_directory: "/state".to_owned(),
+		socket: "/state/host.sock".to_owned(),
+		loaded_plugins: vec![LoadedPlugin { identifier: PluginIdentifier::new("acp"), version: "0.4.0".to_owned() }],
+		failed_plugins: Vec::new(),
+		configuration_problems: Vec::new(),
+		environment_captured: true,
+		environment_problem: None,
+	};
+}
+
+#[test]
+fn report_prints_the_version_the_directory_the_socket_and_the_plugins() {
+	let report = StatusReport(&status()).to_string();
+
+	assert!(report.contains("Version: 1.2.3"), "{report}");
+	assert!(report.contains("State directory: /state"), "{report}");
+	assert!(report.contains("Socket: /state/host.sock"), "{report}");
+	assert!(report.contains("  acp 0.4.0"), "{report}");
+	assert!(report.contains("Environment: captured from the login shell"), "{report}");
+}
+
+#[test]
+fn report_names_a_plugin_that_did_not_load_with_its_reason() {
+	let mut status = status();
+	status
+		.failed_plugins
+		.push(FailedPlugin { plugin: "broken".to_owned(), reason: "the manifest has no name".to_owned() });
+
+	let report = StatusReport(&status).to_string();
+
+	assert!(report.contains("  broken: the manifest has no name"), "{report}");
+}
+
+#[test]
+fn report_lists_the_problems_of_the_configuration() {
+	let mut status = status();
+	status
+		.configuration_problems
+		.push("the setting program takes its default".to_owned());
+
+	let report = StatusReport(&status).to_string();
+
+	assert!(report.contains("  the setting program takes its default"), "{report}");
+}
+
+#[test]
+fn report_says_why_the_environment_was_not_captured() {
+	let mut status = status();
+	status.environment_captured = false;
+	status.environment_problem = Some("the shell did not finish within 10 seconds".to_owned());
+
+	let report = StatusReport(&status).to_string();
+
+	assert!(
+		report.contains("not captured from the login shell (the shell did not finish within 10 seconds)"),
+		"{report}"
+	);
+}
+
+#[test]
+fn report_says_none_where_a_list_is_empty() {
+	let mut status = status();
+	status.loaded_plugins.clear();
+
+	let report = StatusReport(&status).to_string();
+
+	assert_eq!(report.matches("  none").count(), 3, "{report}");
+}
+
+#[test]
+fn serve_takes_a_state_directory_and_a_configuration_file() -> Result<(), clap::Error> {
+	let command_line =
+		CommandLine::try_parse_from(["jade", "serve", "--state-directory", "/state", "--config", "/file.toml"])?;
+
+	let Command::Serve(arguments) = command_line.command else {
+		panic!("expected the serve command");
+	};
+
+	assert_eq!(arguments.state.state_directory, Some(PathBuf::from("/state")));
+	assert_eq!(arguments.configuration, Some(PathBuf::from("/file.toml")));
+
+	return Ok(());
+}
+
+#[test]
+fn no_subcommand_prints_the_help() {
+	let error = CommandLine::try_parse_from(["jade"]).expect_err("a subcommand is required");
+
+	assert_eq!(error.kind(), ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand);
+}
+
+#[tokio::test]
+async fn status_without_a_host_is_an_error_that_says_so() {
+	let directory = tempfile::Builder::new()
+		.prefix("jc")
+		.tempdir_in("/tmp")
+		.expect("a temporary folder");
+	let state = directory.path().to_str().expect("a path in UTF-8");
+
+	let command_line = CommandLine::try_parse_from(["jade", "status", "--state-directory", state]).expect("arguments");
+
+	let error = command_line.execute().await.expect_err("no host runs");
+
+	assert!(matches!(error, super::CommandLineError::Status(StatusError::NoHost { .. })), "{error}");
+	assert!(error.to_string().contains("no host runs"), "{error}");
+}

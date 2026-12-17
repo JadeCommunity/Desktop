@@ -1,0 +1,105 @@
+use super::ServeArguments;
+use super::ServeError;
+use jade_host::configuration::Configuration;
+use jade_host::environment::CaptureOptions;
+use jade_host::environment::HostEnvironment;
+use jade_host::plugin::PluginHost;
+use jade_host::plugin::PluginLimits;
+use jade_host::socket::Router;
+use jade_host::socket::Server;
+use jade_host::socket::SocketError;
+use jade_host::socket::UnixSocketListener;
+use jade_host::state::StateDirectory;
+use jade_host::status::StatusSources;
+use jade_host::status::add_host_status;
+use jade_host::status::host_status;
+use std::io;
+use tokio::signal::unix::Signal;
+use tokio::signal::unix::SignalKind;
+use tokio::signal::unix::signal;
+
+/// The signals that end the host.
+struct Shutdown {
+	terminate: Signal,
+	interrupt: Signal,
+}
+
+impl Shutdown {
+	fn install() -> io::Result<Self> {
+		return Ok(Self { terminate: signal(SignalKind::terminate())?, interrupt: signal(SignalKind::interrupt())? });
+	}
+
+	async fn wait(&mut self) {
+		tokio::select! {
+			_ = self.terminate.recv() => {}
+			_ = self.interrupt.recv() => {}
+		}
+	}
+}
+
+/// What the host builds after it holds the socket: the captured environment
+/// and the plugins, with their settings read from the configuration.
+struct Loaded {
+	environment: HostEnvironment,
+	plugins: PluginHost,
+}
+
+/// Runs the host until a signal ends it.
+///
+/// The host takes the socket first, so that a second host for the same state
+/// directory stops at once, before it runs the login shell and compiles the
+/// plugins. A client that connects meanwhile waits in the socket's queue until
+/// the host serves.
+pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> {
+	// Installed first, so that a signal during the start still removes the socket.
+	let mut shutdown = Shutdown::install().map_err(ServeError::Signals)?;
+
+	let configuration = Configuration::load(arguments.configuration.as_deref())?;
+	let path = arguments.state.resolve().ok_or(ServeError::NoStateDirectory)?;
+	let state = StateDirectory::open(path)?;
+
+	let listener = UnixSocketListener::bind_in(&state).map_err(|error| match error {
+		SocketError::AlreadyListening { path: socket } => {
+			ServeError::AlreadyRunning { state_directory: state.path().to_path_buf(), socket }
+		}
+		other => ServeError::Socket(other),
+	})?;
+
+	let loading = tokio::task::spawn_blocking(move || return load(&configuration));
+
+	let loaded = tokio::select! {
+		() = shutdown.wait() => return Ok(()),
+		loaded = loading => loaded??,
+	};
+
+	let status = host_status(&StatusSources {
+		version: env!("CARGO_PKG_VERSION"),
+		state_directory: &state,
+		socket: listener.path(),
+		plugins: &loaded.plugins,
+		environment: &loaded.environment,
+	});
+
+	let server = Server::new(add_host_status(Router::new(), status));
+
+	// Dropping the listener when this function returns removes the socket file.
+	return tokio::select! {
+		() = shutdown.wait() => Ok(()),
+		result = server.serve(listener) => result.map_err(ServeError::Accept),
+	};
+}
+
+fn load(configuration: &Configuration) -> Result<Loaded, ServeError> {
+	let environment = HostEnvironment::capture(&CaptureOptions::default(), &configuration.environment);
+
+	let mut plugins = PluginHost::load_with_defaults(
+		crate::default_plugins::DEFAULT_PLUGINS,
+		None,
+		PluginLimits::default(),
+		environment.clone(),
+	)?;
+
+	plugins.configure(configuration);
+
+	return Ok(Loaded { environment, plugins });
+}

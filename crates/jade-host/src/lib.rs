@@ -5,6 +5,7 @@ pub mod environment;
 pub mod plugin;
 pub mod socket;
 pub mod state;
+pub mod status;
 
 #[cfg(test)]
 mod test_support;

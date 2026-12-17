@@ -1,0 +1,135 @@
+//! `jade serve` and `jade status`, run as the real binary on a state directory
+//! of their own.
+
+use std::fs;
+use std::os::unix::net::UnixListener;
+use std::process::Command;
+use std::process::ExitStatus;
+use std::thread;
+use std::time::Duration;
+use std::time::Instant;
+use support::LIMIT;
+use support::RunningHost;
+use support::Sandbox;
+use support::text;
+
+mod support;
+
+fn send_terminate_signal(host: &RunningHost) {
+	let status = Command::new("kill")
+		.arg("-TERM")
+		.arg(host.child.id().to_string())
+		.status()
+		.expect("kill runs");
+
+	assert!(status.success(), "kill failed");
+}
+
+fn wait_for_exit(host: &mut RunningHost) -> ExitStatus {
+	let deadline = Instant::now() + LIMIT;
+
+	loop {
+		if let Some(status) = host.child.try_wait().expect("the host can be waited for") {
+			return status;
+		}
+
+		assert!(Instant::now() < deadline, "the host did not exit within {LIMIT:?}");
+		thread::sleep(Duration::from_millis(50));
+	}
+}
+
+#[test]
+fn command_line_second_host_on_the_same_state_directory() {
+	let sandbox = Sandbox::new();
+	let _host = sandbox.start_host();
+
+	let output = sandbox.run("serve");
+
+	assert!(!output.status.success(), "the second host ran");
+
+	let message = text(&output.stderr);
+
+	assert!(message.contains("already running"), "{message}");
+	assert!(message.contains(&sandbox.socket().display().to_string()), "{message}");
+}
+
+#[test]
+fn command_line_socket_left_behind() {
+	let sandbox = Sandbox::new();
+
+	fs::create_dir_all(sandbox.state()).expect("the state directory");
+	drop(UnixListener::bind(sandbox.socket()).expect("a socket file"));
+	assert!(sandbox.socket().exists(), "the socket file was not left behind");
+
+	let _host = sandbox.start_host();
+	let output = sandbox.run("status");
+
+	assert!(output.status.success(), "{}", text(&output.stderr));
+}
+
+#[test]
+fn command_line_status_of_a_running_host() {
+	let sandbox = Sandbox::new();
+	let _host = sandbox.start_host();
+
+	let output = sandbox.run("status");
+	let report = text(&output.stdout);
+
+	assert!(output.status.success(), "{}", text(&output.stderr));
+	assert!(report.contains(concat!("Version: ", env!("CARGO_PKG_VERSION"))), "{report}");
+	assert!(report.contains(&format!("State directory: {}", sandbox.state().display())), "{report}");
+	assert!(report.contains(&format!("Socket: {}", sandbox.socket().display())), "{report}");
+	assert!(report.contains("Environment:"), "{report}");
+	assert!(report.contains("  acp 0.1.0"), "{report}");
+}
+
+#[test]
+fn command_line_status_without_a_host() {
+	let sandbox = Sandbox::new();
+
+	let output = sandbox.run("status");
+
+	assert!(!output.status.success(), "status succeeded without a host");
+	assert!(text(&output.stderr).contains("no host runs"), "{}", text(&output.stderr));
+}
+
+#[test]
+fn command_line_status_with_a_socket_nobody_listens_on() {
+	let sandbox = Sandbox::new();
+
+	fs::create_dir_all(sandbox.state()).expect("the state directory");
+	drop(UnixListener::bind(sandbox.socket()).expect("a socket file"));
+
+	let output = sandbox.run("status");
+
+	assert!(!output.status.success(), "status succeeded without a host");
+	assert!(text(&output.stderr).contains("no host runs"), "{}", text(&output.stderr));
+}
+
+#[test]
+fn command_line_signal_ends_the_host_and_removes_the_socket() {
+	let sandbox = Sandbox::new();
+	let mut host = sandbox.start_host();
+
+	assert!(sandbox.socket().exists());
+
+	send_terminate_signal(&host);
+
+	assert!(wait_for_exit(&mut host).success(), "the host exited with an error");
+	assert!(!sandbox.socket().exists(), "the socket file is still there");
+}
+
+#[test]
+fn command_line_configuration_that_is_not_valid_stops_the_host() {
+	let sandbox = Sandbox::new();
+	let configuration = sandbox.directory.path().join("configuration/jade");
+
+	fs::create_dir_all(&configuration).expect("the configuration folder");
+	fs::write(configuration.join("config.toml"), "unknown_key = 1\n").expect("the configuration file");
+
+	let output = sandbox.run("serve");
+
+	assert!(!output.status.success(), "the host ran with a configuration that is not valid");
+	assert!(text(&output.stderr).contains("configuration"), "{}", text(&output.stderr));
+	assert!(!sandbox.socket().exists());
+}
