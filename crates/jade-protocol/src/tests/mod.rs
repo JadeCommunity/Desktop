@@ -4,6 +4,7 @@ use std::error::Error;
 use std::fmt::Debug;
 
 mod framing;
+mod location;
 mod method_error;
 mod round_trip;
 mod samples;

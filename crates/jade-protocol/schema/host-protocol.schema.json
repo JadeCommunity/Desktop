@@ -894,6 +894,10 @@
 					"$ref": "#/$defs/Capabilities",
 					"description": "The capabilities of the host. A feature works only when both sides list\nit."
 				},
+				"run": {
+					"$ref": "#/$defs/RunIdentifier",
+					"description": "The run of the host that answered. It changes every time the host\nstarts, and the host forgets the idempotency keys of the run before\n(D-0081)."
+				},
 				"version": {
 					"$ref": "#/$defs/ProtocolVersion",
 					"description": "The version that both sides use from now on."
@@ -901,7 +905,8 @@
 			},
 			"required": [
 				"version",
-				"capabilities"
+				"capabilities",
+				"run"
 			],
 			"type": "object"
 		},
@@ -2314,6 +2319,10 @@
 				"jsonrpc"
 			],
 			"type": "object"
+		},
+		"RunIdentifier": {
+			"description": "The identifier of one run of the host, made when the host starts (D-0081).\n\nA client that reconnects compares it with the one it had, to tell a\ndropped connection from a host that restarted. The value is opaque.",
+			"type": "string"
 		},
 		"SelectControl": {
 			"description": "An option that takes one of a list of values.",

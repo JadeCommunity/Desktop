@@ -739,6 +739,15 @@ dependencies = [
 [[package]]
 name = "jade-client"
 version = "0.1.0"
+dependencies = [
+ "jade-host",
+ "jade-protocol",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+]
 
 [[package]]
 name = "jade-desktop"

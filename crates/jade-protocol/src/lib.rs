@@ -23,6 +23,7 @@ pub use self::initialize::InitializeParameters;
 pub use self::initialize::InitializeResult;
 pub use self::initialize::NoCommonVersion;
 pub use self::initialize::ProtocolVersion;
+pub use self::initialize::RunIdentifier;
 pub use self::initialize::SUPPORTED_VERSIONS;
 pub use self::initialize::VersionRange;
 pub use self::message::ErrorObject;
@@ -168,6 +169,7 @@ pub use self::update::SessionRemoved;
 pub use self::update::Update;
 
 pub mod error_code;
+pub mod location;
 pub mod method;
 pub mod schema;
 

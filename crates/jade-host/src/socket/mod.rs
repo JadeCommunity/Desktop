@@ -24,7 +24,6 @@ pub use self::transport::FrameWriter;
 pub use self::transport::Listener;
 pub use self::transport::StreamReader;
 pub use self::transport::StreamWriter;
-pub use self::unix::SOCKET_FILE_NAME;
 pub use self::unix::UnixSocketListener;
 
 mod connection;

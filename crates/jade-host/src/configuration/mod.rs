@@ -10,7 +10,6 @@ use std::path::PathBuf;
 pub use self::environment::EnvironmentChanges;
 pub use self::error::ConfigurationError;
 pub use self::paths::default_configuration_path;
-pub use self::paths::default_state_directory;
 pub use self::plugin::PluginConfiguration;
 
 pub(crate) use self::environment::is_valid_variable_name;
