@@ -2,6 +2,8 @@
 
 use bindings::exports::jade::host::agents::Guest;
 use bindings::exports::jade::host::agents::Status;
+use bindings::exports::jade::host::agents::Support;
+use bindings::jade::host::settings::Setting;
 
 /// Bindings generated from `wit/host.wit`, for the `server-entry` world.
 // wit-bindgen generates `unsafe` glue that the component model needs, and a
@@ -19,8 +21,8 @@ struct Plugin;
 
 impl Guest for Plugin {
 	/// Reports nothing about any agent. T-0009 reads versions and sign-in states.
-	fn detect(_agent: String) -> Status {
-		return Status { version: None, signed_in: None };
+	fn detect(_agent: String, _settings: Vec<Setting>) -> Status {
+		return Status { version: None, signed_in: None, support: Support::Supported };
 	}
 }
 

@@ -14,7 +14,7 @@ pub const MANIFEST_FILE_NAME: &str = "plugin.toml";
 
 /// The series of the host API that the host supports, as `(major, minor)`.
 /// Every patch version of a series is supported (D-0032).
-pub const SUPPORTED_HOST_API: &[(u64, u64)] = &[(0, 1)];
+pub const SUPPORTED_HOST_API: &[(u64, u64)] = &[(0, 2)];
 
 /// A host interface that a plugin can import (D-0034).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -41,6 +41,25 @@ impl Interface {
 	}
 }
 
+/// An interface that a plugin's component exports besides `agents`, which
+/// every component exports.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Export {
+	/// `jade:host/driver`: driving the sessions of the plugin's agents (D-0080).
+	Driver,
+}
+
+impl Export {
+	/// The name of the interface in `wit/host.wit`.
+	#[must_use]
+	pub const fn name(self) -> &'static str {
+		return match self {
+			Self::Driver => "driver",
+		};
+	}
+}
+
 /// What a plugin declares about itself, read from `plugin.toml` without running
 /// the plugin (D-0032, D-0044).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -61,6 +80,12 @@ pub struct Manifest {
 	/// The host interfaces the component may import. The host links only these.
 	#[serde(default)]
 	pub interfaces: BTreeSet<Interface>,
+
+	/// The interfaces the component exports besides `agents`. The host checks
+	/// them when it loads the plugin, and calls only these. The agents of a
+	/// plugin whose component has no driver start no session.
+	#[serde(default)]
+	pub exports: BTreeSet<Export>,
 
 	/// Programs the plugin may find and run, by name. The programs of its agents
 	/// count as named.
@@ -111,6 +136,12 @@ impl Manifest {
 		return Ok(manifest);
 	}
 
+	/// Whether the component exports `interface`, as the manifest declares.
+	#[must_use]
+	pub fn has_export(&self, interface: Export) -> bool {
+		return self.exports.contains(&interface);
+	}
+
 	/// Whether the host supports the host API version that the plugin targets.
 	#[must_use]
 	pub fn targets_supported_host_api(&self) -> bool {
@@ -153,6 +184,10 @@ impl Manifest {
 
 		if let Some(component) = &self.component {
 			validate_component(component)?;
+		}
+
+		if self.component.is_none() && !self.exports.is_empty() {
+			return Err(ManifestError::invalid("exports", "a plugin without a component exports nothing"));
 		}
 
 		let mut identifiers = BTreeSet::new();

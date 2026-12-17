@@ -67,6 +67,11 @@ pub enum LoadError {
 	#[error("the component imports {import}, which the host does not provide")]
 	UnknownImport { import: String },
 
+	/// The component does not export an interface that the host calls, such
+	/// as `agents`, or one that its manifest declares, such as `driver`.
+	#[error("the component does not export the interface {interface}: {detail}")]
+	MissingExport { interface: String, detail: String },
+
 	/// The host could not link the interfaces that the manifest declares.
 	#[error("cannot link the interfaces of the plugin: {detail}")]
 	Link { detail: String },
@@ -82,6 +87,22 @@ pub enum CallError {
 	/// The plugin has a manifest and no component.
 	#[error("the plugin {identifier} has no component")]
 	NoComponent { identifier: String },
+
+	/// The plugin's manifest does not declare a driver (`exports`).
+	#[error("the plugin {identifier} has no driver")]
+	NoDriver { identifier: String },
+
+	/// The driver returned an action that the host refuses, such as an update
+	/// that does not decode (D-0080). `position` counts the actions of the
+	/// list from 1. The host refuses the whole list. The call itself ended, so
+	/// the host keeps the instance.
+	#[error("the host refuses the action {action} at position {position} that the plugin {plugin} returned: {reason}")]
+	InvalidAction { plugin: String, action: &'static str, position: usize, reason: String },
+
+	/// The driver returned a launch that the host refuses, such as a variable
+	/// whose name is not valid. The host keeps the instance.
+	#[error("the plugin {plugin} returned a launch that the host refuses: {reason}")]
+	InvalidLaunch { plugin: String, reason: String },
 
 	/// The call ran longer than its limit by the clock, and the host cancelled
 	/// it. The limit counts the time the call spends waiting, for a program or

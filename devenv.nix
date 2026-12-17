@@ -3,15 +3,20 @@
   languages.rust.targets = [ "wasm32-wasip2" ];
 
   # toString keeps the path of this checkout, so the tasks also run when the Jade workspace imports this file.
-  tasks."desktop:format".exec = "cargo fmt --check && cargo fmt --check --manifest-path test-plugins/behavior/Cargo.toml";
+  tasks."desktop:format".exec = ''
+    cargo fmt --check \
+      && cargo fmt --check --manifest-path test-plugins/behavior/Cargo.toml \
+      && cargo fmt --check --manifest-path test-plugins/driver/Cargo.toml
+  '';
   tasks."desktop:format".cwd = toString ./.;
 
   # Without features, so that a normal build has no warning. With all of them, so that the code behind a feature is linted.
-  # test-plugins/behavior is its own workspace, so the first two commands skip it.
+  # Each folder of test-plugins is its own workspace, so the first two commands skip them.
   tasks."desktop:lint".exec = ''
     cargo gc clippy --workspace --all-targets -- -D warnings
     cargo gc clippy --workspace --all-targets --all-features -- -D warnings
     cargo gc clippy --manifest-path test-plugins/behavior/Cargo.toml --target wasm32-wasip2 -- -D warnings
+    cargo gc clippy --manifest-path test-plugins/driver/Cargo.toml --target wasm32-wasip2 -- -D warnings
   '';
   tasks."desktop:lint".cwd = toString ./.;
   # Clippy runs the build script of jade, which embeds the components (D-0084).

@@ -1,17 +1,28 @@
+use super::bindings::exports::jade::host::agents;
+use super::bindings::exports::jade::host::driver;
+use super::bindings::jade::host::settings;
+use super::driver::DriverAction;
+use super::driver::DriverCommand;
+use super::driver::SessionLaunch;
+use super::driver::SessionStart;
+use super::driver::decode_actions;
 use super::error::CallError;
 use super::error::LoadError;
 use super::limits::PluginLimits;
+use super::manifest::Export;
 use super::manifest::Manifest;
 use super::manifest::SUPPORTED_HOST_API;
 use super::programs::ProgramAccess;
 use super::runtime::PluginState;
 use super::runtime::Running;
 use super::runtime::Runtime;
+use super::setting::SettingValue;
 use super::settings::AgentLaunch;
 use super::settings::PluginSettings;
 use super::source::PluginFiles;
 use super::source::PluginOrigin;
 use crate::environment::HostEnvironment;
+use jade_protocol::SessionIdentifier;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
@@ -26,6 +37,32 @@ pub struct AgentStatus {
 
 	/// Whether the agent is signed in, or nothing when the plugin cannot tell.
 	pub signed_in: Option<bool>,
+
+	/// Whether the plugin supports the version of the agent (D-0080).
+	pub support: VersionSupport,
+}
+
+/// Whether a plugin supports the installed version of its agent (D-0080).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum VersionSupport {
+	/// The plugin supports the version, or could not read it.
+	Supported,
+
+	/// The plugin does not support the version, so the agent starts no
+	/// session. `hint` tells the person what to do, such as which version the
+	/// plugin needs.
+	Unsupported { hint: String },
+}
+
+impl From<agents::Status> for AgentStatus {
+	fn from(status: agents::Status) -> Self {
+		let support = match status.support {
+			agents::Support::Supported => VersionSupport::Supported,
+			agents::Support::Unsupported(hint) => VersionSupport::Unsupported { hint },
+		};
+
+		return Self { version: status.version, signed_in: status.signed_in, support };
+	}
 }
 
 /// A plugin that loaded: its manifest, and its component when it has one.
@@ -139,6 +176,7 @@ impl Plugin {
 	}
 
 	/// Asks the plugin about an agent, creating the instance if there is none.
+	/// The plugin gets its settings with the question (D-0085).
 	///
 	/// A call that fails drops the instance, so the next call starts a fresh
 	/// one. So does a call that the host drops before it ends, for example
@@ -151,24 +189,160 @@ impl Plugin {
 	/// Returns an error when the plugin has no component, when the call passes
 	/// its memory or time limit, or when the plugin traps.
 	pub async fn detect(&self, agent: &str) -> Result<AgentStatus, CallError> {
+		let settings = self.interface_settings();
+		let mut slot = self.instance.lock().await;
+		let mut running = self.take_instance(&mut slot).await?;
+
+		let status = running.detect(agent, &settings, &self.limits).await?;
+
+		*slot = Some(running);
+		drop(slot);
+
+		return Ok(AgentStatus::from(status));
+	}
+
+	/// Tells the driver that a session starts or resumes, with the settings of
+	/// the plugin, and gets what starts the agent's process (D-0080).
+	///
+	/// Calls of the driver follow the rules of [`detect`](Self::detect), and
+	/// reach no program. An answer that the host refuses is an error, and the
+	/// instance stays, since the call itself ended.
+	///
+	/// # Errors
+	///
+	/// Returns an error when the plugin has no driver, when the call fails as
+	/// [`detect`](Self::detect) can, or when the host refuses what the driver
+	/// returned.
+	pub async fn start_session(&self, start: &SessionStart) -> Result<SessionLaunch, CallError> {
+		let session = start.to_interface(self.interface_settings());
+		let mut slot = self.instance.lock().await;
+		let (mut running, driver) = self.take_driver(&mut slot).await?;
+
+		let launch = running.start_session(&driver, &session, &self.limits).await?;
+
+		*slot = Some(running);
+		drop(slot);
+
+		return SessionLaunch::decode(launch, &self.manifest.identifier, &start.session);
+	}
+
+	/// Gives the driver a line that the agent of `session` wrote to its
+	/// standard output, without the line feed, and gets the actions to carry
+	/// out, in order.
+	///
+	/// # Errors
+	///
+	/// Returns an error as [`start_session`](Self::start_session) does.
+	pub async fn on_output(&self, session: &SessionIdentifier, line: &str) -> Result<Vec<DriverAction>, CallError> {
+		let mut slot = self.instance.lock().await;
+		let (mut running, driver) = self.take_driver(&mut slot).await?;
+
+		let actions = running.on_output(&driver, session.as_str(), line, &self.limits).await?;
+
+		*slot = Some(running);
+		drop(slot);
+
+		return decode_actions(actions, &self.manifest.identifier, session);
+	}
+
+	/// Gives the driver a command of a person for `session`, and gets the
+	/// actions to carry out, in order.
+	///
+	/// # Errors
+	///
+	/// Returns an error as [`start_session`](Self::start_session) does.
+	pub async fn on_command(
+		&self,
+		session: &SessionIdentifier,
+		command: &DriverCommand,
+	) -> Result<Vec<DriverAction>, CallError> {
+		let command = command.to_interface();
+		let mut slot = self.instance.lock().await;
+		let (mut running, driver) = self.take_driver(&mut slot).await?;
+
+		let actions = running.on_command(&driver, session.as_str(), &command, &self.limits).await?;
+
+		*slot = Some(running);
+		drop(slot);
+
+		return decode_actions(actions, &self.manifest.identifier, session);
+	}
+
+	/// Tells the driver that the agent's process of `session` ended, with its
+	/// exit code, or with nothing when a signal ended it, and gets the actions
+	/// to carry out, in order.
+	///
+	/// # Errors
+	///
+	/// Returns an error as [`start_session`](Self::start_session) does.
+	pub async fn on_exit(
+		&self,
+		session: &SessionIdentifier,
+		code: Option<i32>,
+	) -> Result<Vec<DriverAction>, CallError> {
+		let mut slot = self.instance.lock().await;
+		let (mut running, driver) = self.take_driver(&mut slot).await?;
+
+		let actions = running.on_exit(&driver, session.as_str(), code, &self.limits).await?;
+
+		*slot = Some(running);
+		drop(slot);
+
+		return decode_actions(actions, &self.manifest.identifier, session);
+	}
+
+	/// Takes the instance out of `slot` for one call, creating it if there is
+	/// none. The caller puts it back when the call succeeds. Otherwise the slot
+	/// stays empty, and the next call starts a fresh instance.
+	async fn take_instance(&self, slot: &mut Option<Running>) -> Result<Running, CallError> {
 		let runtime = self
 			.runtime
 			.as_ref()
 			.ok_or_else(|| return CallError::NoComponent { identifier: self.manifest.identifier.clone() })?;
 
-		let mut slot = self.instance.lock().await;
+		return match slot.take() {
+			Some(running) => Ok(running),
+			None => self.start(runtime).await,
+		};
+	}
 
-		let mut running = match slot.take() {
-			Some(running) => running,
-			None => self.start(runtime).await?,
+	/// Takes the instance out of `slot` for one call of its driver, as
+	/// [`take_instance`](Self::take_instance) does.
+	async fn take_driver(&self, slot: &mut Option<Running>) -> Result<(Running, driver::Guest), CallError> {
+		let no_driver = || return CallError::NoDriver { identifier: self.manifest.identifier.clone() };
+
+		if self.runtime.is_some() && !self.manifest.has_export(Export::Driver) {
+			return Err(no_driver());
+		}
+
+		let running = self.take_instance(slot).await?;
+
+		// The runtime loads the driver of every instance when the manifest declares it.
+		let Some(driver) = running.driver() else {
+			*slot = Some(running);
+
+			return Err(no_driver());
 		};
 
-		let status = running.detect(agent, &self.limits).await?;
+		return Ok((running, driver));
+	}
 
-		*slot = Some(running);
-		drop(slot);
+	/// The settings of the plugin, as the host API passes them.
+	fn interface_settings(&self) -> Vec<settings::Setting> {
+		return self
+			.settings
+			.iter()
+			.map(|(setting, value)| {
+				let value = match value {
+					SettingValue::Text(text) => settings::Value::Text(text.clone()),
+					SettingValue::Number(number) => settings::Value::Number(*number),
+					SettingValue::Integer(integer) => settings::Value::Integer(*integer),
+					SettingValue::Boolean(boolean) => settings::Value::Boolean(*boolean),
+				};
 
-		return Ok(status);
+				return settings::Setting { key: setting.key.clone(), value };
+			})
+			.collect();
 	}
 
 	async fn start(&self, runtime: &Runtime) -> Result<Running, CallError> {

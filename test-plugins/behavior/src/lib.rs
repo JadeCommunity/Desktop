@@ -7,6 +7,9 @@
 //! - `allocate` asks for 256 MiB of memory.
 //! - `sleep` waits for an hour inside a WASI call, so it never returns in
 //!   the time of a test.
+//! - `settings` returns the settings it got, as `key=value` pairs joined
+//!   by commas.
+//! - `old` says that the plugin does not support the version of the agent.
 //! - `run`, then a program and its arguments, each after a newline, runs the
 //!   program through the `programs` interface with a timeout of an hour and
 //!   returns its exit code.
@@ -15,7 +18,10 @@
 
 use bindings::exports::jade::host::agents::Guest;
 use bindings::exports::jade::host::agents::Status;
+use bindings::exports::jade::host::agents::Support;
 use bindings::jade::host::programs;
+use bindings::jade::host::settings::Setting;
+use bindings::jade::host::settings::Value;
 use std::hint::black_box;
 use std::sync::atomic::AtomicU32;
 use std::sync::atomic::Ordering;
@@ -39,8 +45,17 @@ static CALLS: AtomicU32 = AtomicU32::new(0);
 struct Plugin;
 
 impl Guest for Plugin {
-	fn detect(agent: String) -> Status {
+	fn detect(agent: String, settings: Vec<Setting>) -> Status {
+		if agent == "old" {
+			return Status {
+				version: Some("0.1.0".to_owned()),
+				signed_in: None,
+				support: Support::Unsupported("Update the agent to 1.0.0 or later.".to_owned()),
+			};
+		}
+
 		let version = match agent.as_str() {
+			"settings" => Some(describe(&settings)),
 			"count" => Some((CALLS.fetch_add(1, Ordering::Relaxed) + 1).to_string()),
 			"loop" => loop {
 				black_box(());
@@ -64,8 +79,26 @@ impl Guest for Plugin {
 			program => programs::find(program),
 		};
 
-		return Status { version, signed_in: None };
+		return Status { version, signed_in: None, support: Support::Supported };
 	}
+}
+
+fn describe(settings: &[Setting]) -> String {
+	let pairs: Vec<String> = settings
+		.iter()
+		.map(|setting| {
+			let value = match &setting.value {
+				Value::Text(text) => text.clone(),
+				Value::Number(number) => number.to_string(),
+				Value::Integer(integer) => integer.to_string(),
+				Value::Boolean(boolean) => boolean.to_string(),
+			};
+
+			return format!("{}={value}", setting.key);
+		})
+		.collect();
+
+	return pairs.join(",");
 }
 
 // The export macro expands to `unsafe` exported functions.

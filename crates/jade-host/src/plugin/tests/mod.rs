@@ -1,3 +1,4 @@
+mod driver;
 mod embedded;
 mod limits;
 mod loading;
