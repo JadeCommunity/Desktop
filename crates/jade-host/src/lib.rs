@@ -3,4 +3,5 @@
 pub mod configuration;
 pub mod environment;
 pub mod plugin;
+pub mod socket;
 pub mod state;
