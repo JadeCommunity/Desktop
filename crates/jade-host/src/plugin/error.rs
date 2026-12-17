@@ -87,9 +87,12 @@ pub enum CallError {
 	#[error("the plugin {identifier} has no component")]
 	NoComponent { identifier: String },
 
-	/// The call ran longer than its CPU time limit, and the host stopped it.
-	#[error("the call ran longer than {limit:?} and was stopped")]
-	CpuLimit { limit: Duration },
+	/// The call ran longer than its limit by the clock, and the host cancelled
+	/// it. The limit counts the time the call spends waiting, for a program or
+	/// a WASI function, as well as the time it computes. The host discards the
+	/// instance.
+	#[error("the call ran longer than {limit:?} and was cancelled")]
+	TimeLimit { limit: Duration },
 
 	/// The plugin asked for more memory than its limit allows.
 	#[error("the plugin asked for more than {limit} bytes of memory")]

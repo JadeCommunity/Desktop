@@ -4,23 +4,16 @@ use super::bindings::jade::host::programs::Limits;
 use super::bindings::jade::host::programs::Output;
 use crate::environment::HostEnvironment;
 use std::collections::BTreeSet;
-use std::io::Read;
 use std::path::PathBuf;
-use std::process::Child;
-use std::process::Command;
+use std::process::ExitStatus;
 use std::process::Stdio;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::sync::atomic::Ordering;
-use std::sync::mpsc;
-use std::sync::mpsc::Receiver;
-use std::sync::mpsc::RecvTimeoutError;
-use std::thread;
 use std::time::Duration;
-use std::time::Instant;
-
-/// How often the host checks on a running program.
-const POLL_INTERVAL: Duration = Duration::from_millis(5);
+use tokio::io::AsyncRead;
+use tokio::io::AsyncReadExt;
+use tokio::process::Child;
+use tokio::process::Command;
+use tokio::time::timeout;
 
 /// The host's implementation of the `programs` interface for one plugin.
 ///
@@ -48,11 +41,15 @@ impl ProgramAccess {
 }
 
 impl Host for ProgramAccess {
-	fn find(&mut self, name: String) -> Option<String> {
+	async fn find(&mut self, name: String) -> Option<String> {
 		return self.locate(&name).map(|path| return path.to_string_lossy().into_owned());
 	}
 
-	fn run(&mut self, name: String, arguments: Vec<String>, limits: Limits) -> Result<Output, Failure> {
+	/// A program that this call started ends when the call is dropped, because
+	/// the host drops the call at the limit by the clock. Only the program
+	/// itself ends: a process that it started in the background keeps running
+	/// (see `wait`).
+	async fn run(&mut self, name: String, arguments: Vec<String>, limits: Limits) -> Result<Output, Failure> {
 		if !self.named.contains(&name) {
 			return Err(Failure::NotDeclared);
 		}
@@ -65,7 +62,8 @@ impl Host for ProgramAccess {
 			.env_clear()
 			.stdin(Stdio::null())
 			.stdout(Stdio::piped())
-			.stderr(Stdio::piped());
+			.stderr(Stdio::piped())
+			.kill_on_drop(true);
 
 		// The filtered environment of D-0034: the program finds its own helpers on the PATH and nothing else.
 		if let Some(path) = self.environment.variables().get("PATH") {
@@ -74,61 +72,47 @@ impl Host for ProgramAccess {
 
 		let child = command.spawn().map_err(|_| return Failure::NotFound)?;
 
-		return wait(child, limits);
+		return wait(child, limits).await;
 	}
 }
 
-fn wait(mut child: Child, limits: Limits) -> Result<Output, Failure> {
+/// Waits for the program to end and for its output, within the timeout of
+/// `limits`.
+///
+/// A process that the program left in the background can hold the pipes open
+/// after the program ends, so the wait for the output ends at the timeout too.
+/// Ending a program kills only that program, not the processes it started: that
+/// needs a process group, and Jade has no unsafe code and no dependency that
+/// signals one.
+async fn wait(mut child: Child, limits: Limits) -> Result<Output, Failure> {
 	let output_limit = limits.output_bytes as usize;
-	let exceeded = Arc::new(AtomicBool::new(false));
-	let deadline = Instant::now() + Duration::from_millis(u64::from(limits.timeout_milliseconds));
+	let duration = Duration::from_millis(u64::from(limits.timeout_milliseconds));
 
-	let standard_output = child
-		.stdout
-		.take()
-		.map(|stream| return capture(stream, output_limit, &exceeded));
+	let standard_output = child.stdout.take();
+	let standard_error = child.stderr.take();
 
-	let standard_error = child
-		.stderr
-		.take()
-		.map(|stream| return capture(stream, output_limit, &exceeded));
+	let finished = timeout(duration, async {
+		return tokio::try_join!(
+			read_limited(standard_output, output_limit),
+			read_limited(standard_error, output_limit),
+			status(&mut child),
+		);
+	})
+	.await;
 
-	let status = loop {
-		if exceeded.load(Ordering::Acquire) {
-			stop(&mut child);
+	let (standard_output, standard_error, status) = match finished {
+		Ok(Ok(finished)) => finished,
+		Ok(Err(failure)) => {
+			stop(&mut child).await;
 
-			return Err(Failure::OutputTooLarge);
+			return Err(failure);
 		}
-
-		match child.try_wait() {
-			Ok(Some(status)) => break status,
-			Ok(None) => {}
-			Err(_) => {
-				stop(&mut child);
-
-				return Err(Failure::NotFound);
-			}
-		}
-
-		if Instant::now() >= deadline {
-			stop(&mut child);
+		Err(_) => {
+			stop(&mut child).await;
 
 			return Err(Failure::TimedOut);
 		}
-
-		thread::sleep(POLL_INTERVAL);
 	};
-
-	// A process the program left in the background can hold the pipes open
-	// after the program ends, so the wait for the output ends at the deadline
-	// too. The reader threads that are still blocked are not joined: they end
-	// when the pipes close.
-	let standard_output = collect(standard_output, deadline)?;
-	let standard_error = collect(standard_error, deadline)?;
-
-	if exceeded.load(Ordering::Acquire) {
-		return Err(Failure::OutputTooLarge);
-	}
 
 	return Ok(Output {
 		exit_code: status.code().unwrap_or(-1),
@@ -137,53 +121,32 @@ fn wait(mut child: Child, limits: Limits) -> Result<Output, Failure> {
 	});
 }
 
-/// Reads `stream` on a thread until it ends, and sets `exceeded` when it holds
-/// more than `limit` bytes. The thread sends what it read when it ends.
-fn capture(mut stream: impl Read + Send + 'static, limit: usize, exceeded: &Arc<AtomicBool>) -> Receiver<Vec<u8>> {
-	let exceeded = Arc::clone(exceeded);
-	let (sender, receiver) = mpsc::channel();
-
-	thread::spawn(move || {
-		let mut collected = Vec::new();
-		let mut chunk = [0_u8; 8192];
-
-		loop {
-			match stream.read(&mut chunk) {
-				Ok(0) | Err(_) => break,
-				Ok(count) => {
-					if count > limit - collected.len() {
-						exceeded.store(true, Ordering::Release);
-
-						break;
-					}
-
-					collected.extend_from_slice(&chunk[..count]);
-				}
-			}
-		}
-
-		// The receiver is gone when the call already returned.
-		let _ = sender.send(collected);
-	});
-
-	return receiver;
+async fn status(child: &mut Child) -> Result<ExitStatus, Failure> {
+	return child.wait().await.map_err(|_| return Failure::NotFound);
 }
 
-/// Waits for what a reader thread read, until `deadline`.
-fn collect(reader: Option<Receiver<Vec<u8>>>, deadline: Instant) -> Result<Vec<u8>, Failure> {
-	let Some(reader) = reader else {
+/// Reads `stream` until it ends. Fails when it holds more than `limit` bytes.
+async fn read_limited(stream: Option<impl AsyncRead + Unpin>, limit: usize) -> Result<Vec<u8>, Failure> {
+	let Some(stream) = stream else {
 		return Ok(Vec::new());
 	};
 
-	return match reader.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
-		Ok(collected) => Ok(collected),
-		Err(RecvTimeoutError::Timeout) => Err(Failure::TimedOut),
-		Err(RecvTimeoutError::Disconnected) => Ok(Vec::new()),
-	};
+	let mut collected = Vec::new();
+
+	// One byte past the limit is enough to know that the output is too large.
+	let mut bounded = stream.take(limit as u64 + 1);
+
+	// A read error ends the output, as the end of the stream does.
+	let _ = bounded.read_to_end(&mut collected).await;
+
+	if collected.len() > limit {
+		return Err(Failure::OutputTooLarge);
+	}
+
+	return Ok(collected);
 }
 
-fn stop(child: &mut Child) {
+async fn stop(child: &mut Child) {
 	// The program may have ended already, which is what the caller wants.
-	let _ = child.kill();
-	let _ = child.wait();
+	let _ = child.kill().await;
 }

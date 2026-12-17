@@ -17,8 +17,10 @@ pub struct PluginLimits {
 	/// together.
 	pub memory_bytes: usize,
 
-	/// The longest one call may run. The clock keeps running while the call
-	/// waits for the host, for example for a program it started.
+	/// The longest one call may take, by the clock. The clock keeps running
+	/// while the call waits, for a program it started or inside a WASI
+	/// function. When it passes, the host drops the call and discards the
+	/// instance (D-0087).
 	pub call_duration: Duration,
 }
 

@@ -5,12 +5,13 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 use wasmtime::Engine;
 
-/// How often the epoch of the engine advances. A call stops within one tick
-/// after its time limit.
+/// How often the epoch of the engine advances. A plugin that computes without
+/// waiting gives control back to the host once every tick, so the host can
+/// cancel it.
 pub(super) const TICK: Duration = Duration::from_millis(10);
 
-/// Advances the epoch of an engine on a background thread, so that wasmtime can
-/// stop a call that runs past its deadline. It stops when dropped.
+/// Advances the epoch of an engine on a background thread, so that a plugin
+/// that loops yields to the host. It stops when dropped.
 #[derive(Debug)]
 pub(super) struct EpochTicker {
 	stop: Option<mpsc::Sender<()>>,

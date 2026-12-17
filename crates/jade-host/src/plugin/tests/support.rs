@@ -55,6 +55,17 @@ pub fn behavior_component() -> &'static Path {
 	});
 }
 
+/// How long a test may take before it fails. Tests that wait go through
+/// [`within`], so that one that hangs fails instead of stopping the run.
+const TEST_LIMIT: Duration = Duration::from_secs(60);
+
+/// Runs `future` and fails the test when it takes longer than [`TEST_LIMIT`].
+pub async fn within<T>(future: impl Future<Output = T>) -> T {
+	return tokio::time::timeout(TEST_LIMIT, future)
+		.await
+		.unwrap_or_else(|_| panic!("the test took longer than {TEST_LIMIT:?}"));
+}
+
 /// An environment with the `PATH` of the test process, without running a shell.
 pub fn environment() -> HostEnvironment {
 	let service = BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]);
