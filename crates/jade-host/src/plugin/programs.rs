@@ -12,8 +12,10 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
+use std::sync::mpsc;
+use std::sync::mpsc::Receiver;
+use std::sync::mpsc::RecvTimeoutError;
 use std::thread;
-use std::thread::JoinHandle;
 use std::time::Duration;
 use std::time::Instant;
 
@@ -79,6 +81,7 @@ impl Host for ProgramAccess {
 fn wait(mut child: Child, limits: Limits) -> Result<Output, Failure> {
 	let output_limit = limits.output_bytes as usize;
 	let exceeded = Arc::new(AtomicBool::new(false));
+	let deadline = Instant::now() + Duration::from_millis(u64::from(limits.timeout_milliseconds));
 
 	let standard_output = child
 		.stdout
@@ -89,8 +92,6 @@ fn wait(mut child: Child, limits: Limits) -> Result<Output, Failure> {
 		.stderr
 		.take()
 		.map(|stream| return capture(stream, output_limit, &exceeded));
-
-	let deadline = Instant::now() + Duration::from_millis(u64::from(limits.timeout_milliseconds));
 
 	let status = loop {
 		if exceeded.load(Ordering::Acquire) {
@@ -118,8 +119,12 @@ fn wait(mut child: Child, limits: Limits) -> Result<Output, Failure> {
 		thread::sleep(POLL_INTERVAL);
 	};
 
-	let standard_output = collect(standard_output);
-	let standard_error = collect(standard_error);
+	// A process the program left in the background can hold the pipes open
+	// after the program ends, so the wait for the output ends at the deadline
+	// too. The reader threads that are still blocked are not joined: they end
+	// when the pipes close.
+	let standard_output = collect(standard_output, deadline)?;
+	let standard_error = collect(standard_error, deadline)?;
 
 	if exceeded.load(Ordering::Acquire) {
 		return Err(Failure::OutputTooLarge);
@@ -132,12 +137,13 @@ fn wait(mut child: Child, limits: Limits) -> Result<Output, Failure> {
 	});
 }
 
-/// Reads `stream` until it ends, and sets `exceeded` when it holds more than
-/// `limit` bytes.
-fn capture(mut stream: impl Read + Send + 'static, limit: usize, exceeded: &Arc<AtomicBool>) -> JoinHandle<Vec<u8>> {
+/// Reads `stream` on a thread until it ends, and sets `exceeded` when it holds
+/// more than `limit` bytes. The thread sends what it read when it ends.
+fn capture(mut stream: impl Read + Send + 'static, limit: usize, exceeded: &Arc<AtomicBool>) -> Receiver<Vec<u8>> {
 	let exceeded = Arc::clone(exceeded);
+	let (sender, receiver) = mpsc::channel();
 
-	return thread::spawn(move || {
+	thread::spawn(move || {
 		let mut collected = Vec::new();
 		let mut chunk = [0_u8; 8192];
 
@@ -156,12 +162,24 @@ fn capture(mut stream: impl Read + Send + 'static, limit: usize, exceeded: &Arc<
 			}
 		}
 
-		return collected;
+		// The receiver is gone when the call already returned.
+		let _ = sender.send(collected);
 	});
+
+	return receiver;
 }
 
-fn collect(reader: Option<JoinHandle<Vec<u8>>>) -> Vec<u8> {
-	return reader.and_then(|reader| return reader.join().ok()).unwrap_or_default();
+/// Waits for what a reader thread read, until `deadline`.
+fn collect(reader: Option<Receiver<Vec<u8>>>, deadline: Instant) -> Result<Vec<u8>, Failure> {
+	let Some(reader) = reader else {
+		return Ok(Vec::new());
+	};
+
+	return match reader.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+		Ok(collected) => Ok(collected),
+		Err(RecvTimeoutError::Timeout) => Err(Failure::TimedOut),
+		Err(RecvTimeoutError::Disconnected) => Ok(Vec::new()),
+	};
 }
 
 fn stop(child: &mut Child) {
