@@ -2,8 +2,11 @@ use super::CaptureError;
 use super::CaptureOptions;
 use super::HostEnvironment;
 use crate::configuration::EnvironmentChanges;
+use crate::test_support::assert_gone;
+use crate::test_support::background_process;
 use crate::test_support::executable;
 use crate::test_support::retry_while_busy;
+use crate::test_support::start_background_process;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
@@ -207,4 +210,65 @@ fn programs_with_a_slash_are_not_searched() -> TestResult {
 	assert_eq!(environment.find_program("/nonexistent/direct"), None);
 
 	return Ok(());
+}
+
+#[test]
+fn hanging_shell_that_left_a_background_process_falls_back_and_ends_it() -> TestResult {
+	let folder = tempfile::tempdir()?;
+	let file = folder.path().join("background");
+	let shell = executable(folder.path(), "hanging-shell", &format!("{}\nwait", start_background_process(&file)))?;
+	let limit = Duration::from_millis(1000);
+
+	let environment = retry_while_busy(
+		|| {
+			return HostEnvironment::capture_with(
+				&options(shell.clone(), limit),
+				&EnvironmentChanges::default(),
+				service(),
+			);
+		},
+		|environment| return matches!(environment.fallback(), Some(CaptureError::Spawn { .. })),
+	);
+
+	assert_eq!(environment.fallback(), Some(&CaptureError::TimedOut(limit)));
+	assert_gone(background_process(&file));
+
+	return Ok(());
+}
+
+/// The reference for the account's shell: the tools that the host used before
+/// it read the entry itself.
+fn account_shell_from_tools() -> Option<PathBuf> {
+	let user = command_output("/usr/bin/id", &["-un"])?;
+	let user = user.trim();
+
+	#[cfg(target_os = "macos")]
+	let shell = command_output("/usr/bin/dscl", &[".", "-read", &format!("/Users/{user}"), "UserShell"])?
+		.trim()
+		.strip_prefix("UserShell:")?
+		.trim()
+		.to_owned();
+
+	#[cfg(not(target_os = "macos"))]
+	let shell = command_output("getent", &["passwd", user])?
+		.trim()
+		.rsplit(':')
+		.next()?
+		.to_owned();
+
+	return Some(PathBuf::from(shell));
+}
+
+fn command_output(program: &str, arguments: &[&str]) -> Option<String> {
+	let output = Command::new(program).args(arguments).output().ok()?;
+
+	return output
+		.status
+		.success()
+		.then(|| return String::from_utf8_lossy(&output.stdout).into_owned());
+}
+
+#[test]
+fn login_shell_is_the_shell_of_the_account_entry() {
+	assert_eq!(super::shell::account_shell(), account_shell_from_tools());
 }

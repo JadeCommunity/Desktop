@@ -5,6 +5,9 @@ use crate::plugin::bindings::jade::host::programs::Failure;
 use crate::plugin::bindings::jade::host::programs::Host;
 use crate::plugin::bindings::jade::host::programs::Limits;
 use crate::plugin::bindings::jade::host::programs::Output;
+use crate::test_support::assert_gone;
+use crate::test_support::background_process;
+use crate::test_support::start_background_process;
 use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
@@ -111,4 +114,42 @@ async fn run_returns_the_output_of_a_program_that_leaves_nothing_behind() {
 		.expect("sh runs");
 
 	assert_eq!(output.standard_output, "started\n");
+}
+
+#[tokio::test]
+async fn a_background_process_ends_at_the_time_limit() {
+	let folder = tempfile::tempdir().expect("a temporary folder");
+	let file = folder.path().join("background");
+
+	let body = format!("{}; wait", start_background_process(&file));
+	let result = run("sh", arguments(&["-c", &body]), limits(500, 1024)).await;
+
+	assert!(matches!(result, Err(Failure::TimedOut)));
+	assert_gone(background_process(&file));
+}
+
+#[tokio::test]
+async fn a_background_process_ends_at_the_output_limit() {
+	let folder = tempfile::tempdir().expect("a temporary folder");
+	let file = folder.path().join("background");
+
+	let body = format!("{}; yes", start_background_process(&file));
+	let result = run("sh", arguments(&["-c", &body]), limits(30_000, 64)).await;
+
+	assert!(matches!(result, Err(Failure::OutputTooLarge)));
+	assert_gone(background_process(&file));
+}
+
+#[tokio::test]
+async fn a_call_dropped_by_the_clock_ends_the_group() {
+	let folder = tempfile::tempdir().expect("a temporary folder");
+	let file = folder.path().join("background");
+
+	let body = format!("{}; wait", start_background_process(&file));
+	let mut programs = access();
+	let call = programs.run("sh".to_owned(), arguments(&["-c", &body]), limits(30_000, 1024));
+	let result = tokio::time::timeout(Duration::from_millis(500), call).await;
+
+	assert!(result.is_err(), "the clock should have dropped the call");
+	assert_gone(background_process(&file));
 }
