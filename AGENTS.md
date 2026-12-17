@@ -63,13 +63,14 @@ The Jade desktop application, written in Rust. It is one of the repositories of 
 
 ## Tasks
 
-Run these from the Desktop repository or from the Jade workspace. Each one exits with an error when its check fails.
+Run these from the Desktop repository or from one of its worktrees. Each one exits with an error when its check fails.
 
 - `devenv tasks run desktop:format`: checks formatting with `cargo fmt --check`.
 - `devenv tasks run desktop:lint`: runs `cargo gc clippy` with warnings denied.
 - `devenv tasks run desktop:test`: runs `cargo gc test` for the workspace.
 - `devenv tasks run desktop:plugins`: builds the plugin components for `wasm32-wasip2`.
 - `devenv tasks run desktop:run`: builds `jade-desktop` and `jade` into `target/debug`, then runs `jade-desktop`.
+- `RUNE_REVISION=<commit> devenv tasks run desktop:rune-bump`: moves the Rune pin in `Cargo.toml` to a commit of Rune's `dev` branch (the head of `dev` when the variable is unset), updates `Cargo.lock`, builds, and runs the headless checks if the workspace has them. It refuses a revision that needs a newer Rust than the toolchain.
 
 ## Worktrees
 
