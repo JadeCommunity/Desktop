@@ -61,6 +61,16 @@ The Jade desktop application, written in Rust. It is one of the repositories of 
 - Generated files (`.editorconfig`, `.rustfmt.toml`, `.pi/mcp.json`, `.pi/extensions/`, `.agents/skills/`) come from the profile that `devenv.yaml` imports from the Nix repository (`github:JadeCommunity/Nix`). Change the profile there, not the generated files. They are ignored by git.
 - Skills are installed by devenv tasks with `bunx skills add`. Their versions are pinned in `skills-lock.json`, which is committed.
 
+## Tasks
+
+Run these from the Desktop repository or from the Jade workspace. Each one exits with an error when its check fails.
+
+- `devenv tasks run desktop:format`: checks formatting with `cargo fmt --check`.
+- `devenv tasks run desktop:lint`: runs `cargo gc clippy` with warnings denied.
+- `devenv tasks run desktop:test`: runs `cargo gc test` for the workspace.
+- `devenv tasks run desktop:plugins`: builds the plugin components for `wasm32-wasip2`.
+- `devenv tasks run desktop:run`: builds `jade-desktop` and `jade` into `target/debug`, then runs `jade-desktop`.
+
 ## Worktrees
 
 - Each task runs in its own agent session and its own worktree.
@@ -71,7 +81,7 @@ The Jade desktop application, written in Rust. It is one of the repositories of 
 ## Validation
 
 - Before finishing a change, run the formatter, the linter and the tests through devenv. Checks must pass without warnings.
-- Do not commit or push unless the person asks.
+- Do not commit or push unless the person asks. A subagent that carries out a task commits in its worktree, pushes its branch and opens a pull request without asking, and never merges it (D-0072).
 
 ## Commits
 
