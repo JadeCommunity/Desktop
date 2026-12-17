@@ -2,10 +2,12 @@ use super::CaptureError;
 use super::CaptureOptions;
 use super::HostEnvironment;
 use crate::configuration::EnvironmentChanges;
+use crate::test_support::executable;
+use crate::test_support::retry_while_busy;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::io;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -16,15 +18,6 @@ type TestResult = Result<(), Box<dyn Error>>;
 
 const RUN_SCRIPT: &str = "for argument; do script=\"$argument\"; done\neval \"$script\"";
 
-fn executable(folder: &Path, name: &str, body: &str) -> Result<PathBuf, Box<dyn Error>> {
-	let path = folder.join(name);
-
-	fs::write(&path, format!("#!/bin/sh\n{body}\n"))?;
-	fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
-
-	return Ok(path);
-}
-
 /// A fake login shell that adds `extra` to the front of `PATH`, prints noise
 /// like a startup file, then runs the script the host passes as its last
 /// argument.
@@ -32,7 +25,7 @@ fn fake_shell(folder: &Path, extra: &Path) -> Result<PathBuf, Box<dyn Error>> {
 	let body =
 		format!("PATH=\"{}:$PATH\"; export PATH\necho 'noise from the startup files'\n{RUN_SCRIPT}", extra.display());
 
-	return executable(folder, "fake-shell", &body);
+	return Ok(executable(folder, "fake-shell", &body)?);
 }
 
 fn service() -> BTreeMap<String, String> {
@@ -46,11 +39,22 @@ fn options(shell: PathBuf, timeout: Duration) -> CaptureOptions {
 	return CaptureOptions { shell: Some(shell), timeout };
 }
 
-fn capture(shell: PathBuf) -> HostEnvironment {
-	return HostEnvironment::capture_with(
-		&options(shell, Duration::from_secs(10)),
-		&EnvironmentChanges::default(),
-		service(),
+fn capture(shell: &Path) -> HostEnvironment {
+	return capture_changed(shell, &EnvironmentChanges::default());
+}
+
+/// Captures from a script that the test wrote, so a failure to start it is
+/// retried (see [`executable`]).
+fn capture_changed(shell: &Path, changes: &EnvironmentChanges) -> HostEnvironment {
+	return retry_while_busy(
+		|| {
+			return HostEnvironment::capture_with(
+				&options(shell.to_path_buf(), Duration::from_secs(10)),
+				changes,
+				service(),
+			);
+		},
+		|environment| return matches!(environment.fallback(), Some(CaptureError::Spawn { .. })),
 	);
 }
 
@@ -62,13 +66,16 @@ fn agent_only_on_the_shell_path_is_found() -> TestResult {
 	fs::create_dir(&extra)?;
 	executable(&extra, "agent", "exit 0")?;
 
-	let environment = capture(fake_shell(folder.path(), &extra)?);
+	let environment = capture(&fake_shell(folder.path(), &extra)?);
 
 	assert_eq!(environment.fallback(), None);
 	assert_eq!(environment.find_program("agent"), Some(extra.join("agent")));
 	assert_eq!(environment.find_program("missing"), None);
 
-	let status = environment.configure(&mut Command::new("agent")).status()?;
+	let status = retry_while_busy(
+		|| return environment.configure(&mut Command::new("agent")).status(),
+		|result| return matches!(result, Err(error) if error.kind() == io::ErrorKind::ExecutableFileBusy),
+	)?;
 
 	assert!(status.success());
 
@@ -87,17 +94,22 @@ fn changes_replace_and_remove_variables() -> TestResult {
 		remove: vec!["JADE_REMOVED".to_owned()],
 	};
 
-	let environment = HostEnvironment::capture_with(&options(shell, Duration::from_secs(10)), &changes, service());
+	let environment = capture_changed(&shell, &changes);
 
 	assert_eq!(environment.fallback(), None);
 	assert_eq!(environment.variables().get("HOME").map(String::as_str), Some("/replaced"));
 	assert_eq!(environment.variables().get("ADDED").map(String::as_str), Some("one"));
 	assert_eq!(environment.variables().get("JADE_REMOVED"), None);
 
-	let output = environment
-		.configure(&mut Command::new("/bin/sh"))
-		.args(["-c", "echo \"$HOME:${JADE_REMOVED-unset}\""])
-		.output()?;
+	let output = retry_while_busy(
+		|| {
+			return environment
+				.configure(&mut Command::new("/bin/sh"))
+				.args(["-c", "echo \"$HOME:${JADE_REMOVED-unset}\""])
+				.output();
+		},
+		|result| return matches!(result, Err(error) if error.kind() == io::ErrorKind::ExecutableFileBusy),
+	)?;
 
 	assert_eq!(String::from_utf8(output.stdout)?, "/replaced:unset\n");
 
@@ -142,7 +154,7 @@ fn hanging_shell_falls_back_after_the_time_limit() -> TestResult {
 #[test]
 fn failing_shell_falls_back() -> TestResult {
 	let folder = tempfile::tempdir()?;
-	let environment = capture(executable(folder.path(), "failing-shell", "exit 3")?);
+	let environment = capture(&executable(folder.path(), "failing-shell", "exit 3")?);
 
 	assert!(matches!(environment.fallback(), Some(CaptureError::Failed(_))));
 	assert_eq!(environment.variables(), &service());
@@ -153,7 +165,7 @@ fn failing_shell_falls_back() -> TestResult {
 #[test]
 fn shell_that_prints_no_environment_falls_back() -> TestResult {
 	let folder = tempfile::tempdir()?;
-	let environment = capture(executable(folder.path(), "silent-shell", "echo hello")?);
+	let environment = capture(&executable(folder.path(), "silent-shell", "echo hello")?);
 
 	assert_eq!(environment.fallback(), Some(&CaptureError::Malformed));
 
@@ -172,11 +184,11 @@ fn restart_reads_the_shell_again() -> TestResult {
 
 	let shell = fake_shell(folder.path(), &first)?;
 
-	assert_eq!(capture(shell.clone()).find_program("tool"), None);
+	assert_eq!(capture(&shell).find_program("tool"), None);
 
 	fake_shell(folder.path(), &second)?;
 
-	assert_eq!(capture(shell).find_program("tool"), Some(second.join("tool")));
+	assert_eq!(capture(&shell).find_program("tool"), Some(second.join("tool")));
 
 	return Ok(());
 }
@@ -185,7 +197,11 @@ fn restart_reads_the_shell_again() -> TestResult {
 fn programs_with_a_slash_are_not_searched() -> TestResult {
 	let folder = tempfile::tempdir()?;
 	let program = executable(folder.path(), "direct", "exit 0")?;
-	let environment = capture(PathBuf::from("/nonexistent/shell"));
+	let environment = HostEnvironment::capture_with(
+		&options(PathBuf::from("/nonexistent/shell"), Duration::from_secs(10)),
+		&EnvironmentChanges::default(),
+		service(),
+	);
 
 	assert_eq!(environment.find_program(&program.display().to_string()), Some(program));
 	assert_eq!(environment.find_program("/nonexistent/direct"), None);
