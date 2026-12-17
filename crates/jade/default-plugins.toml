@@ -8,3 +8,7 @@
 
 [[plugin]]
 package = "jade-plugin-acp"
+
+[[plugin]]
+package = "jade-plugin-pi"
+files = ["icon.svg"]
