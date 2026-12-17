@@ -29,6 +29,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+        with:
+          extra_nix_config: |
+            extra-substituters = https://devenv.cachix.org
+            extra-trusted-public-keys = devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw=
 
       - name: Cache the Nix store
         uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6
@@ -48,8 +52,9 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
 
+      # The devenv of nixpkgs (2.4.0) rejects this configuration, so CI uses the revision the project is developed with (2.4.1).
       - name: Install devenv
-        run: nix profile install nixpkgs#devenv
+        run: nix profile install github:cachix/devenv/e3f2634a300e0a638d8968863d83aa17b8b0d97a
 
       - name: Format
         run: devenv tasks run desktop:format
