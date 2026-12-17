@@ -1,0 +1,123 @@
+//! What the tests that run the `jade` binary share: a state directory of their
+//! own, a host that ends with the test, and a limit on every wait.
+
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::process::Child;
+use std::process::Command;
+use std::process::Output;
+use std::process::Stdio;
+use std::thread;
+use std::time::Duration;
+use std::time::Instant;
+use tempfile::TempDir;
+
+/// No command of these tests takes this long, and one that hangs must fail
+/// the test and not stop the run.
+pub const LIMIT: Duration = Duration::from_secs(120);
+
+pub const SOCKET_FILE_NAME: &str = "host.sock";
+
+/// A state directory, a configuration folder and the `jade` binary to run. The
+/// socket path stays under the 104 bytes of macOS.
+pub struct Sandbox {
+	pub directory: TempDir,
+
+	/// The binary to run. It is the one that Cargo built unless a test moves it.
+	pub executable: PathBuf,
+
+	/// Where the commands run, or the folder of the test process.
+	pub working_directory: Option<PathBuf>,
+}
+
+impl Sandbox {
+	pub fn new() -> Self {
+		let directory = tempfile::Builder::new()
+			.prefix("jt")
+			.tempdir_in("/tmp")
+			.expect("a temporary folder");
+
+		return Self { directory, executable: PathBuf::from(env!("CARGO_BIN_EXE_jade")), working_directory: None };
+	}
+
+	pub fn state(&self) -> PathBuf {
+		return self.directory.path().join("state");
+	}
+
+	pub fn socket(&self) -> PathBuf {
+		return self.state().join(SOCKET_FILE_NAME);
+	}
+
+	pub fn command(&self, subcommand: &str) -> Command {
+		let mut command = Command::new(&self.executable);
+
+		command
+			.arg(subcommand)
+			.arg("--state-directory")
+			.arg(self.state())
+			.env("XDG_CONFIG_HOME", self.directory.path().join("configuration"))
+			.stdin(Stdio::null())
+			.stdout(Stdio::piped())
+			.stderr(Stdio::piped());
+
+		if let Some(directory) = &self.working_directory {
+			command.current_dir(directory);
+		}
+
+		return command;
+	}
+
+	/// Starts `jade serve` and waits until it listens on the socket.
+	pub fn start_host(&self) -> RunningHost {
+		let child = self.command("serve").spawn().expect("jade serve starts");
+		let host = RunningHost { child };
+
+		let deadline = Instant::now() + LIMIT;
+
+		while UnixStream::connect(self.socket()).is_err() {
+			assert!(Instant::now() < deadline, "the host did not listen within {LIMIT:?}");
+			thread::sleep(Duration::from_millis(50));
+		}
+
+		return host;
+	}
+
+	pub fn run(&self, subcommand: &str) -> Output {
+		return run_within_limit(self.command(subcommand));
+	}
+}
+
+/// A host that the test started. It ends with the test, even when the test fails.
+pub struct RunningHost {
+	pub child: Child,
+}
+
+impl Drop for RunningHost {
+	fn drop(&mut self) {
+		let _ = self.child.kill();
+		let _ = self.child.wait();
+	}
+}
+
+pub fn run_within_limit(mut command: Command) -> Output {
+	let mut child = command.spawn().expect("the command starts");
+	let deadline = Instant::now() + LIMIT;
+
+	loop {
+		if child.try_wait().expect("the command can be waited for").is_some() {
+			return child.wait_with_output().expect("the output of the command");
+		}
+
+		if Instant::now() > deadline {
+			child.kill().expect("stopping the command");
+
+			panic!("the command took longer than {LIMIT:?}");
+		}
+
+		thread::sleep(Duration::from_millis(50));
+	}
+}
+
+pub fn text(bytes: &[u8]) -> String {
+	return String::from_utf8_lossy(bytes).into_owned();
+}

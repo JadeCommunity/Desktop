@@ -16,6 +16,7 @@ version = "0.1.0"
 license = "MIT"
 
 [workspace.dependencies]
+clap = { version = "4", default-features = false }
 jade-host = { path = "crates/jade-host" }
 jade-protocol = { path = "crates/jade-protocol" }
 rune = { git = "https://github.com/anomalyco/rune", rev = "1ad9eb0b29dea049174c870cd2b8cb42d62abb24" }
