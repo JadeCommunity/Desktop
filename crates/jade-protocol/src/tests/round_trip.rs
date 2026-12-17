@@ -1,0 +1,219 @@
+//! Every value of the contract comes back the same after JSON (D-0071).
+
+use super::TestResult;
+use super::assert_round_trip;
+use super::samples;
+use crate::AgentIdentifier;
+use crate::AgentListResult;
+use crate::AgentState;
+use crate::ConfigurationOptionCategory;
+use crate::ConfigurationOptionControl;
+use crate::ConfigurationOptionIdentifier;
+use crate::ConfigurationOptionValue;
+use crate::ContentBlock;
+use crate::FailedPlugin;
+use crate::HostStatusResult;
+use crate::Icon;
+use crate::LoadedPlugin;
+use crate::MessageIdentifier;
+use crate::MessageRole;
+use crate::PermissionAnswerParameters;
+use crate::PermissionOptionIdentifier;
+use crate::PermissionOptionKind;
+use crate::PermissionRequestIdentifier;
+use crate::PermissionRequestStatus;
+use crate::PlanEntryPriority;
+use crate::PlanEntryStatus;
+use crate::PluginIdentifier;
+use crate::ProjectAddParameters;
+use crate::ProjectListResult;
+use crate::ProjectRemoveParameters;
+use crate::ProjectRenameParameters;
+use crate::PromptContent;
+use crate::QuestionAnswer;
+use crate::QuestionAnswerParameters;
+use crate::QuestionIdentifier;
+use crate::QuestionInput;
+use crate::QuestionStatus;
+use crate::SessionCreateParameters;
+use crate::SessionDeleteOutcome;
+use crate::SessionDeleteResult;
+use crate::SessionListResult;
+use crate::SessionParameters;
+use crate::SessionPromptParameters;
+use crate::SessionPromptResult;
+use crate::SessionSetConfigurationOptionParameters;
+use crate::SessionState;
+use crate::StopReason;
+use crate::SubscriptionIdentifier;
+use crate::SubscriptionUpdate;
+use crate::ToolCallCategory;
+use crate::ToolCallStatus;
+use crate::TranscriptEntry;
+use crate::TurnState;
+use crate::Update;
+use crate::method::Empty;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use std::collections::BTreeSet;
+use std::fmt::Debug;
+
+/// Checks that the samples hold every variant that this version knows, and
+/// one that it does not.
+fn assert_covers<'a>(tags: impl IntoIterator<Item = &'a str>, known: &[&str]) {
+	let tags: BTreeSet<&str> = tags.into_iter().collect();
+	let missing: Vec<&&str> = known.iter().filter(|tag| !tags.contains(**tag)).collect();
+
+	assert!(missing.is_empty(), "the samples miss {missing:?}");
+	assert!(tags.iter().any(|tag| !known.contains(tag)), "the samples miss an unknown variant");
+}
+
+/// Checks every value that a string enum knows, and one that it does not.
+fn assert_string_enum_round_trip<T>(known: &[&str]) -> TestResult
+where
+	T: From<String> + Serialize + DeserializeOwned + PartialEq + Debug,
+{
+	for value in known.iter().copied().chain(["addedLater"]) {
+		assert_round_trip(&T::from(value.to_owned()))?;
+	}
+
+	return Ok(());
+}
+
+#[test]
+fn every_update_comes_back_the_same() -> TestResult {
+	let updates = samples::updates();
+
+	assert_covers(updates.iter().map(Update::tag), Update::KNOWN);
+
+	for (sequence, payload) in (1..).zip(updates) {
+		assert_round_trip(&payload)?;
+		assert_round_trip(&SubscriptionUpdate { subscription: SubscriptionIdentifier(1), sequence, payload })?;
+	}
+
+	return Ok(());
+}
+
+#[test]
+fn the_samples_hold_every_variant_of_every_union() {
+	let snapshot = samples::session_snapshot();
+	let options = samples::configuration_options();
+	let agents = samples::agents();
+
+	assert_covers(snapshot.transcript.iter().map(TranscriptEntry::tag), TranscriptEntry::KNOWN);
+	assert_covers(samples::content_blocks().iter().map(ContentBlock::tag), ContentBlock::KNOWN);
+	assert_covers(samples::prompt().iter().map(PromptContent::tag), PromptContent::KNOWN);
+	assert_covers(samples::question_answers().iter().map(QuestionAnswer::tag), QuestionAnswer::KNOWN);
+	assert_covers(snapshot.questions.iter().map(|question| question.input.tag()), QuestionInput::KNOWN);
+	assert_covers(options.iter().map(|option| option.control.tag()), ConfigurationOptionControl::KNOWN);
+
+	assert_covers(
+		samples::configuration_option_values().iter().map(ConfigurationOptionValue::tag),
+		ConfigurationOptionValue::KNOWN,
+	);
+
+	assert_covers(agents.iter().filter_map(|agent| agent.icon.as_ref()).map(Icon::tag), Icon::KNOWN);
+}
+
+#[test]
+fn the_samples_hold_every_value_of_the_string_enums_of_the_model() {
+	let agents = samples::agents();
+	let sessions = samples::sessions();
+	let tool_calls = samples::tool_calls();
+	let plan = samples::plan();
+	let options = samples::configuration_options();
+	let requests = samples::permission_requests();
+	let questions = samples::questions();
+	let stop_reasons = samples::stop_reasons();
+
+	assert_covers(agents.iter().map(|agent| agent.state.as_str()), AgentState::KNOWN);
+	assert_covers(sessions.iter().map(|session| session.state.as_str()), SessionState::KNOWN);
+	assert_covers(tool_calls.iter().map(|tool_call| tool_call.category.as_str()), ToolCallCategory::KNOWN);
+	assert_covers(tool_calls.iter().map(|tool_call| tool_call.status.as_str()), ToolCallStatus::KNOWN);
+	assert_covers(plan.entries.iter().map(|entry| entry.priority.as_str()), PlanEntryPriority::KNOWN);
+	assert_covers(plan.entries.iter().map(|entry| entry.status.as_str()), PlanEntryStatus::KNOWN);
+	assert_covers(options.iter().map(|option| option.category.as_str()), ConfigurationOptionCategory::KNOWN);
+	assert_covers(requests.iter().map(|request| request.status.as_str()), PermissionRequestStatus::KNOWN);
+	assert_covers(requests[0].options.iter().map(|option| option.kind.as_str()), PermissionOptionKind::KNOWN);
+	assert_covers(questions.iter().map(|question| question.status.as_str()), QuestionStatus::KNOWN);
+	assert_covers(stop_reasons.iter().map(StopReason::as_str), StopReason::KNOWN);
+}
+
+#[test]
+fn every_value_of_every_string_enum_comes_back_the_same() -> TestResult {
+	assert_string_enum_round_trip::<AgentState>(AgentState::KNOWN)?;
+	assert_string_enum_round_trip::<ConfigurationOptionCategory>(ConfigurationOptionCategory::KNOWN)?;
+	assert_string_enum_round_trip::<MessageRole>(MessageRole::KNOWN)?;
+	assert_string_enum_round_trip::<PermissionOptionKind>(PermissionOptionKind::KNOWN)?;
+	assert_string_enum_round_trip::<PermissionRequestStatus>(PermissionRequestStatus::KNOWN)?;
+	assert_string_enum_round_trip::<PlanEntryPriority>(PlanEntryPriority::KNOWN)?;
+	assert_string_enum_round_trip::<PlanEntryStatus>(PlanEntryStatus::KNOWN)?;
+	assert_string_enum_round_trip::<QuestionStatus>(QuestionStatus::KNOWN)?;
+	assert_string_enum_round_trip::<SessionDeleteOutcome>(SessionDeleteOutcome::KNOWN)?;
+	assert_string_enum_round_trip::<SessionState>(SessionState::KNOWN)?;
+	assert_string_enum_round_trip::<StopReason>(StopReason::KNOWN)?;
+	assert_string_enum_round_trip::<ToolCallCategory>(ToolCallCategory::KNOWN)?;
+	assert_string_enum_round_trip::<ToolCallStatus>(ToolCallStatus::KNOWN)?;
+	assert_string_enum_round_trip::<TurnState>(TurnState::KNOWN)?;
+
+	return Ok(());
+}
+
+#[test]
+fn the_parameters_and_results_of_every_method_come_back_the_same() -> TestResult {
+	let session = samples::session_identifier;
+	let project = samples::project().identifier;
+
+	assert_round_trip(&Empty {})?;
+	assert_round_trip(&())?;
+
+	assert_round_trip(&HostStatusResult {
+		version: "0.1.0".to_owned(),
+		state_directory: "/Users/person/Library/Application Support/Jade".to_owned(),
+		socket: "/Users/person/Library/Application Support/Jade/host.socket".to_owned(),
+		loaded_plugins: vec![LoadedPlugin {
+			identifier: PluginIdentifier::new("claude-code"),
+			version: "0.1.0".to_owned(),
+		}],
+		failed_plugins: vec![FailedPlugin { plugin: "pi".to_owned(), reason: "the manifest has no name".to_owned() }],
+		configuration_problems: vec!["plugins.pi.settings.model is not a setting".to_owned()],
+		environment_captured: false,
+		environment_problem: Some("the login shell timed out".to_owned()),
+	})?;
+
+	assert_round_trip(&AgentListResult { agents: samples::agents(), sequence: 7 })?;
+	assert_round_trip(&ProjectListResult { projects: vec![samples::project()], sequence: 3 })?;
+	assert_round_trip(&ProjectAddParameters { folder: "/work/jade".to_owned(), name: Some("Jade".to_owned()) })?;
+	assert_round_trip(&ProjectAddParameters { folder: "/work/jade".to_owned(), name: None })?;
+	assert_round_trip(&ProjectRenameParameters { project: project.clone(), name: "Jade".to_owned() })?;
+	assert_round_trip(&ProjectRemoveParameters { project: project.clone() })?;
+	assert_round_trip(&samples::project())?;
+
+	assert_round_trip(&SessionListResult { sessions: samples::sessions(), sequence: 12 })?;
+	assert_round_trip(&SessionCreateParameters { project, agent: AgentIdentifier::new("pi") })?;
+	assert_round_trip(&samples::session())?;
+	assert_round_trip(&SessionParameters { session: session() })?;
+	assert_round_trip(&SessionPromptParameters { session: session(), prompt: samples::prompt() })?;
+	assert_round_trip(&SessionPromptResult { message: MessageIdentifier::new("message-0") })?;
+	assert_round_trip(&SessionDeleteResult { outcome: SessionDeleteOutcome::Settled })?;
+
+	for value in samples::configuration_option_values() {
+		let option = ConfigurationOptionIdentifier::new("model");
+
+		assert_round_trip(&SessionSetConfigurationOptionParameters { session: session(), option, value })?;
+	}
+
+	assert_round_trip(&PermissionAnswerParameters {
+		session: session(),
+		request: PermissionRequestIdentifier::new("request-0"),
+		option: PermissionOptionIdentifier::new("option-0"),
+	})?;
+
+	for answer in samples::question_answers() {
+		let question = QuestionIdentifier::new("question-0");
+
+		assert_round_trip(&QuestionAnswerParameters { session: session(), question, answer })?;
+	}
+
+	return Ok(());
+}

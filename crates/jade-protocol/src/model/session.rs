@@ -1,0 +1,78 @@
+use crate::AgentIdentifier;
+use crate::AgentSessionIdentifier;
+use crate::ProjectIdentifier;
+use crate::SessionIdentifier;
+use crate::Timestamp;
+use crate::open::open_enum;
+use schemars::JsonSchema;
+use serde::Deserialize;
+use serde::Serialize;
+
+open_enum! {
+	/// Where a session is, as the sidebar groups sessions (D-0069).
+	pub enum SessionState {
+		/// A turn runs.
+		Working = "working",
+
+		/// No turn runs, and the person has not settled the session.
+		Active = "active",
+
+		/// The person settled the session. The host keeps this in the index.
+		Settled = "settled",
+	}
+}
+
+/// A session of the index: what the host knows about a session without its
+/// transcript.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Session {
+	pub identifier: SessionIdentifier,
+
+	/// The agent that runs the session.
+	pub agent: AgentIdentifier,
+
+	/// The agent's own identifier of the session, once the agent gave one.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub agent_session: Option<AgentSessionIdentifier>,
+
+	/// The project the session belongs to (D-0045).
+	pub project: ProjectIdentifier,
+
+	/// The title, once the agent or the person gave one.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub title: Option<String>,
+
+	pub state: SessionState,
+
+	/// Whether a permission request or a question waits for the person.
+	pub waiting_for_person: bool,
+
+	pub created_at: Timestamp,
+
+	/// When the session last changed.
+	pub updated_at: Timestamp,
+}
+
+/// The update of kind `session/details`: some fields of the session changed.
+/// A field left out stays as it was.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionDetailsUpdate {
+	pub session: SessionIdentifier,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub agent_session: Option<AgentSessionIdentifier>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub title: Option<String>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub state: Option<SessionState>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub waiting_for_person: Option<bool>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub updated_at: Option<Timestamp>,
+}

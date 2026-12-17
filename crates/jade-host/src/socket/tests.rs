@@ -151,7 +151,7 @@ impl Client {
 	}
 
 	/// The next update of a subscription.
-	async fn receive_update(&mut self) -> Result<SubscriptionUpdate, Box<dyn Error>> {
+	async fn receive_update(&mut self) -> Result<SubscriptionUpdate<Value>, Box<dyn Error>> {
 		return match self.receive().await? {
 			Some(Message::Notification(notification)) if notification.method == SUBSCRIPTION_UPDATE_METHOD => {
 				Ok(serde_json::from_value(notification.parameters.ok_or("no parameters")?)?)

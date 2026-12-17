@@ -1,0 +1,289 @@
+use super::Empty;
+use super::Method;
+use super::NoError;
+use super::error::method_error;
+use crate::AgentIdentifier;
+use crate::ConfigurationOptionIdentifier;
+use crate::ConfigurationOptionValue;
+use crate::MessageIdentifier;
+use crate::ProjectIdentifier;
+use crate::PromptContent;
+use crate::Session;
+use crate::SessionIdentifier;
+use crate::open::open_enum;
+use schemars::JsonSchema;
+use serde::Deserialize;
+use serde::Serialize;
+
+/// The parameters of the methods that name only a session: `session/open`,
+/// `session/close`, `session/cancel`, `session/settle` and
+/// `session/delete`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionParameters {
+	pub session: SessionIdentifier,
+}
+
+/// `session/list`: the sessions of the index, with their state (T-0011).
+#[derive(Debug, Clone, Copy)]
+pub struct SessionList;
+
+impl Method for SessionList {
+	const NAME: &'static str = "session/list";
+	const CHANGES_STATE: bool = false;
+
+	type Parameters = Empty;
+	type Result = SessionListResult;
+	type Error = NoError;
+}
+
+/// The result of `session/list`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionListResult {
+	pub sessions: Vec<Session>,
+
+	/// The sequence number of the topic `index` that the list reflects.
+	pub sequence: u64,
+}
+
+/// `session/create`: starts a session of an agent in a project, and returns
+/// it once it is in the index (T-0010, T-0011).
+#[derive(Debug, Clone, Copy)]
+pub struct SessionCreate;
+
+impl Method for SessionCreate {
+	const NAME: &'static str = "session/create";
+	const CHANGES_STATE: bool = true;
+
+	type Parameters = SessionCreateParameters;
+	type Result = Session;
+	type Error = SessionCreateError;
+}
+
+/// The parameters of `session/create`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionCreateParameters {
+	pub project: ProjectIdentifier,
+	pub agent: AgentIdentifier,
+}
+
+method_error! {
+	/// The errors of `session/create`.
+	pub enum SessionCreateError {
+		ProjectNotFound,
+		ProjectFolderMissing,
+		AgentNotFound,
+		AgentNotReady,
+	}
+}
+
+/// `session/open`: makes a session of the index ready for prompts, starting
+/// its agent when none runs it, and returns the session. The transcript comes
+/// through the topic of the session (T-0010, T-0011).
+#[derive(Debug, Clone, Copy)]
+pub struct SessionOpen;
+
+impl Method for SessionOpen {
+	const NAME: &'static str = "session/open";
+	const CHANGES_STATE: bool = false;
+
+	type Parameters = SessionParameters;
+	type Result = Session;
+	type Error = SessionOpenError;
+}
+
+method_error! {
+	/// The errors of `session/open`.
+	pub enum SessionOpenError {
+		SessionNotFound,
+		ProjectFolderMissing,
+		AgentNotReady,
+	}
+}
+
+/// `session/close`: ends the agent process of a session. The session stays
+/// in the index (T-0010, T-0011).
+#[derive(Debug, Clone, Copy)]
+pub struct SessionClose;
+
+impl Method for SessionClose {
+	const NAME: &'static str = "session/close";
+	const CHANGES_STATE: bool = false;
+
+	type Parameters = SessionParameters;
+	type Result = ();
+	type Error = SessionCloseError;
+}
+
+method_error! {
+	/// The errors of `session/close`.
+	pub enum SessionCloseError {
+		SessionNotFound,
+	}
+}
+
+/// `session/prompt`: sends a prompt to the agent of a session (T-0010).
+///
+/// The response comes when the host has added the prompt to the transcript.
+/// The turn runs after it, and its updates come through the topic of the
+/// session.
+#[derive(Debug, Clone, Copy)]
+pub struct SessionPrompt;
+
+impl Method for SessionPrompt {
+	const NAME: &'static str = "session/prompt";
+	const CHANGES_STATE: bool = true;
+
+	type Parameters = SessionPromptParameters;
+	type Result = SessionPromptResult;
+	type Error = SessionPromptError;
+}
+
+/// The parameters of `session/prompt`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionPromptParameters {
+	pub session: SessionIdentifier,
+
+	/// The blocks of the prompt, in order. Text in M-0001 (D-0086).
+	pub prompt: Vec<PromptContent>,
+}
+
+/// The result of `session/prompt`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionPromptResult {
+	/// The message of the transcript that holds the prompt.
+	pub message: MessageIdentifier,
+}
+
+method_error! {
+	/// The errors of `session/prompt`.
+	pub enum SessionPromptError {
+		SessionNotFound,
+		SessionNotOpen,
+		TurnRunning,
+	}
+}
+
+/// `session/cancel`: cancels the running turn of a session. The turn ends
+/// with the stop reason `cancelled`, through the topic of the session. With no
+/// turn running, it does nothing (T-0010).
+#[derive(Debug, Clone, Copy)]
+pub struct SessionCancel;
+
+impl Method for SessionCancel {
+	const NAME: &'static str = "session/cancel";
+	const CHANGES_STATE: bool = true;
+
+	type Parameters = SessionParameters;
+	type Result = ();
+	type Error = SessionCancelError;
+}
+
+method_error! {
+	/// The errors of `session/cancel`.
+	pub enum SessionCancelError {
+		SessionNotFound,
+		SessionNotOpen,
+	}
+}
+
+/// `session/set_config_option`: changes a configuration option of a session
+/// (T-0010). The new list comes through the topic of the session.
+#[derive(Debug, Clone, Copy)]
+pub struct SessionSetConfigurationOption;
+
+impl Method for SessionSetConfigurationOption {
+	const NAME: &'static str = "session/set_config_option";
+	const CHANGES_STATE: bool = true;
+
+	type Parameters = SessionSetConfigurationOptionParameters;
+	type Result = ();
+	type Error = SessionSetConfigurationOptionError;
+}
+
+/// The parameters of `session/set_config_option`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSetConfigurationOptionParameters {
+	pub session: SessionIdentifier,
+	pub option: ConfigurationOptionIdentifier,
+	pub value: ConfigurationOptionValue,
+}
+
+method_error! {
+	/// The errors of `session/set_config_option`.
+	pub enum SessionSetConfigurationOptionError {
+		SessionNotFound,
+		SessionNotOpen,
+		ConfigurationOptionNotFound,
+		ConfigurationOptionValueInvalid,
+	}
+}
+
+/// `session/settle`: marks a session as settled in the index (D-0069,
+/// T-0011).
+#[derive(Debug, Clone, Copy)]
+pub struct SessionSettle;
+
+impl Method for SessionSettle {
+	const NAME: &'static str = "session/settle";
+	const CHANGES_STATE: bool = true;
+
+	type Parameters = SessionParameters;
+	type Result = ();
+	type Error = SessionSettleError;
+}
+
+method_error! {
+	/// The errors of `session/settle`.
+	pub enum SessionSettleError {
+		SessionNotFound,
+	}
+}
+
+/// `session/delete`: removes a session from Jade, after the person confirmed
+/// it.
+///
+/// When the agent's plugin cannot delete from the agent's history, the host
+/// settles the session instead and says so (D-0041, T-0011).
+#[derive(Debug, Clone, Copy)]
+pub struct SessionDelete;
+
+impl Method for SessionDelete {
+	const NAME: &'static str = "session/delete";
+	const CHANGES_STATE: bool = true;
+
+	type Parameters = SessionParameters;
+	type Result = SessionDeleteResult;
+	type Error = SessionDeleteError;
+}
+
+open_enum! {
+	/// What `session/delete` did.
+	pub enum SessionDeleteOutcome {
+		/// The session is gone from Jade and from the agent's history.
+		Deleted = "deleted",
+
+		/// The agent keeps its history, so the host settled the session
+		/// instead.
+		Settled = "settled",
+	}
+}
+
+/// The result of `session/delete`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionDeleteResult {
+	pub outcome: SessionDeleteOutcome,
+}
+
+method_error! {
+	/// The errors of `session/delete`.
+	pub enum SessionDeleteError {
+		SessionNotFound,
+	}
+}

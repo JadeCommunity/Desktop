@@ -1,5 +1,7 @@
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;
+use thiserror::Error;
 
 /// The method that a client calls first, on every connection.
 pub const INITIALIZE_METHOD: &str = "initialize";
@@ -10,12 +12,12 @@ pub const SUPPORTED_VERSIONS: VersionRange = VersionRange { minimum: ProtocolVer
 /// A version of the protocol. A new version changes what the two sides can
 /// say to each other, and a client and a host agree on one when they connect
 /// (D-0035).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(transparent)]
 pub struct ProtocolVersion(pub u32);
 
 /// The versions that one side supports, both ends included.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct VersionRange {
 	pub minimum: ProtocolVersion,
 	pub maximum: ProtocolVersion,
@@ -35,7 +37,7 @@ impl VersionRange {
 
 /// What one side can do beyond the base protocol. A side leaves out the
 /// capabilities it does not know, and the other side reads them as off.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Capabilities {
 	/// Binary frames that carry streams, with credits (D-0053). No host
@@ -45,7 +47,7 @@ pub struct Capabilities {
 }
 
 /// The parameters of `initialize`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InitializeParameters {
 	/// The versions the client supports.
@@ -54,7 +56,7 @@ pub struct InitializeParameters {
 }
 
 /// The result of `initialize`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InitializeResult {
 	/// The version that both sides use from now on.
@@ -68,7 +70,8 @@ pub struct InitializeResult {
 /// The data of the error that answers `initialize` when the ranges do not
 /// overlap. It names both ranges, so that the client can tell the person
 /// which side to update.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[error("the client and the host share no protocol version")]
 pub struct NoCommonVersion {
 	pub client: VersionRange,
 	pub host: VersionRange,

@@ -1,0 +1,151 @@
+//! A receiver ignores what a later version adds (D-0071).
+
+use super::TestResult;
+use crate::ContentBlock;
+use crate::Message;
+use crate::MessageRole;
+use crate::PromptContent;
+use crate::SessionIdentifier;
+use crate::SessionPromptParameters;
+use crate::StopReason;
+use crate::SubscriptionIdentifier;
+use crate::SubscriptionUpdate;
+use crate::TextContent;
+use crate::TurnState;
+use crate::TurnUpdate;
+use crate::Update;
+use crate::method::Method;
+use crate::method::SessionPrompt;
+use serde_json::json;
+
+#[test]
+fn a_message_with_fields_this_version_does_not_define_decodes() -> TestResult {
+	let text = json!({
+		"jsonrpc": "2.0",
+		"method": "subscription/update",
+		"addedLater": true,
+		"params": {
+			"subscription": 3,
+			"sequence": 41,
+			"addedLater": "on the parameters",
+			"payload": {
+				"kind": "session/messageChunk",
+				"session": "s1",
+				"message": "m1",
+				"role": "assistant",
+				"addedLater": [1, 2],
+				"content": { "type": "text", "text": "Hello", "addedLater": { "deep": true } },
+			},
+		},
+	})
+	.to_string();
+
+	let Message::Notification(notification) = Message::parse(&text)? else {
+		panic!("a notification was expected");
+	};
+
+	let update: SubscriptionUpdate = serde_json::from_value(notification.parameters.ok_or("no parameters")?)?;
+
+	assert_eq!(update.subscription, SubscriptionIdentifier(3));
+	assert_eq!(update.sequence, 41);
+
+	let Update::SessionMessageChunk(chunk) = update.payload else {
+		panic!("a message chunk was expected, got {:?}", update.payload);
+	};
+
+	assert_eq!(chunk.session.as_str(), "s1");
+	assert_eq!(chunk.message.as_str(), "m1");
+	assert_eq!(chunk.role, MessageRole::Assistant);
+	assert_eq!(chunk.content, ContentBlock::Text(TextContent::new("Hello")));
+
+	return Ok(());
+}
+
+#[test]
+fn parameters_with_fields_this_version_does_not_define_decode() -> TestResult {
+	let parameters = json!({
+		"session": "s1",
+		"prompt": [{ "type": "text", "text": "Hi" }],
+		"images": [],
+	});
+
+	let decoded: <SessionPrompt as Method>::Parameters = serde_json::from_value(parameters)?;
+
+	let expected = SessionPromptParameters {
+		session: SessionIdentifier::new("s1"),
+		prompt: vec![PromptContent::Text(TextContent::new("Hi"))],
+	};
+
+	assert_eq!(decoded, expected);
+
+	return Ok(());
+}
+
+#[test]
+fn an_update_of_an_unknown_kind_decodes_with_its_sequence_number() -> TestResult {
+	let parameters = json!({
+		"subscription": 3,
+		"sequence": 42,
+		"payload": { "kind": "session/terminal", "session": "s1", "output": { "bytes": 12 } },
+	});
+
+	let update: SubscriptionUpdate = serde_json::from_value(parameters.clone())?;
+
+	assert_eq!(update.sequence, 42);
+
+	let Update::Unknown(unknown) = &update.payload else {
+		panic!("the unknown variant was expected, got {:?}", update.payload);
+	};
+
+	assert_eq!(unknown.tag, "session/terminal");
+	assert_eq!(unknown.fields.get("output"), Some(&json!({ "bytes": 12 })));
+	assert_eq!(update.payload.tag(), "session/terminal");
+	assert_eq!(serde_json::to_value(&update)?, parameters);
+
+	return Ok(());
+}
+
+#[test]
+fn a_string_this_version_does_not_know_decodes_to_unknown() -> TestResult {
+	let update: Update = serde_json::from_value(json!({
+		"kind": "session/turn",
+		"session": "s1",
+		"state": "paused",
+		"stopReason": "budgetExhausted",
+	}))?;
+
+	let expected = Update::SessionTurn(TurnUpdate {
+		session: SessionIdentifier::new("s1"),
+		state: TurnState::Unknown("paused".to_owned()),
+		stop_reason: Some(StopReason::Unknown("budgetExhausted".to_owned())),
+	});
+
+	assert_eq!(update, expected);
+
+	return Ok(());
+}
+
+#[test]
+fn a_content_block_of_an_unknown_type_decodes_to_unknown() -> TestResult {
+	let block: ContentBlock = serde_json::from_value(json!({ "type": "image", "mimeType": "image/png" }))?;
+
+	assert_eq!(block.tag(), "image");
+	assert!(matches!(block, ContentBlock::Unknown(_)));
+
+	return Ok(());
+}
+
+#[test]
+fn a_known_kind_that_does_not_decode_is_an_error() {
+	let result = serde_json::from_value::<Update>(json!({ "kind": "session/turn", "session": "s1" }));
+
+	let error = result.expect_err("a turn update needs a state");
+	assert!(error.to_string().contains("state"), "{error}");
+}
+
+#[test]
+fn an_update_without_a_kind_is_an_error() {
+	let result = serde_json::from_value::<Update>(json!({ "session": "s1" }));
+
+	assert!(result.is_err());
+}

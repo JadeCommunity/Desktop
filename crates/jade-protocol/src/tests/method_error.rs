@@ -1,0 +1,282 @@
+//! The errors of the methods, through a JSON-RPC error object.
+
+use super::TestResult;
+use super::samples;
+use crate::AgentIdentifier;
+use crate::AgentState;
+use crate::ConfigurationOptionIdentifier;
+use crate::ErrorObject;
+use crate::NoCommonVersion;
+use crate::PermissionAnswerError;
+use crate::PermissionOptionIdentifier;
+use crate::PermissionRequestIdentifier;
+use crate::PermissionRequestStatus;
+use crate::ProjectAddError;
+use crate::ProjectIdentifier;
+use crate::ProjectRemoveError;
+use crate::ProjectRenameError;
+use crate::ProtocolVersion;
+use crate::QuestionAnswerError;
+use crate::QuestionIdentifier;
+use crate::QuestionStatus;
+use crate::SessionCancelError;
+use crate::SessionCloseError;
+use crate::SessionCreateError;
+use crate::SessionDeleteError;
+use crate::SessionOpenError;
+use crate::SessionPromptError;
+use crate::SessionSetConfigurationOptionError;
+use crate::SessionSettleError;
+use crate::SubscribeError;
+use crate::VersionRange;
+use crate::error_code;
+use crate::method::MethodError;
+use crate::method::reason;
+use serde_json::json;
+use std::fmt::Debug;
+
+/// Puts each error in an error object, checks its code and its reason, and
+/// reads it back.
+fn assert_errors_round_trip<E>(errors: Vec<(E, i64, &str)>) -> TestResult
+where
+	E: MethodError + PartialEq + Debug,
+{
+	for (error, code, reason) in errors {
+		let object = error.to_error_object()?;
+
+		assert_eq!(object.code, code, "{error:?}");
+		assert_eq!(object.message, error.to_string());
+		assert_eq!(object.data.as_ref().and_then(|data| data.get("reason")), Some(&json!(reason)));
+		assert_eq!(E::from_error_object(&object), Some(error));
+	}
+
+	return Ok(());
+}
+
+fn session_not_found() -> reason::SessionNotFound {
+	return reason::SessionNotFound { session: samples::session_identifier() };
+}
+
+fn session_not_open() -> reason::SessionNotOpen {
+	return reason::SessionNotOpen { session: samples::session_identifier() };
+}
+
+fn project_not_found() -> reason::ProjectNotFound {
+	return reason::ProjectNotFound { project: ProjectIdentifier::new("p1") };
+}
+
+fn folder_missing() -> reason::ProjectFolderMissing {
+	return reason::ProjectFolderMissing { project: ProjectIdentifier::new("p1"), folder: "/gone".to_owned() };
+}
+
+fn not_ready() -> reason::AgentNotReady {
+	return reason::AgentNotReady { agent: AgentIdentifier::new("pi"), state: AgentState::SignInRequired, hint: None };
+}
+
+fn configuration_option() -> ConfigurationOptionIdentifier {
+	return ConfigurationOptionIdentifier::new("model");
+}
+
+fn permission_request() -> PermissionRequestIdentifier {
+	return PermissionRequestIdentifier::new("request-0");
+}
+
+fn question() -> QuestionIdentifier {
+	return QuestionIdentifier::new("question-0");
+}
+
+#[test]
+fn every_error_of_the_project_methods_comes_back_the_same() -> TestResult {
+	let folder_not_found = reason::FolderNotFound { folder: "/nowhere".to_owned() };
+
+	assert_errors_round_trip(vec![
+		(ProjectAddError::from(folder_not_found), error_code::FOLDER_NOT_FOUND, "folderNotFound"),
+		(ProjectAddError::from(reason::NameEmpty {}), error_code::NAME_EMPTY, "nameEmpty"),
+	])?;
+
+	assert_errors_round_trip(vec![
+		(ProjectRenameError::from(project_not_found()), error_code::PROJECT_NOT_FOUND, "projectNotFound"),
+		(ProjectRenameError::from(reason::NameEmpty {}), error_code::NAME_EMPTY, "nameEmpty"),
+	])?;
+
+	assert_errors_round_trip(vec![(
+		ProjectRemoveError::from(project_not_found()),
+		error_code::PROJECT_NOT_FOUND,
+		"projectNotFound",
+	)])?;
+
+	return Ok(());
+}
+
+#[test]
+fn every_error_of_the_methods_that_start_and_end_sessions_comes_back_the_same() -> TestResult {
+	let agent_not_found = reason::AgentNotFound { agent: AgentIdentifier::new("pi") };
+
+	assert_errors_round_trip(vec![
+		(SessionCreateError::from(project_not_found()), error_code::PROJECT_NOT_FOUND, "projectNotFound"),
+		(SessionCreateError::from(folder_missing()), error_code::PROJECT_FOLDER_MISSING, "projectFolderMissing"),
+		(SessionCreateError::from(agent_not_found), error_code::AGENT_NOT_FOUND, "agentNotFound"),
+		(SessionCreateError::from(not_ready()), error_code::AGENT_NOT_READY, "agentNotReady"),
+	])?;
+
+	assert_errors_round_trip(vec![
+		(SessionOpenError::from(session_not_found()), error_code::SESSION_NOT_FOUND, "sessionNotFound"),
+		(SessionOpenError::from(folder_missing()), error_code::PROJECT_FOLDER_MISSING, "projectFolderMissing"),
+		(SessionOpenError::from(not_ready()), error_code::AGENT_NOT_READY, "agentNotReady"),
+	])?;
+
+	assert_errors_round_trip(vec![(
+		SessionCloseError::from(session_not_found()),
+		error_code::SESSION_NOT_FOUND,
+		"sessionNotFound",
+	)])?;
+
+	assert_errors_round_trip(vec![(
+		SessionSettleError::from(session_not_found()),
+		error_code::SESSION_NOT_FOUND,
+		"sessionNotFound",
+	)])?;
+
+	assert_errors_round_trip(vec![(
+		SessionDeleteError::from(session_not_found()),
+		error_code::SESSION_NOT_FOUND,
+		"sessionNotFound",
+	)])?;
+
+	return Ok(());
+}
+
+#[test]
+fn every_error_of_the_methods_that_drive_a_turn_comes_back_the_same() -> TestResult {
+	let session = samples::session_identifier;
+	let turn_running = reason::TurnRunning { session: session() };
+	let option_not_found = reason::ConfigurationOptionNotFound { session: session(), option: configuration_option() };
+	let value_invalid = reason::ConfigurationOptionValueInvalid { session: session(), option: configuration_option() };
+
+	assert_errors_round_trip(vec![
+		(SessionPromptError::from(session_not_found()), error_code::SESSION_NOT_FOUND, "sessionNotFound"),
+		(SessionPromptError::from(session_not_open()), error_code::SESSION_NOT_OPEN, "sessionNotOpen"),
+		(SessionPromptError::from(turn_running), error_code::TURN_RUNNING, "turnRunning"),
+	])?;
+
+	assert_errors_round_trip(vec![
+		(SessionCancelError::from(session_not_found()), error_code::SESSION_NOT_FOUND, "sessionNotFound"),
+		(SessionCancelError::from(session_not_open()), error_code::SESSION_NOT_OPEN, "sessionNotOpen"),
+	])?;
+
+	assert_errors_round_trip(vec![
+		(
+			SessionSetConfigurationOptionError::from(session_not_found()),
+			error_code::SESSION_NOT_FOUND,
+			"sessionNotFound",
+		),
+		(SessionSetConfigurationOptionError::from(session_not_open()), error_code::SESSION_NOT_OPEN, "sessionNotOpen"),
+		(
+			SessionSetConfigurationOptionError::from(option_not_found),
+			error_code::CONFIGURATION_OPTION_NOT_FOUND,
+			"configurationOptionNotFound",
+		),
+		(
+			SessionSetConfigurationOptionError::from(value_invalid),
+			error_code::CONFIGURATION_OPTION_VALUE_INVALID,
+			"configurationOptionValueInvalid",
+		),
+	])?;
+
+	return Ok(());
+}
+
+#[test]
+fn every_error_of_the_answer_methods_comes_back_the_same() -> TestResult {
+	let session = samples::session_identifier;
+	let request_not_found = reason::PermissionRequestNotFound { session: session(), request: permission_request() };
+	let status = PermissionRequestStatus::Answered;
+	let request_not_pending =
+		reason::PermissionRequestNotPending { session: session(), request: permission_request(), status };
+	let option = PermissionOptionIdentifier::new("x");
+	let option_not_found =
+		reason::PermissionOptionNotFound { session: session(), request: permission_request(), option };
+
+	assert_errors_round_trip(vec![
+		(PermissionAnswerError::from(session_not_found()), error_code::SESSION_NOT_FOUND, "sessionNotFound"),
+		(
+			PermissionAnswerError::from(request_not_found),
+			error_code::PERMISSION_REQUEST_NOT_FOUND,
+			"permissionRequestNotFound",
+		),
+		(
+			PermissionAnswerError::from(request_not_pending),
+			error_code::PERMISSION_REQUEST_NOT_PENDING,
+			"permissionRequestNotPending",
+		),
+		(
+			PermissionAnswerError::from(option_not_found),
+			error_code::PERMISSION_OPTION_NOT_FOUND,
+			"permissionOptionNotFound",
+		),
+	])?;
+
+	let question_not_found = reason::QuestionNotFound { session: session(), question: question() };
+	let status = QuestionStatus::Cancelled;
+	let question_not_pending = reason::QuestionNotPending { session: session(), question: question(), status };
+	let answer_invalid = reason::AnswerInvalid { session: session(), question: question() };
+
+	assert_errors_round_trip(vec![
+		(QuestionAnswerError::from(session_not_found()), error_code::SESSION_NOT_FOUND, "sessionNotFound"),
+		(QuestionAnswerError::from(question_not_found), error_code::QUESTION_NOT_FOUND, "questionNotFound"),
+		(QuestionAnswerError::from(question_not_pending), error_code::QUESTION_NOT_PENDING, "questionNotPending"),
+		(QuestionAnswerError::from(answer_invalid), error_code::ANSWER_INVALID, "answerInvalid"),
+	])?;
+
+	return Ok(());
+}
+
+#[test]
+fn an_error_that_applies_to_every_method_is_not_a_method_error() {
+	let invalid = ErrorObject::new(error_code::INVALID_PARAMS, "missing field session");
+	let later = ErrorObject::new(-32050, "added later").with_data(json!({ "reason": "addedLater" }));
+
+	assert_eq!(SessionPromptError::from_error_object(&invalid), None);
+	assert_eq!(SessionPromptError::from_error_object(&later), None);
+}
+
+#[test]
+fn an_error_whose_code_does_not_match_its_reason_is_not_read() {
+	let object = ErrorObject::new(error_code::TURN_RUNNING, "a turn is running")
+		.with_data(json!({ "reason": "sessionNotFound", "session": "s1" }));
+
+	assert_eq!(SessionPromptError::from_error_object(&object), None);
+}
+
+#[test]
+fn the_errors_of_the_socket_stay_as_t_0005_sends_them() -> TestResult {
+	let client = VersionRange { minimum: ProtocolVersion(2), maximum: ProtocolVersion(3) };
+	let host = VersionRange { minimum: ProtocolVersion(1), maximum: ProtocolVersion(1) };
+	let no_common_version = NoCommonVersion { client, host };
+
+	let object = no_common_version.to_error_object()?;
+
+	assert_eq!(object.code, error_code::NO_COMMON_VERSION);
+	assert_eq!(object.data, Some(serde_json::to_value(no_common_version)?));
+	assert_eq!(NoCommonVersion::from_error_object(&object), Some(no_common_version));
+
+	let resynchronization = |message| return ErrorObject::new(error_code::RESYNCHRONIZATION_REQUIRED, message);
+	let behind = resynchronization("behind").with_data(json!({ "oldestSequence": 7 }));
+	let ahead = resynchronization("ahead").with_data(json!({ "latestSequence": 9 }));
+	let unknown_topic = ErrorObject::new(error_code::UNKNOWN_TOPIC, "there is no topic x");
+
+	let errors = [
+		(behind, SubscribeError::BehindRetention { oldest_sequence: 7 }),
+		(ahead, SubscribeError::AheadOfTopic { latest_sequence: 9 }),
+		(unknown_topic, SubscribeError::UnknownTopic),
+	];
+
+	for (object, error) in errors {
+		assert_eq!(SubscribeError::from_error_object(&object), Some(error.clone()));
+		assert_eq!(SubscribeError::from_error_object(&error.to_error_object()?), Some(error));
+	}
+
+	assert_eq!(SubscribeError::UnknownTopic.to_error_object()?.data, None);
+
+	return Ok(());
+}

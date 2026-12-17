@@ -1,0 +1,110 @@
+use crate::ContentBlock;
+use crate::SessionIdentifier;
+use crate::ToolCallIdentifier;
+use crate::open::open_enum;
+use schemars::JsonSchema;
+use serde::Deserialize;
+use serde::Serialize;
+
+open_enum! {
+	/// What a tool call does, so that a client can pick an icon for it. ACP
+	/// calls it the kind of a tool call, and the member `kind` already names
+	/// the kind of an update.
+	pub enum ToolCallCategory {
+		/// Reads files or data.
+		Read = "read",
+
+		/// Changes files.
+		Edit = "edit",
+
+		/// Removes files.
+		Delete = "delete",
+
+		/// Moves or renames files.
+		Move = "move",
+
+		/// Searches files or the web.
+		Search = "search",
+
+		/// Runs a command.
+		Execute = "execute",
+
+		/// Reasons inside the agent.
+		Think = "think",
+
+		/// Fetches something from the network.
+		Fetch = "fetch",
+
+		/// Anything else.
+		Other = "other",
+	}
+}
+
+open_enum! {
+	/// How far a tool call got.
+	pub enum ToolCallStatus {
+		/// The tool call waits to run, or waits for a permission.
+		Pending = "pending",
+
+		/// The tool call runs.
+		Running = "running",
+
+		/// The tool call finished.
+		Completed = "completed",
+
+		/// The tool call failed.
+		Failed = "failed",
+
+		/// The tool call was cancelled, or the person refused it.
+		Cancelled = "cancelled",
+	}
+}
+
+/// A tool call of a session's transcript.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolCall {
+	pub identifier: ToolCallIdentifier,
+
+	/// A short description of what the tool call does, for the person.
+	pub title: String,
+
+	pub category: ToolCallCategory,
+	pub status: ToolCallStatus,
+
+	/// What the tool call produced, such as the output of a command.
+	pub content: Vec<ContentBlock>,
+
+	/// The paths of the files that the tool call reads or changes.
+	pub locations: Vec<String>,
+}
+
+/// The update of kind `session/toolCall`: adds a tool call, or changes one
+/// (D-0040). The first update of an identifier adds the tool call.
+///
+/// A field left out stays as it was. On a new tool call it takes its default:
+/// an empty title, the category `other`, the status `pending`, and no content or
+/// locations. A field given replaces the old value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolCallUpdate {
+	pub session: SessionIdentifier,
+
+	/// The tool call that the update adds or changes.
+	pub tool_call: ToolCallIdentifier,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub title: Option<String>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub category: Option<ToolCallCategory>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub status: Option<ToolCallStatus>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub content: Option<Vec<ContentBlock>>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub locations: Option<Vec<String>>,
+}

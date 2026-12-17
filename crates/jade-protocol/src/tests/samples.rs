@@ -1,0 +1,634 @@
+//! One value of every type of the contract, with every variant of every enum.
+
+use crate::Agent;
+use crate::AgentIdentifier;
+use crate::AgentSessionIdentifier;
+use crate::AgentState;
+use crate::AgentsSnapshot;
+use crate::BooleanControl;
+use crate::BooleanValue;
+use crate::ChoiceAnswer;
+use crate::ChoiceInput;
+use crate::ConfigurationOption;
+use crate::ConfigurationOptionCategory;
+use crate::ConfigurationOptionChoice;
+use crate::ConfigurationOptionControl;
+use crate::ConfigurationOptionIdentifier;
+use crate::ConfigurationOptionValue;
+use crate::ConfigurationOptionsUpdate;
+use crate::ConfirmationAnswer;
+use crate::ConfirmationInput;
+use crate::ContentBlock;
+use crate::Cost;
+use crate::Diff;
+use crate::DiffIdentifier;
+use crate::DiffUpdate;
+use crate::DismissedAnswer;
+use crate::Icon;
+use crate::IndexSnapshot;
+use crate::MessageChunk;
+use crate::MessageIdentifier;
+use crate::MessageRole;
+use crate::MessageUpdate;
+use crate::PermissionOption;
+use crate::PermissionOptionIdentifier;
+use crate::PermissionOptionKind;
+use crate::PermissionRequest;
+use crate::PermissionRequestIdentifier;
+use crate::PermissionRequestStatus;
+use crate::PermissionRequestUpdate;
+use crate::Plan;
+use crate::PlanEntry;
+use crate::PlanEntryPriority;
+use crate::PlanEntryStatus;
+use crate::PlanUpdate;
+use crate::PluginIdentifier;
+use crate::Project;
+use crate::ProjectIdentifier;
+use crate::ProjectRemoved;
+use crate::ProjectsSnapshot;
+use crate::PromptContent;
+use crate::Question;
+use crate::QuestionAnswer;
+use crate::QuestionIdentifier;
+use crate::QuestionInput;
+use crate::QuestionOption;
+use crate::QuestionOptionIdentifier;
+use crate::QuestionStatus;
+use crate::QuestionUpdate;
+use crate::SelectControl;
+use crate::SelectValue;
+use crate::Session;
+use crate::SessionDetailsUpdate;
+use crate::SessionIdentifier;
+use crate::SessionRemoved;
+use crate::SessionSnapshot;
+use crate::SessionState;
+use crate::SlashCommand;
+use crate::SlashCommandsUpdate;
+use crate::StopReason;
+use crate::SvgIcon;
+use crate::TextAnswer;
+use crate::TextContent;
+use crate::TextInput;
+use crate::Timestamp;
+use crate::ToolCall;
+use crate::ToolCallCategory;
+use crate::ToolCallIdentifier;
+use crate::ToolCallStatus;
+use crate::ToolCallUpdate;
+use crate::TranscriptEntry;
+use crate::TranscriptMessage;
+use crate::Turn;
+use crate::TurnState;
+use crate::TurnUpdate;
+use crate::UnknownVariant;
+use crate::Update;
+use crate::Usage;
+use crate::UsageUpdate;
+use serde_json::Map;
+use serde_json::json;
+
+pub fn session_identifier() -> SessionIdentifier {
+	return SessionIdentifier::new("01JADE0SESSION");
+}
+
+pub fn unknown_variant(tag: &str) -> UnknownVariant {
+	let mut fields = Map::new();
+	fields.insert("addedLater".to_owned(), json!({ "nested": [1, 2, 3] }));
+
+	return UnknownVariant { tag: tag.to_owned(), fields };
+}
+
+pub fn content_blocks() -> Vec<ContentBlock> {
+	return vec![
+		ContentBlock::Thinking(TextContent::new("The person wants a list.")),
+		ContentBlock::Text(TextContent::new("Here is the **list**.")),
+		ContentBlock::Unknown(unknown_variant("image")),
+	];
+}
+
+pub fn prompt() -> Vec<PromptContent> {
+	return vec![
+		PromptContent::Text(TextContent::new("List the files")),
+		PromptContent::Unknown(unknown_variant("mention")),
+	];
+}
+
+pub fn session() -> Session {
+	return Session {
+		identifier: session_identifier(),
+		agent: AgentIdentifier::new("claude-code"),
+		agent_session: Some(AgentSessionIdentifier::new("3f0c6a52")),
+		project: ProjectIdentifier::new("01JADE0PROJECT"),
+		title: Some("List the files".to_owned()),
+		state: SessionState::Working,
+		waiting_for_person: true,
+		created_at: Timestamp(1_797_552_000_000),
+		updated_at: Timestamp(1_797_552_060_000),
+	};
+}
+
+pub fn sessions() -> Vec<Session> {
+	let states = [
+		SessionState::Working,
+		SessionState::Active,
+		SessionState::Settled,
+		SessionState::Unknown("snoozed".to_owned()),
+	];
+
+	return states
+		.into_iter()
+		.enumerate()
+		.map(|(index, state)| {
+			return Session {
+				identifier: SessionIdentifier::new(format!("session-{index}")),
+				agent_session: None,
+				title: None,
+				state,
+				waiting_for_person: false,
+				..session()
+			};
+		})
+		.collect();
+}
+
+pub fn message() -> TranscriptMessage {
+	return TranscriptMessage {
+		identifier: MessageIdentifier::new("message-1"),
+		role: MessageRole::Assistant,
+		content: content_blocks(),
+	};
+}
+
+pub fn tool_calls() -> Vec<ToolCall> {
+	let categories = [
+		ToolCallCategory::Read,
+		ToolCallCategory::Edit,
+		ToolCallCategory::Delete,
+		ToolCallCategory::Move,
+		ToolCallCategory::Search,
+		ToolCallCategory::Execute,
+		ToolCallCategory::Think,
+		ToolCallCategory::Fetch,
+		ToolCallCategory::Other,
+		ToolCallCategory::Unknown("browse".to_owned()),
+	];
+
+	let statuses = [
+		ToolCallStatus::Pending,
+		ToolCallStatus::Running,
+		ToolCallStatus::Completed,
+		ToolCallStatus::Failed,
+		ToolCallStatus::Cancelled,
+		ToolCallStatus::Unknown("paused".to_owned()),
+	];
+
+	return categories
+		.into_iter()
+		.zip(statuses.into_iter().cycle())
+		.enumerate()
+		.map(|(index, (category, status))| {
+			return ToolCall {
+				identifier: ToolCallIdentifier::new(format!("tool-call-{index}")),
+				title: "Run ls".to_owned(),
+				category,
+				status,
+				content: vec![ContentBlock::Text(TextContent::new("Cargo.toml\nsrc"))],
+				locations: vec!["/work/jade/Cargo.toml".to_owned()],
+			};
+		})
+		.collect();
+}
+
+pub fn diff() -> Diff {
+	return Diff {
+		identifier: DiffIdentifier::new("diff-1"),
+		tool_call: Some(ToolCallIdentifier::new("tool-call-1")),
+		path: "/work/jade/README.md".to_owned(),
+		old_text: Some("Jade\n".to_owned()),
+		new_text: "# Jade\n".to_owned(),
+	};
+}
+
+pub fn plan() -> Plan {
+	let priorities = [
+		PlanEntryPriority::High,
+		PlanEntryPriority::Medium,
+		PlanEntryPriority::Low,
+		PlanEntryPriority::Unknown("urgent".to_owned()),
+	];
+
+	let statuses = [
+		PlanEntryStatus::Pending,
+		PlanEntryStatus::Running,
+		PlanEntryStatus::Completed,
+		PlanEntryStatus::Unknown("skipped".to_owned()),
+	];
+
+	let entries = priorities
+		.into_iter()
+		.zip(statuses)
+		.map(|(priority, status)| return PlanEntry { content: "Read the files".to_owned(), priority, status })
+		.collect();
+
+	return Plan { entries };
+}
+
+pub fn configuration_options() -> Vec<ConfigurationOption> {
+	let model = ConfigurationOption {
+		identifier: ConfigurationOptionIdentifier::new("model"),
+		name: "Model".to_owned(),
+		description: Some("The model of the session".to_owned()),
+		category: ConfigurationOptionCategory::Model,
+		control: ConfigurationOptionControl::Select(SelectControl {
+			current_value: "sonnet".to_owned(),
+			choices: vec![
+				ConfigurationOptionChoice { value: "sonnet".to_owned(), name: "Sonnet".to_owned(), description: None },
+				ConfigurationOptionChoice {
+					value: "opus".to_owned(),
+					name: "Opus".to_owned(),
+					description: Some("Slower".to_owned()),
+				},
+			],
+		}),
+	};
+
+	let others = [
+		(
+			ConfigurationOptionCategory::Mode,
+			ConfigurationOptionControl::Boolean(BooleanControl { current_value: true }),
+		),
+		(ConfigurationOptionCategory::ThinkingLevel, ConfigurationOptionControl::Unknown(unknown_variant("slider"))),
+		(
+			ConfigurationOptionCategory::Other,
+			ConfigurationOptionControl::Boolean(BooleanControl { current_value: false }),
+		),
+		(
+			ConfigurationOptionCategory::Unknown("theme".to_owned()),
+			ConfigurationOptionControl::Boolean(BooleanControl { current_value: false }),
+		),
+	];
+
+	let mut options = Vec::with_capacity(others.len() + 1);
+	options.push(model);
+
+	for (index, (category, control)) in others.into_iter().enumerate() {
+		options.push(ConfigurationOption {
+			identifier: ConfigurationOptionIdentifier::new(format!("option-{index}")),
+			name: "Option".to_owned(),
+			description: None,
+			category,
+			control,
+		});
+	}
+
+	return options;
+}
+
+pub fn configuration_option_values() -> Vec<ConfigurationOptionValue> {
+	return vec![
+		ConfigurationOptionValue::Select(SelectValue { value: "opus".to_owned() }),
+		ConfigurationOptionValue::Boolean(BooleanValue { value: true }),
+		ConfigurationOptionValue::Unknown(unknown_variant("number")),
+	];
+}
+
+pub fn slash_commands() -> Vec<SlashCommand> {
+	return vec![
+		SlashCommand {
+			name: "review".to_owned(),
+			description: "Review the changes".to_owned(),
+			input_hint: Some("the branch".to_owned()),
+		},
+		SlashCommand { name: "compact".to_owned(), description: "Compact the context".to_owned(), input_hint: None },
+	];
+}
+
+pub fn usage() -> Usage {
+	return Usage {
+		used_tokens: Some(52_000),
+		context_window: Some(200_000),
+		cost: Some(Cost { amount: 0.42, currency: "USD".to_owned() }),
+	};
+}
+
+pub fn stop_reasons() -> Vec<StopReason> {
+	return vec![
+		StopReason::TurnEnded,
+		StopReason::LimitReached,
+		StopReason::Refused,
+		StopReason::Cancelled,
+		StopReason::AgentExited,
+		StopReason::HostStopped,
+		StopReason::Unknown("error".to_owned()),
+	];
+}
+
+pub fn permission_requests() -> Vec<PermissionRequest> {
+	let kinds = [
+		PermissionOptionKind::AllowOnce,
+		PermissionOptionKind::AllowAlways,
+		PermissionOptionKind::RejectOnce,
+		PermissionOptionKind::RejectAlways,
+		PermissionOptionKind::Unknown("allowForSession".to_owned()),
+	];
+
+	let options: Vec<PermissionOption> = kinds
+		.into_iter()
+		.enumerate()
+		.map(|(index, kind)| {
+			return PermissionOption {
+				identifier: PermissionOptionIdentifier::new(format!("option-{index}")),
+				name: "Allow".to_owned(),
+				kind,
+			};
+		})
+		.collect();
+
+	let statuses = [
+		(PermissionRequestStatus::Pending, None),
+		(PermissionRequestStatus::Answered, Some(PermissionOptionIdentifier::new("option-0"))),
+		(PermissionRequestStatus::Cancelled, None),
+		(PermissionRequestStatus::Unknown("expired".to_owned()), None),
+	];
+
+	return statuses
+		.into_iter()
+		.enumerate()
+		.map(|(index, (status, selected_option))| {
+			return PermissionRequest {
+				identifier: PermissionRequestIdentifier::new(format!("request-{index}")),
+				tool_call: Some(ToolCallIdentifier::new("tool-call-0")),
+				title: "Run ls".to_owned(),
+				options: options.clone(),
+				status,
+				selected_option,
+			};
+		})
+		.collect();
+}
+
+pub fn question_answers() -> Vec<QuestionAnswer> {
+	return vec![
+		QuestionAnswer::Choice(ChoiceAnswer { options: vec![QuestionOptionIdentifier::new("yes")] }),
+		QuestionAnswer::Confirmation(ConfirmationAnswer { confirmed: true }),
+		QuestionAnswer::Text(TextAnswer { text: "Use tabs".to_owned() }),
+		QuestionAnswer::Dismissed(DismissedAnswer {}),
+		QuestionAnswer::Unknown(unknown_variant("file")),
+	];
+}
+
+pub fn questions() -> Vec<Question> {
+	let inputs = [
+		QuestionInput::Choice(ChoiceInput {
+			options: vec![
+				QuestionOption {
+					identifier: QuestionOptionIdentifier::new("yes"),
+					label: "Yes".to_owned(),
+					description: None,
+				},
+				QuestionOption {
+					identifier: QuestionOptionIdentifier::new("no"),
+					label: "No".to_owned(),
+					description: Some("Stop here".to_owned()),
+				},
+			],
+			multiple: false,
+		}),
+		QuestionInput::Confirmation(ConfirmationInput {}),
+		QuestionInput::Text(TextInput {
+			multiline: true,
+			placeholder: Some("Your notes".to_owned()),
+			initial_text: Some("- ".to_owned()),
+		}),
+		QuestionInput::Unknown(unknown_variant("date")),
+	];
+
+	let statuses = [
+		(QuestionStatus::Pending, None),
+		(QuestionStatus::Answered, question_answers().into_iter().next()),
+		(QuestionStatus::Cancelled, None),
+		(QuestionStatus::Unknown("expired".to_owned()), None),
+	];
+
+	return inputs
+		.into_iter()
+		.zip(statuses)
+		.enumerate()
+		.map(|(index, (input, (status, answer)))| {
+			return Question {
+				identifier: QuestionIdentifier::new(format!("question-{index}")),
+				title: "Go on?".to_owned(),
+				detail: Some("The agent asks before it deletes files.".to_owned()),
+				input,
+				status,
+				answer,
+			};
+		})
+		.collect();
+}
+
+pub fn agents() -> Vec<Agent> {
+	let states = [
+		AgentState::Installed,
+		AgentState::Missing,
+		AgentState::SignInRequired,
+		AgentState::VersionUnsupported,
+		AgentState::Unknown("disabled".to_owned()),
+	];
+
+	let icons =
+		[Some(Icon::Svg(SvgIcon { document: "<svg/>".to_owned() })), None, Some(Icon::Unknown(unknown_variant("png")))];
+
+	return states
+		.into_iter()
+		.zip(icons.into_iter().cycle())
+		.enumerate()
+		.map(|(index, (state, icon))| {
+			let missing = state == AgentState::Missing;
+			let mut searched_path = Vec::new();
+
+			if missing {
+				searched_path.extend(["/usr/bin".to_owned(), "/opt/homebrew/bin".to_owned()]);
+			}
+
+			return Agent {
+				identifier: AgentIdentifier::new(format!("agent-{index}")),
+				name: "Claude Code".to_owned(),
+				plugin: PluginIdentifier::new("claude-code"),
+				icon,
+				state,
+				version: (!missing).then(|| "2.1.332".to_owned()),
+				hint: missing.then(|| "Install it with npm".to_owned()),
+				searched_path,
+			};
+		})
+		.collect();
+}
+
+pub fn project() -> Project {
+	return Project {
+		identifier: ProjectIdentifier::new("01JADE0PROJECT"),
+		name: "jade".to_owned(),
+		folder: "/work/jade".to_owned(),
+		folder_exists: true,
+	};
+}
+
+pub fn session_snapshot() -> SessionSnapshot {
+	let mut transcript = vec![TranscriptEntry::Message(message())];
+	transcript.extend(tool_calls().into_iter().map(TranscriptEntry::ToolCall));
+	transcript.push(TranscriptEntry::Diff(diff()));
+	transcript.push(TranscriptEntry::Unknown(unknown_variant("terminal")));
+
+	return SessionSnapshot {
+		details: session(),
+		transcript,
+		plan: plan(),
+		configuration_options: configuration_options(),
+		slash_commands: slash_commands(),
+		usage: usage(),
+		turn: Turn { state: TurnState::WaitingForAnswer, stop_reason: None },
+		permission_requests: permission_requests(),
+		questions: questions(),
+	};
+}
+
+/// Updates of the parts of a session that have no list of samples of their
+/// own.
+fn session_part_updates() -> Vec<Update> {
+	let session = session_identifier;
+
+	return vec![
+		Update::SessionDetails(SessionDetailsUpdate {
+			session: session(),
+			agent_session: Some(AgentSessionIdentifier::new("3f0c6a52")),
+			title: Some("Renamed".to_owned()),
+			state: Some(SessionState::Active),
+			waiting_for_person: Some(false),
+			updated_at: Some(Timestamp(1_797_552_120_000)),
+		}),
+		Update::SessionDetails(SessionDetailsUpdate {
+			session: session(),
+			agent_session: None,
+			title: None,
+			state: None,
+			waiting_for_person: None,
+			updated_at: None,
+		}),
+		Update::SessionMessage(MessageUpdate {
+			session: session(),
+			message: MessageIdentifier::new("message-0"),
+			role: MessageRole::User,
+			content: Some(vec![ContentBlock::Text(TextContent::new("List the files"))]),
+		}),
+		Update::SessionMessage(MessageUpdate {
+			session: session(),
+			message: MessageIdentifier::new("message-0"),
+			role: MessageRole::Unknown("system".to_owned()),
+			content: None,
+		}),
+		Update::SessionMessageChunk(MessageChunk {
+			session: session(),
+			message: MessageIdentifier::new("message-1"),
+			role: MessageRole::Assistant,
+			content: ContentBlock::Text(TextContent::new("Here")),
+		}),
+		Update::SessionToolCall(ToolCallUpdate {
+			session: session(),
+			tool_call: ToolCallIdentifier::new("tool-call-0"),
+			title: Some("Run ls".to_owned()),
+			category: Some(ToolCallCategory::Execute),
+			status: Some(ToolCallStatus::Running),
+			content: Some(content_blocks()),
+			locations: Some(vec!["/work/jade".to_owned()]),
+		}),
+		Update::SessionToolCall(ToolCallUpdate {
+			session: session(),
+			tool_call: ToolCallIdentifier::new("tool-call-0"),
+			title: None,
+			category: None,
+			status: Some(ToolCallStatus::Completed),
+			content: None,
+			locations: None,
+		}),
+		Update::SessionDiff(DiffUpdate {
+			session: session(),
+			diff: DiffIdentifier::new("diff-1"),
+			tool_call: None,
+			path: "/work/jade/NEW.md".to_owned(),
+			old_text: None,
+			new_text: "New file\n".to_owned(),
+		}),
+		Update::SessionPlan(PlanUpdate { session: session(), entries: plan().entries }),
+		Update::SessionConfigurationOptions(ConfigurationOptionsUpdate {
+			session: session(),
+			configuration_options: configuration_options(),
+		}),
+		Update::SessionSlashCommands(SlashCommandsUpdate { session: session(), slash_commands: slash_commands() }),
+		Update::SessionUsage(UsageUpdate { session: session(), usage: usage() }),
+		Update::SessionUsage(UsageUpdate { session: session(), usage: Usage::default() }),
+		Update::SessionTurn(TurnUpdate { session: session(), state: TurnState::Running, stop_reason: None }),
+		Update::SessionTurn(TurnUpdate {
+			session: session(),
+			state: TurnState::Unknown("paused".to_owned()),
+			stop_reason: None,
+		}),
+	];
+}
+
+/// One update of every kind, and one of a kind this version does not know.
+pub fn updates() -> Vec<Update> {
+	let session = session_identifier;
+	let mut updates = session_part_updates();
+
+	updates.extend(stop_reasons().into_iter().map(|stop_reason| {
+		return Update::SessionTurn(TurnUpdate {
+			session: session(),
+			state: TurnState::Idle,
+			stop_reason: Some(stop_reason),
+		});
+	}));
+
+	updates.extend(permission_requests().into_iter().map(|request| {
+		return Update::SessionPermissionRequest(PermissionRequestUpdate {
+			session: session(),
+			request: request.identifier,
+			tool_call: request.tool_call,
+			title: request.title,
+			options: request.options,
+			status: request.status,
+			selected_option: request.selected_option,
+		});
+	}));
+
+	updates.extend(questions().into_iter().map(|question| {
+		return Update::SessionQuestion(QuestionUpdate {
+			session: session(),
+			question: question.identifier,
+			title: question.title,
+			detail: question.detail,
+			input: question.input,
+			status: question.status,
+			answer: question.answer,
+		});
+	}));
+
+	updates.extend([
+		Update::SessionSnapshot(session_snapshot()),
+		Update::IndexSession(self::session()),
+		Update::IndexSessionRemoved(SessionRemoved { session: session() }),
+		Update::IndexSnapshot(IndexSnapshot { sessions: sessions() }),
+		Update::AgentsSnapshot(AgentsSnapshot { agents: agents() }),
+		Update::Project(project()),
+		Update::Project(Project { folder_exists: false, ..project() }),
+		Update::ProjectRemoved(ProjectRemoved { project: project().identifier }),
+		Update::ProjectsSnapshot(ProjectsSnapshot { projects: vec![project()] }),
+		Update::Unknown(unknown_variant("session/terminal")),
+	]);
+
+	updates.extend(agents().into_iter().map(Update::Agent));
+
+	return updates;
+}
