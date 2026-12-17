@@ -739,6 +739,7 @@ async fn socket_file_is_in_the_state_directory() -> TestResult {
 	let (host, _, _) = start()?;
 
 	assert_eq!(host.path().parent(), Some(host.state.path()));
+	assert_eq!(fs::metadata(host.state.path())?.permissions().mode() & 0o777, 0o700);
 	assert!(host.path().exists());
 
 	return Ok(());
@@ -873,6 +874,39 @@ async fn socket_idempotency_store_forgets_the_oldest_key_beyond_its_capacity() -
 
 	assert_eq!(newest, json!(3));
 	assert_eq!(forgotten, json!(4));
+
+	return Ok(());
+}
+
+#[tokio::test]
+async fn socket_idempotency_store_evicts_finished_keys_behind_a_request_that_never_ends() -> TestResult {
+	let store = Arc::new(IdempotencyStore::new(2));
+	let router = Router::new()
+		.command("hang", |_| std::future::pending())
+		.command("count", |_| async move { Ok(json!(1)) });
+
+	let hang = router.find_method("hang").ok_or("no method")?.handler.clone();
+	let count = router.find_method("count").ok_or("no method")?.handler.clone();
+
+	let hanging = Arc::clone(&store);
+	let hanging_task = tokio::spawn(async move { hanging.run("hang".to_owned(), "hang", None, hang).await });
+
+	timeout(PATIENCE, async {
+		while store.len() < 1 {
+			tokio::task::yield_now().await;
+		}
+	})
+	.await?;
+
+	for key in 0..20 {
+		store.run(format!("key {key}"), "count", None, Arc::clone(&count)).await?;
+	}
+
+	// The request that hangs is the oldest key, and it stays. The finished keys
+	// behind it go, down to the capacity.
+	assert_eq!(store.len(), 2);
+
+	hanging_task.abort();
 
 	return Ok(());
 }

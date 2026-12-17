@@ -8,6 +8,7 @@ use std::error::Error;
 use std::fs;
 use std::io;
 use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 type TestResult = Result<(), Box<dyn Error>>;
@@ -55,6 +56,50 @@ fn creates_the_directory_when_missing() -> TestResult {
 	assert!(path.join("logs").is_dir());
 	assert!(path.join("profiles/Default").is_dir());
 	assert_eq!(state.backups()?.len(), 0);
+
+	return Ok(());
+}
+
+fn mode_of(path: &Path) -> io::Result<u32> {
+	return Ok(fs::metadata(path)?.permissions().mode() & 0o777);
+}
+
+#[test]
+fn a_new_directory_is_private_to_the_user() -> TestResult {
+	let root = tempfile::tempdir()?;
+	let path = root.path().join("state");
+
+	StateDirectory::open(&path)?;
+
+	assert_eq!(mode_of(&path)?, 0o700);
+
+	return Ok(());
+}
+
+#[test]
+fn a_directory_with_a_wider_mode_is_tightened() -> TestResult {
+	let root = tempfile::tempdir()?;
+	let path = root.path().join("state");
+	StateDirectory::open(&path)?;
+	fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
+
+	StateDirectory::open(&path)?;
+
+	assert_eq!(mode_of(&path)?, 0o700);
+
+	return Ok(());
+}
+
+#[test]
+fn an_existing_empty_directory_with_a_wider_mode_is_tightened() -> TestResult {
+	let root = tempfile::tempdir()?;
+	let path = root.path().join("state");
+	fs::create_dir(&path)?;
+	fs::set_permissions(&path, fs::Permissions::from_mode(0o777))?;
+
+	StateDirectory::open(&path)?;
+
+	assert_eq!(mode_of(&path)?, 0o700);
 
 	return Ok(());
 }
