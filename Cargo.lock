@@ -789,6 +789,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "jade-plugin-pi"
+version = "0.1.0"
+dependencies = [
+ "jade-protocol",
+ "semver",
+ "serde",
+ "serde_json",
+ "wit-bindgen",
+]
+
+[[package]]
 name = "jade-protocol"
 version = "0.1.0"
 dependencies = [

@@ -5,6 +5,7 @@ members = [
 	"crates/jade-desktop",
 	"crates/jade-host",
 	"crates/jade-plugin-acp",
+	"crates/jade-plugin-pi",
 	"crates/jade-protocol",
 ]
 resolver = "3"
