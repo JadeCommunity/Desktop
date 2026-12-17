@@ -20,12 +20,15 @@ use std::path::Path;
 use std::path::PathBuf;
 
 pub use self::error::StateError;
+pub use self::lock::HostLock;
+pub use self::lock::LOCK_FILE_NAME;
 pub use self::logs::RotatingLog;
 pub use self::migration::CURRENT_VERSION;
 pub use self::migration::Migration;
 
 mod backup;
 mod error;
+mod lock;
 mod logs;
 mod migration;
 #[cfg(test)]

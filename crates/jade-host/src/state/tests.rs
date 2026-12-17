@@ -1,5 +1,7 @@
 use super::BACKUP_COUNT;
 use super::CURRENT_VERSION;
+use super::DIRECTORY_MODE;
+use super::HostLock;
 use super::Migration;
 use super::RotatingLog;
 use super::StateDirectory;
@@ -250,6 +252,46 @@ fn log_continues_a_file_from_an_earlier_run() -> TestResult {
 
 	assert_eq!(fs::read_to_string(root.path().join("jade.log.1"))?, "123456789");
 	assert_eq!(fs::read_to_string(&path)?, "abc\n");
+
+	return Ok(());
+}
+
+#[test]
+fn lock_is_held_by_one_host_at_a_time() -> TestResult {
+	let root = tempfile::tempdir()?;
+	let directory = root.path().join("state");
+
+	let first = HostLock::acquire(&directory)?;
+
+	assert!(matches!(HostLock::acquire(&directory), Err(StateError::HostRunning { .. })));
+
+	drop(first);
+
+	HostLock::acquire(&directory)?;
+
+	return Ok(());
+}
+
+#[test]
+fn lock_creates_a_private_directory() -> TestResult {
+	let root = tempfile::tempdir()?;
+	let directory = root.path().join("state");
+
+	let _lock = HostLock::acquire(&directory)?;
+
+	assert_eq!(fs::metadata(&directory)?.permissions().mode() & 0o777, DIRECTORY_MODE);
+
+	return Ok(());
+}
+
+#[test]
+fn directory_opens_while_the_lock_is_held() -> TestResult {
+	let root = tempfile::tempdir()?;
+	let directory = root.path().join("state");
+
+	let _lock = HostLock::acquire(&directory)?;
+
+	assert_eq!(StateDirectory::open(&directory)?.version()?, CURRENT_VERSION);
 
 	return Ok(());
 }

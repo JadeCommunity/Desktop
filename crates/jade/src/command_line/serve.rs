@@ -6,10 +6,12 @@ use jade_host::environment::HostEnvironment;
 use jade_host::plugin::PluginHost;
 use jade_host::plugin::PluginLimits;
 use jade_host::socket::Router;
+use jade_host::socket::SOCKET_FILE_NAME;
 use jade_host::socket::Server;
-use jade_host::socket::SocketError;
 use jade_host::socket::UnixSocketListener;
+use jade_host::state::HostLock;
 use jade_host::state::StateDirectory;
+use jade_host::state::StateError;
 use jade_host::status::StatusSources;
 use jade_host::status::add_host_status;
 use jade_host::status::host_status;
@@ -46,24 +48,29 @@ struct Loaded {
 
 /// Runs the host until a signal ends it.
 ///
-/// The host takes the socket first, so that a second host for the same state
-/// directory stops at once, before it runs the login shell and compiles the
-/// plugins. A client that connects meanwhile waits in the socket's queue until
+/// The host takes the lock of the state directory first, so that a second host
+/// for the same state directory stops at once, before it replaces a socket
+/// file, runs the login shell or compiles the plugins. A client that connects meanwhile waits in the socket's queue until
 /// the host serves.
 pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> {
 	// Installed first, so that a signal during the start still removes the socket.
 	let mut shutdown = Shutdown::install().map_err(ServeError::Signals)?;
 
-	let configuration = Configuration::load(arguments.configuration.as_deref())?;
 	let path = arguments.state.resolve().ok_or(ServeError::NoStateDirectory)?;
-	let state = StateDirectory::open(path)?;
 
-	let listener = UnixSocketListener::bind_in(&state).map_err(|error| match error {
-		SocketError::AlreadyListening { path: socket } => {
-			ServeError::AlreadyRunning { state_directory: state.path().to_path_buf(), socket }
+	// The lock comes before everything else that touches the directory, and it
+	// is declared before the listener, so it is released after the socket file
+	// is removed. Only the host that holds it replaces a socket file and binds.
+	let _lock = HostLock::acquire(&path).map_err(|error| match error {
+		StateError::HostRunning { .. } => {
+			ServeError::AlreadyRunning { socket: path.join(SOCKET_FILE_NAME), state_directory: path.clone() }
 		}
-		other => ServeError::Socket(other),
+		other => ServeError::State(other),
 	})?;
+
+	let configuration = Configuration::load(arguments.configuration.as_deref())?;
+	let state = StateDirectory::open(path)?;
+	let listener = UnixSocketListener::bind_in(&state)?;
 
 	let loading = tokio::task::spawn_blocking(move || return load(&configuration));
 
