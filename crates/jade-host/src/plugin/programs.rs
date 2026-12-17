@@ -3,6 +3,7 @@ use super::bindings::jade::host::programs::Host;
 use super::bindings::jade::host::programs::Limits;
 use super::bindings::jade::host::programs::Output;
 use crate::environment::HostEnvironment;
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::process::ExitStatus;
@@ -19,16 +20,31 @@ use tokio::time::timeout;
 ///
 /// The plugin reaches only the programs that its manifest names, found by name
 /// on the `PATH` of the host's environment (D-0034, D-0043).
+///
+/// A plugin asks for a program by the name its manifest gives. When a person
+/// changed the program of the plugin's agent (D-0085), the host finds and runs
+/// the changed program under that name.
 #[derive(Debug, Clone)]
 pub struct ProgramAccess {
 	named: BTreeSet<String>,
+	replacements: BTreeMap<String, String>,
 	environment: Arc<HostEnvironment>,
 }
 
 impl ProgramAccess {
 	/// Gives access to the programs in `named`.
 	pub fn new(named: impl IntoIterator<Item = impl Into<String>>, environment: Arc<HostEnvironment>) -> Self {
-		return Self { named: named.into_iter().map(Into::into).collect(), environment };
+		return Self { named: named.into_iter().map(Into::into).collect(), replacements: BTreeMap::new(), environment };
+	}
+
+	/// Runs `replacement` when the plugin asks for `name`. The replacement is a
+	/// program like the ones of an agent: a path, or a name that the host
+	/// searches on its PATH. The plugin still cannot ask for it by its own name.
+	#[must_use]
+	pub fn with_replacement(mut self, name: impl Into<String>, replacement: impl Into<String>) -> Self {
+		self.replacements.insert(name.into(), replacement.into());
+
+		return self;
 	}
 
 	fn locate(&self, name: &str) -> Option<PathBuf> {
@@ -36,7 +52,9 @@ impl ProgramAccess {
 			return None;
 		}
 
-		return self.environment.find_program(name);
+		let program = self.replacements.get(name).map_or(name, String::as_str);
+
+		return self.environment.find_program(program);
 	}
 }
 

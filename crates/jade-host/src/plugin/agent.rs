@@ -1,12 +1,15 @@
-use super::ConfigurationError;
-use super::environment::validate_name;
+use super::error::ManifestError;
+use crate::configuration::is_valid_variable_name;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
-/// An agent that the person declares, with the fields of D-0044.
+/// An agent that a plugin declares in its manifest, with the fields of D-0044.
+///
+/// A person changes the program, the arguments and the variables through the
+/// standard settings of the plugin (D-0085), not by editing this declaration.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct AgentConfiguration {
+pub struct AgentDeclaration {
 	/// Stable identifier of the agent.
 	pub identifier: String,
 
@@ -34,27 +37,32 @@ pub struct AgentConfiguration {
 	pub install_hint: Option<String>,
 }
 
-impl AgentConfiguration {
-	pub(crate) fn validate(&self, index: usize) -> Result<(), ConfigurationError> {
+impl AgentDeclaration {
+	pub(super) fn validate(&self, index: usize) -> Result<(), ManifestError> {
 		let required = [("identifier", &self.identifier), ("name", &self.name), ("program", &self.program)];
 
 		for (field, value) in required {
 			if value.trim().is_empty() {
-				return Err(ConfigurationError::invalid(
-					format!("agents[{index}].{field}"),
-					"the value cannot be empty",
-				));
+				return Err(ManifestError::invalid(format!("agents[{index}].{field}"), "the value cannot be empty"));
 			}
 		}
 
 		for name in self.environment.keys() {
-			validate_name(&format!("agents[{index}].environment.{name}"), name)?;
+			validate_variable_name(&format!("agents[{index}].environment.{name}"), name)?;
 		}
 
 		if let Some(variable) = &self.configuration_variable {
-			validate_name(&format!("agents[{index}].configuration_variable"), variable)?;
+			validate_variable_name(&format!("agents[{index}].configuration_variable"), variable)?;
 		}
 
 		return Ok(());
 	}
+}
+
+fn validate_variable_name(key: &str, name: &str) -> Result<(), ManifestError> {
+	if !is_valid_variable_name(name) {
+		return Err(ManifestError::invalid(key, "a variable name cannot be empty or contain '=' or a null character"));
+	}
+
+	return Ok(());
 }

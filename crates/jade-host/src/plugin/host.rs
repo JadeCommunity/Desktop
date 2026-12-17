@@ -1,3 +1,4 @@
+use super::agent::AgentDeclaration;
 use super::epoch::EpochTicker;
 use super::error::CallError;
 use super::error::LoadError;
@@ -8,10 +9,12 @@ use super::loaded::AgentStatus;
 use super::loaded::Plugin;
 use super::manifest::MANIFEST_FILE_NAME;
 use super::manifest::Manifest;
+use super::settings::PluginSettings;
+use super::settings::SettingsProblem;
 use super::source::EmbeddedPlugin;
 use super::source::PluginFiles;
 use super::source::PluginOrigin;
-use crate::configuration::AgentConfiguration;
+use crate::configuration::Configuration;
 use crate::environment::HostEnvironment;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -49,6 +52,7 @@ impl fmt::Display for PluginFailure {
 pub struct PluginHost {
 	plugins: BTreeMap<String, Plugin>,
 	failures: Vec<PluginFailure>,
+	settings_problems: Vec<SettingsProblem>,
 	// Declared last, so the ticker stops after the plugins drop.
 	_ticker: EpochTicker,
 }
@@ -115,7 +119,39 @@ impl PluginHost {
 
 		let Loader { plugins, failures, .. } = loader;
 
-		return Ok(Self { plugins, failures, _ticker: ticker });
+		return Ok(Self { plugins, failures, settings_problems: Vec::new(), _ticker: ticker });
+	}
+
+	/// Reads the settings of every loaded plugin from `configuration` (D-0085).
+	///
+	/// A value that is not valid does not stop the host: the setting takes its
+	/// default, and the problem goes to [`settings_problems`](Self::settings_problems).
+	/// A plugin that has an instance drops it, and the next call starts one that
+	/// follows the new settings.
+	pub fn configure(&mut self, configuration: &Configuration) {
+		let mut problems = Vec::new();
+
+		for (identifier, plugin) in &mut self.plugins {
+			let settings = PluginSettings::resolve(plugin.manifest(), configuration.plugins.get(identifier));
+
+			problems.extend(settings.problems().iter().cloned());
+			plugin.set_settings(settings);
+		}
+
+		for identifier in configuration.plugins.keys() {
+			if !self.plugins.contains_key(identifier) {
+				problems.push(SettingsProblem::UnknownPlugin { plugin: identifier.clone() });
+			}
+		}
+
+		self.settings_problems = problems;
+	}
+
+	/// What was wrong in the configuration of the plugins when
+	/// [`configure`](Self::configure) last ran.
+	#[must_use]
+	pub fn settings_problems(&self) -> &[SettingsProblem] {
+		return &self.settings_problems;
 	}
 
 	/// The plugins that loaded, ordered by identifier.
@@ -137,7 +173,7 @@ impl PluginHost {
 
 	/// The agents that the loaded plugins declare, with the identifier of the
 	/// plugin that declares each. Listing them runs no plugin.
-	pub fn agents(&self) -> impl Iterator<Item = (&str, &AgentConfiguration)> {
+	pub fn agents(&self) -> impl Iterator<Item = (&str, &AgentDeclaration)> {
 		return self.plugins.values().flat_map(|plugin| {
 			let identifier = plugin.manifest().identifier.as_str();
 

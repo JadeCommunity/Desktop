@@ -106,7 +106,7 @@ fn manifest_refuses_two_agents_with_the_same_identifier() {
 fn manifest_refuses_an_agent_without_a_program() {
 	let result = parse(&minimal("[[agents]]\nidentifier = \"a\"\nname = \"A\"\nprogram = \"\"\n"));
 
-	assert!(matches!(result, Err(ManifestError::Agent(_))));
+	assert!(matches!(result, Err(ManifestError::Invalid { ref key, .. }) if key == "agents[0].program"));
 }
 
 #[test]

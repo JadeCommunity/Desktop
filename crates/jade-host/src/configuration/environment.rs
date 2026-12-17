@@ -55,8 +55,14 @@ impl EnvironmentChanges {
 	}
 }
 
+/// Whether `name` can name an environment variable: it is not empty and has no
+/// `=` or null character.
+pub fn is_valid_variable_name(name: &str) -> bool {
+	return !(name.is_empty() || name.contains('=') || name.contains('\0'));
+}
+
 pub(super) fn validate_name(key: &str, name: &str) -> Result<(), ConfigurationError> {
-	if name.is_empty() || name.contains('=') || name.contains('\0') {
+	if !is_valid_variable_name(name) {
 		return Err(ConfigurationError::invalid(
 			key,
 			"a variable name cannot be empty or contain '=' or a null character",

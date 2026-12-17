@@ -7,6 +7,8 @@ use super::programs::ProgramAccess;
 use super::runtime::PluginState;
 use super::runtime::Running;
 use super::runtime::Runtime;
+use super::settings::AgentLaunch;
+use super::settings::PluginSettings;
 use super::source::PluginFiles;
 use super::source::PluginOrigin;
 use crate::environment::HostEnvironment;
@@ -36,6 +38,7 @@ pub struct Plugin {
 	limits: PluginLimits,
 	environment: Arc<HostEnvironment>,
 	runtime: Option<Runtime>,
+	settings: PluginSettings,
 	instance: Mutex<Option<Running>>,
 	instantiations: AtomicU64,
 }
@@ -66,6 +69,7 @@ impl Plugin {
 		let runtime = Runtime::load(engine, files, &manifest)?;
 
 		return Ok(Self {
+			settings: PluginSettings::defaults(&manifest),
 			manifest,
 			origin,
 			limits,
@@ -80,6 +84,33 @@ impl Plugin {
 	#[must_use]
 	pub const fn manifest(&self) -> &Manifest {
 		return &self.manifest;
+	}
+
+	/// The settings of the plugin: the defaults until the host reads the
+	/// configuration (see `PluginHost::configure`).
+	#[must_use]
+	pub const fn settings(&self) -> &PluginSettings {
+		return &self.settings;
+	}
+
+	/// Gives the plugin the settings that the host worked out. The plugin drops
+	/// its instance, so that the next call starts one that follows them.
+	pub(super) fn set_settings(&mut self, settings: PluginSettings) {
+		self.settings = settings;
+		*self.instance.get_mut() = None;
+	}
+
+	/// What starts the agent with this identifier, with the standard settings of
+	/// the plugin applied. Nothing when the plugin does not declare the agent.
+	#[must_use]
+	pub fn launch(&self, agent: &str) -> Option<AgentLaunch> {
+		let declaration = self
+			.manifest
+			.agents
+			.iter()
+			.find(|declaration| return declaration.identifier == agent)?;
+
+		return Some(AgentLaunch::new(declaration, self.settings.standard()));
 	}
 
 	/// Where the plugin was loaded from.
@@ -141,7 +172,11 @@ impl Plugin {
 	}
 
 	async fn start(&self, runtime: &Runtime) -> Result<Running, CallError> {
-		let programs = ProgramAccess::new(self.manifest.named_programs(), Arc::clone(&self.environment));
+		let mut programs = ProgramAccess::new(self.manifest.named_programs(), Arc::clone(&self.environment));
+
+		if let Some((name, replacement)) = self.settings.program_replacement(&self.manifest) {
+			programs = programs.with_replacement(name, replacement);
+		}
 
 		self.instantiations.fetch_add(1, Ordering::Relaxed);
 
