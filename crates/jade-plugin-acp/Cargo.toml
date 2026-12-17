@@ -1,0 +1,10 @@
+[package]
+name = "jade-plugin-acp"
+edition.workspace = true
+version.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
