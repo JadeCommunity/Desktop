@@ -9,7 +9,12 @@ schemars = { workspace = true, features = ["derive", "std"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["io-util"] }
+tokio = { workspace = true, features = ["io-util"], optional = true }
+
+[features]
+# The framing of a connection (D-0053), which needs tokio. A plugin that builds
+# for wasm32-wasip2 uses the model without it (D-0080).
+framing = ["dep:tokio"]
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt", "time"] }

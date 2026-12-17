@@ -2,7 +2,7 @@
 ///
 /// The version in the package identifier is the version of the host API that a
 /// plugin targets. The host supports a range of versions at once (D-0032).
-package jade:host@0.1.0;
+package jade:host@0.2.0;
 
 /// Finding and running programs on the host.
 ///
@@ -55,25 +55,219 @@ interface programs {
     run: func(name: string, arguments: list<string>, limits: limits) -> result<output, failure>;
 }
 
+/// The settings of a plugin, as the host gives them to the plugin's code
+/// (D-0085).
+///
+/// The plugin declares its settings in its manifest and does no I/O to read
+/// them. The host checks each value against the declaration before the
+/// plugin sees it.
+interface settings {
+    /// The value of a setting. The case is the type that the manifest declares.
+    variant value {
+        /// A text, one of the choices when the setting has them.
+        text(string),
+        /// A number, within the limits that the manifest declares.
+        number(f64),
+        /// An integer, within the limits that the manifest declares.
+        integer(s64),
+        /// True or false.
+        boolean(bool),
+    }
+
+    /// One setting that the plugin declares, with its value.
+    record setting {
+        /// The key of the setting in the manifest.
+        key: string,
+        /// The value from the configuration file, or the default of the
+        /// setting when the file has none or has one that is not valid.
+        value: value,
+    }
+}
+
 /// Detecting the agents that a plugin declares in its manifest (D-0044).
 interface agents {
+    use settings.{setting};
+
+    /// Whether the plugin supports the installed version of an agent (D-0080).
+    variant support {
+        /// The plugin supports the version, or could not read it.
+        supported,
+        /// The plugin does not support the version, so the agent starts no
+        /// session. The text is a hint for the person, such as the oldest
+        /// version that the plugin supports.
+        unsupported(string),
+    }
+
     /// What the plugin found out about an agent.
     record status {
         /// The version of the agent, or nothing when the plugin could not read it.
         version: option<string>,
         /// Whether the agent is signed in, or nothing when the plugin cannot tell.
         signed-in: option<bool>,
+        /// Whether the plugin supports the version of the agent.
+        support: support,
     }
 
     /// Detects an agent.
     ///
-    /// `agent` is the identifier of the agent in the plugin's manifest. The
-    /// plugin reads what it needs through the `programs` interface.
-    detect: func(agent: string) -> status;
+    /// `agent` is the identifier of the agent in the plugin's manifest, and
+    /// `settings` holds every setting that the manifest declares. The plugin
+    /// reads what it needs through the `programs` interface.
+    detect: func(agent: string, settings: list<setting>) -> status;
 }
 
-/// What a plugin's server entry imports and exports.
+/// Driving the sessions of the agents that a plugin declares (D-0080).
+///
+/// The driver translates between an agent's own protocol and the session
+/// model of `jade-protocol`. It does no I/O: the host owns the agent's
+/// process. The host starts the program of the manifest, reads its standard
+/// output line by line, writes to its standard input and ends it. It calls
+/// the driver on each event of a session, and carries out the actions that
+/// the driver returns, in order.
+///
+/// One instance drives every session of the plugin, so each function names
+/// the session, by Jade's identifier of it. Calls into one instance run one
+/// at a time, each under the limits of the plugin (D-0034, D-0055). During
+/// a call of the driver, `programs` finds no program and runs none.
+///
+/// The values of the session model travel as the JSON of the types of
+/// `jade-protocol` (D-0071), so a field added to the model changes no
+/// version of this interface. The host checks the JSON when it gets it, and
+/// JSON that does not decode is an error of the plugin.
+interface driver {
+    use settings.{setting};
+
+    /// A session that starts or resumes.
+    record session-start {
+        /// Jade's identifier of the session. It stays the same when the
+        /// session resumes.
+        session: string,
+        /// The identifier of the agent in the plugin's manifest.
+        agent: string,
+        /// The absolute path of the project folder, where the agent's process
+        /// runs.
+        folder: string,
+        /// The agent's own identifier of the session, for a session that
+        /// resumes. Nothing for a new session.
+        agent-session: option<string>,
+        /// Every setting that the manifest declares, with its value.
+        settings: list<setting>,
+    }
+
+    /// An environment variable.
+    record variable {
+        /// The name of the variable.
+        name: string,
+        /// The value of the variable.
+        value: string,
+    }
+
+    /// What the host needs to start the agent's process for a session, and
+    /// what it does once the process runs.
+    record launch {
+        /// Arguments for this session. They follow the program and the
+        /// arguments of the manifest, and the arguments that the person sets
+        /// follow them (D-0085).
+        arguments: list<string>,
+        /// Variables for this session. They win over the variables of the
+        /// manifest, and the variables that the person sets win over them.
+        environment: list<variable>,
+        /// The actions that the host carries out once the process runs.
+        actions: list<action>,
+    }
+
+    /// The person's answer to a permission request.
+    record permission-answer {
+        /// The identifier of the permission request.
+        request: string,
+        /// The identifier of the option that the person chose.
+        %option: string,
+    }
+
+    /// The person's answer to a question.
+    record question-answer {
+        /// The identifier of the question.
+        question: string,
+        /// The answer, as the JSON of `QuestionAnswer`.
+        answer: string,
+    }
+
+    /// A new value for a configuration option of the session.
+    record configuration-change {
+        /// The identifier of the configuration option.
+        %option: string,
+        /// The value, as the JSON of `ConfigurationOptionValue`.
+        value: string,
+    }
+
+    /// What a person asks of a session, through a client.
+    variant command {
+        /// A prompt, as the JSON of a list of `PromptContent`. The host sends
+        /// one only when no turn runs.
+        prompt(string),
+        /// Cancels the running turn.
+        cancel,
+        /// Answers a permission request that the driver asked.
+        answer-permission(permission-answer),
+        /// Answers a question that the driver asked.
+        answer-question(question-answer),
+        /// Changes a configuration option.
+        change-configuration(configuration-change),
+    }
+
+    /// What the driver asks the host to do.
+    variant action {
+        /// Publishes an update of the session, as the JSON of `Update`. The
+        /// update is of a `session/` kind and names the session of the call.
+        /// The kinds `session/turn`, `session/permissionRequest`,
+        /// `session/question` and `session/snapshot` are the host's: the
+        /// other actions and the host make them. So are the state of the
+        /// session and whether it waits for the person, which a
+        /// `session/details` update leaves out.
+        emit(string),
+        /// Writes the bytes to the standard input of the agent's process, as
+        /// they are. The driver adds the line feed that its protocol needs.
+        write(list<u8>),
+        /// Asks the person for permission, with the JSON of a pending
+        /// `PermissionRequest`. Only a person answers it (D-0034). The answer
+        /// comes back as a command.
+        ask-permission(string),
+        /// Asks the person a question, with the JSON of a pending `Question`.
+        /// The answer comes back as a command.
+        ask-question(string),
+        /// Ends the turn, with the JSON of its `StopReason`, or with nothing
+        /// when the agent did not say why.
+        end-turn(option<string>),
+        /// Stops the agent's process. The host then calls `on-exit`.
+        stop,
+    }
+
+    /// Starts or resumes a session. The host calls it before it starts the
+    /// agent's process, and starts the process with what it returns.
+    start: func(session: session-start) -> launch;
+
+    /// Translates a line that the agent wrote to its standard output, without
+    /// the line feed.
+    on-output: func(session: string, line: string) -> list<action>;
+
+    /// Translates a command of a person.
+    on-command: func(session: string, command: command) -> list<action>;
+
+    /// Tells the driver that the agent's process ended, with its exit code, or
+    /// with nothing when a signal ended it. The session gets no other call
+    /// until it starts again, so the driver can drop what it keeps for it.
+    on-exit: func(session: string, code: option<s32>) -> list<action>;
+}
+
+/// What the server entry of a plugin imports and exports.
 world server-entry {
     import programs;
     export agents;
+}
+
+/// What the server entry of a plugin that drives agents imports and exports.
+/// Its manifest says so with `exports = ["driver"]`.
+world driver-entry {
+    include server-entry;
+    export driver;
 }

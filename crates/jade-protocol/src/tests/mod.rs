@@ -3,6 +3,7 @@ use serde::de::DeserializeOwned;
 use std::error::Error;
 use std::fmt::Debug;
 
+#[cfg(feature = "framing")]
 mod framing;
 mod location;
 mod method_error;

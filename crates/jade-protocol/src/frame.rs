@@ -1,8 +1,12 @@
 use std::io;
 use thiserror::Error;
+#[cfg(feature = "framing")]
 use tokio::io::AsyncRead;
+#[cfg(feature = "framing")]
 use tokio::io::AsyncReadExt;
+#[cfg(feature = "framing")]
 use tokio::io::AsyncWrite;
+#[cfg(feature = "framing")]
 use tokio::io::AsyncWriteExt;
 
 /// The size of a frame's header: four bytes of payload length, then one byte
@@ -14,7 +18,9 @@ pub const HEADER_LENGTH: usize = 5;
 /// making the other allocate without bound.
 pub const MAXIMUM_PAYLOAD_LENGTH: usize = 16 * 1024 * 1024;
 
+#[cfg(feature = "framing")]
 const TEXT_KIND: u8 = 0;
+#[cfg(feature = "framing")]
 const BINARY_KIND: u8 = 1;
 
 /// One frame (D-0053). Local sockets frame their data like WebSocket does, so
@@ -72,6 +78,7 @@ impl FrameError {
 ///
 /// Returns an error when the transport fails, when the stream ends inside a
 /// frame, when the frame is too long, or when its kind or text is not valid.
+#[cfg(feature = "framing")]
 pub async fn read_frame<R>(reader: &mut R) -> Result<Option<Frame>, FrameError>
 where
 	R: AsyncRead + Unpin,
@@ -109,6 +116,7 @@ where
 /// # Errors
 ///
 /// Returns an error when the frame is too long or the transport fails.
+#[cfg(feature = "framing")]
 pub async fn write_frame<W>(writer: &mut W, frame: &Frame) -> Result<(), FrameError>
 where
 	W: AsyncWrite + Unpin,

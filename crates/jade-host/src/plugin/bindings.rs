@@ -1,12 +1,15 @@
-//! Bindings generated from `wit/host.wit`, for the `server-entry` world.
+//! Bindings generated from `wit/host.wit`, for the `driver-entry` world, which
+//! holds every interface of the `server-entry` world and the driver.
 //!
 //! The host implements the imported `programs` interface and calls the
-//! exported `agents` interface. Both are async, so a plugin that waits in a function of
-//! the host holds no thread (D-0087).
+//! exported `agents` and `driver` interfaces. A component built for
+//! `server-entry` has no driver, so the host finds each export on its own
+//! instead of through the world. All of them are async, so a plugin that waits
+//! in a function of the host holds no thread (D-0087).
 
 wasmtime::component::bindgen!({
 	path: "../../wit",
-	world: "server-entry",
+	world: "driver-entry",
 	imports: { default: async },
 	exports: { default: async },
 });

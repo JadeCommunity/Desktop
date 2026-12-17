@@ -24,17 +24,33 @@ use tokio::time::timeout;
 /// A plugin asks for a program by the name its manifest gives. When a person
 /// changed the program of the plugin's agent (D-0085), the host finds and runs
 /// the changed program under that name.
+///
+/// During a call of the driver, the plugin reaches no program, because a
+/// driver does no I/O (D-0080).
 #[derive(Debug, Clone)]
 pub struct ProgramAccess {
 	named: BTreeSet<String>,
 	replacements: BTreeMap<String, String>,
 	environment: Arc<HostEnvironment>,
+	available: bool,
 }
 
 impl ProgramAccess {
 	/// Gives access to the programs in `named`.
 	pub fn new(named: impl IntoIterator<Item = impl Into<String>>, environment: Arc<HostEnvironment>) -> Self {
-		return Self { named: named.into_iter().map(Into::into).collect(), replacements: BTreeMap::new(), environment };
+		return Self {
+			named: named.into_iter().map(Into::into).collect(),
+			replacements: BTreeMap::new(),
+			environment,
+			available: true,
+		};
+	}
+
+	/// Whether the plugin reaches its programs in the calls that follow. When
+	/// they are not available, `find` finds nothing and `run` fails as for a
+	/// program that the manifest does not name.
+	pub(super) const fn set_available(&mut self, available: bool) {
+		self.available = available;
 	}
 
 	/// Runs `replacement` when the plugin asks for `name`. The replacement is a
@@ -47,8 +63,12 @@ impl ProgramAccess {
 		return self;
 	}
 
+	fn is_reachable(&self, name: &str) -> bool {
+		return self.available && self.named.contains(name);
+	}
+
 	fn locate(&self, name: &str) -> Option<PathBuf> {
-		if !self.named.contains(name) {
+		if !self.is_reachable(name) {
 			return None;
 		}
 
@@ -68,7 +88,7 @@ impl Host for ProgramAccess {
 	/// itself ends: a process that it started in the background keeps running
 	/// (see `wait`).
 	async fn run(&mut self, name: String, arguments: Vec<String>, limits: Limits) -> Result<Output, Failure> {
-		if !self.named.contains(&name) {
+		if !self.is_reachable(&name) {
 			return Err(Failure::NotDeclared);
 		}
 

@@ -1,3 +1,4 @@
+use crate::plugin::Export;
 use crate::plugin::Interface;
 use crate::plugin::Manifest;
 use crate::plugin::ManifestError;
@@ -6,8 +7,9 @@ const COMPLETE: &str = r#"
 identifier = "acp"
 name = "Generic ACP"
 version = "1.2.3"
-host_api_version = "0.1.0"
+host_api_version = "0.2.0"
 interfaces = ["programs"]
+exports = ["driver"]
 programs = ["git"]
 component = "components/plugin.wasm"
 
@@ -29,7 +31,7 @@ fn parse(text: &str) -> Result<Manifest, ManifestError> {
 }
 
 fn minimal(extra: &str) -> String {
-	return format!("identifier = \"one\"\nname = \"One\"\nversion = \"0.1.0\"\nhost_api_version = \"0.1.0\"\n{extra}");
+	return format!("identifier = \"one\"\nname = \"One\"\nversion = \"0.1.0\"\nhost_api_version = \"0.2.0\"\n{extra}");
 }
 
 #[test]
@@ -38,8 +40,9 @@ fn manifest_reads_every_field() {
 
 	assert_eq!(manifest.identifier, "acp");
 	assert_eq!(manifest.version.to_string(), "1.2.3");
-	assert_eq!(manifest.host_api_version.to_string(), "0.1.0");
+	assert_eq!(manifest.host_api_version.to_string(), "0.2.0");
 	assert!(manifest.interfaces.contains(&Interface::Programs));
+	assert!(manifest.has_export(Export::Driver));
 	assert_eq!(manifest.programs, ["git"]);
 	assert_eq!(manifest.component.as_deref(), Some(std::path::Path::new("components/plugin.wasm")));
 	assert_eq!(manifest.agents.len(), 2);
@@ -71,6 +74,18 @@ fn manifest_refuses_an_unknown_key() {
 #[test]
 fn manifest_refuses_an_unknown_interface() {
 	assert!(matches!(parse(&minimal("interfaces = [\"files\"]")), Err(ManifestError::Parse { .. })));
+}
+
+#[test]
+fn manifest_refuses_an_unknown_export() {
+	assert!(matches!(parse(&minimal("exports = [\"agents\"]")), Err(ManifestError::Parse { .. })));
+}
+
+#[test]
+fn manifest_refuses_exports_without_a_component() {
+	let result = parse(&minimal("exports = [\"driver\"]"));
+
+	assert!(matches!(result, Err(ManifestError::Invalid { ref key, .. }) if key == "exports"));
 }
 
 #[test]
@@ -110,11 +125,13 @@ fn manifest_refuses_an_agent_without_a_program() {
 }
 
 #[test]
-fn host_api_version_zero_one_patch_is_supported() {
+fn host_api_version_zero_two_patch_is_supported() {
 	let manifest = parse(&minimal("")).expect("a valid manifest");
-	let patched = Manifest { host_api_version: "0.1.7".parse().expect("a version"), ..manifest.clone() };
-	let newer = Manifest { host_api_version: "0.2.0".parse().expect("a version"), ..manifest };
+	let patched = Manifest { host_api_version: "0.2.7".parse().expect("a version"), ..manifest.clone() };
+	let older = Manifest { host_api_version: "0.1.0".parse().expect("a version"), ..manifest.clone() };
+	let newer = Manifest { host_api_version: "0.3.0".parse().expect("a version"), ..manifest };
 
 	assert!(patched.targets_supported_host_api());
+	assert!(!older.targets_supported_host_api());
 	assert!(!newer.targets_supported_host_api());
 }

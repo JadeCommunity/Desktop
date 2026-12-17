@@ -1,7 +1,12 @@
-//! The host's side of the plugin API: manifests, loading, and wasmtime
-//! instances that run inside limits (D-0032, D-0034, D-0055).
+//! The host's side of the plugin API: manifests, loading, wasmtime instances
+//! that run inside limits, and the calls of a driver (D-0032, D-0034, D-0055,
+//! D-0080).
 
 pub use self::agent::AgentDeclaration;
+pub use self::driver::DriverAction;
+pub use self::driver::DriverCommand;
+pub use self::driver::SessionLaunch;
+pub use self::driver::SessionStart;
 pub use self::error::CallError;
 pub use self::error::LoadError;
 pub use self::error::ManifestError;
@@ -11,6 +16,8 @@ pub use self::host::PluginHost;
 pub use self::limits::PluginLimits;
 pub use self::loaded::AgentStatus;
 pub use self::loaded::Plugin;
+pub use self::loaded::VersionSupport;
+pub use self::manifest::Export;
 pub use self::manifest::Interface;
 pub use self::manifest::MANIFEST_FILE_NAME;
 pub use self::manifest::Manifest;
@@ -34,6 +41,7 @@ pub use self::source::PluginOrigin;
 pub mod bindings;
 
 mod agent;
+mod driver;
 mod epoch;
 mod error;
 mod host;

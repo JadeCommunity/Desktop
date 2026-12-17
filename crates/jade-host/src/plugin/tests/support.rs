@@ -15,44 +15,54 @@ use std::time::Duration;
 use std::time::Instant;
 use tempfile::TempDir;
 
-/// How long building the test component may take.
+/// How long building a test component may take.
 const BUILD_TIMEOUT: Duration = Duration::from_mins(15);
 
 /// The component of `test-plugins/behavior`, built once for all the tests.
-///
-/// It builds with the same Cargo that runs the tests, for `wasm32-wasip2`, in
-/// `target/test-plugins`. The build waits at most [`BUILD_TIMEOUT`].
 pub fn behavior_component() -> &'static Path {
 	static COMPONENT: OnceLock<PathBuf> = OnceLock::new();
 
-	return COMPONENT.get_or_init(|| {
-		let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-		let target = root.join("target/test-plugins");
+	return COMPONENT.get_or_init(|| return build_test_component("behavior"));
+}
 
-		let mut build = Command::new(env!("CARGO"))
-			.args(["build", "--target", "wasm32-wasip2", "--manifest-path"])
-			.arg(root.join("test-plugins/behavior/Cargo.toml"))
-			.arg("--target-dir")
-			.arg(&target)
-			.stdin(Stdio::null())
-			.spawn()
-			.expect("cargo starts");
+/// The component of `test-plugins/driver`, built once for all the tests.
+pub fn driver_component() -> &'static Path {
+	static COMPONENT: OnceLock<PathBuf> = OnceLock::new();
 
-		let deadline = Instant::now() + BUILD_TIMEOUT;
+	return COMPONENT.get_or_init(|| return build_test_component("driver"));
+}
 
-		let status = loop {
-			if let Some(status) = build.try_wait().expect("cargo can be waited for") {
-				break status;
-			}
+/// Builds the component in `test-plugins/<name>` and returns its path.
+///
+/// It builds with the same Cargo that runs the tests, for `wasm32-wasip2`, in
+/// `target/test-plugins`. The build waits at most [`BUILD_TIMEOUT`].
+fn build_test_component(name: &str) -> PathBuf {
+	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+	let target = root.join("target/test-plugins");
 
-			assert!(Instant::now() < deadline, "building the test component took longer than {BUILD_TIMEOUT:?}");
-			thread::sleep(Duration::from_millis(100));
-		};
+	let mut build = Command::new(env!("CARGO"))
+		.args(["build", "--target", "wasm32-wasip2", "--manifest-path"])
+		.arg(root.join(format!("test-plugins/{name}/Cargo.toml")))
+		.arg("--target-dir")
+		.arg(&target)
+		.stdin(Stdio::null())
+		.spawn()
+		.expect("cargo starts");
 
-		assert!(status.success(), "building test-plugins/behavior failed");
+	let deadline = Instant::now() + BUILD_TIMEOUT;
 
-		return target.join("wasm32-wasip2/debug/jade_test_plugin_behavior.wasm");
-	});
+	let status = loop {
+		if let Some(status) = build.try_wait().expect("cargo can be waited for") {
+			break status;
+		}
+
+		assert!(Instant::now() < deadline, "building test-plugins/{name} took longer than {BUILD_TIMEOUT:?}");
+		thread::sleep(Duration::from_millis(100));
+	};
+
+	assert!(status.success(), "building test-plugins/{name} failed");
+
+	return target.join(format!("wasm32-wasip2/debug/jade_test_plugin_{name}.wasm"));
 }
 
 /// How long a test may take before it fails. Tests that wait go through
@@ -116,9 +126,14 @@ impl Plugins {
 
 	/// Adds a plugin folder with a manifest and the behavior component.
 	pub fn add_with_component(&self, folder: &str, manifest: &str) {
+		self.add_with(folder, manifest, behavior_component());
+	}
+
+	/// Adds a plugin folder with a manifest and `component`.
+	pub fn add_with(&self, folder: &str, manifest: &str, component: &Path) {
 		let path = self.add(folder, manifest);
 
-		fs::copy(behavior_component(), path.join("plugin.wasm")).expect("the component");
+		fs::copy(component, path.join("plugin.wasm")).expect("the component");
 	}
 
 	pub fn path(&self) -> &Path {
