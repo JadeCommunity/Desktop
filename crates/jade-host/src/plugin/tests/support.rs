@@ -121,6 +121,10 @@ impl Plugins {
 		fs::copy(behavior_component(), path.join("plugin.wasm")).expect("the component");
 	}
 
+	pub fn path(&self) -> &Path {
+		return self.directory.path();
+	}
+
 	pub fn load(&self) -> PluginHost {
 		return self.load_with(PluginLimits::default());
 	}

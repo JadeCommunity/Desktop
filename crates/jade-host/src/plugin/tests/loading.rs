@@ -142,7 +142,7 @@ fn manifest_that_is_not_valid_is_reported_with_its_folder() {
 
 	let failure = host.failures().first().expect("the plugin failed to load");
 
-	assert_eq!(failure.folder, folder);
+	assert_eq!(failure.origin, crate::plugin::PluginOrigin::Folder(folder));
 	assert_eq!(failure.identifier, None);
 	assert!(matches!(failure.error, LoadError::Manifest(ManifestError::Parse { .. })));
 }

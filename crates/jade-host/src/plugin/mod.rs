@@ -15,6 +15,9 @@ pub use self::manifest::MANIFEST_FILE_NAME;
 pub use self::manifest::Manifest;
 pub use self::manifest::SUPPORTED_HOST_API;
 pub use self::programs::ProgramAccess;
+pub use self::source::EmbeddedFile;
+pub use self::source::EmbeddedPlugin;
+pub use self::source::PluginOrigin;
 
 pub mod bindings;
 
@@ -26,6 +29,7 @@ mod loaded;
 mod manifest;
 mod programs;
 mod runtime;
+mod source;
 
 #[cfg(test)]
 mod tests;

@@ -7,9 +7,9 @@ use super::programs::ProgramAccess;
 use super::runtime::PluginState;
 use super::runtime::Running;
 use super::runtime::Runtime;
+use super::source::PluginFiles;
+use super::source::PluginOrigin;
 use crate::environment::HostEnvironment;
-use std::path::Path;
-use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
@@ -32,7 +32,7 @@ pub struct AgentStatus {
 /// Calls into one plugin run one at a time.
 pub struct Plugin {
 	manifest: Manifest,
-	folder: PathBuf,
+	origin: PluginOrigin,
 	limits: PluginLimits,
 	environment: Arc<HostEnvironment>,
 	runtime: Option<Runtime>,
@@ -41,10 +41,12 @@ pub struct Plugin {
 }
 
 impl Plugin {
-	/// Checks `manifest` against the host and compiles the component.
+	/// Checks `manifest` against the host and compiles the component, which
+	/// it reads from `files`.
 	pub(super) fn load(
 		engine: &Engine,
-		folder: &Path,
+		files: &PluginFiles,
+		origin: PluginOrigin,
 		manifest: Manifest,
 		limits: PluginLimits,
 		environment: Arc<HostEnvironment>,
@@ -61,11 +63,11 @@ impl Plugin {
 			});
 		}
 
-		let runtime = Runtime::load(engine, folder, &manifest)?;
+		let runtime = Runtime::load(engine, files, &manifest)?;
 
 		return Ok(Self {
 			manifest,
-			folder: folder.to_path_buf(),
+			origin,
 			limits,
 			environment,
 			runtime,
@@ -80,10 +82,16 @@ impl Plugin {
 		return &self.manifest;
 	}
 
-	/// The folder the plugin was loaded from.
+	/// Where the plugin was loaded from.
 	#[must_use]
-	pub fn folder(&self) -> &Path {
-		return &self.folder;
+	pub const fn origin(&self) -> &PluginOrigin {
+		return &self.origin;
+	}
+
+	/// Whether the plugin comes approved. Default plugins do (D-0034).
+	#[must_use]
+	pub const fn is_approved(&self) -> bool {
+		return self.origin.is_approved();
 	}
 
 	/// Whether the plugin has an instance in memory. It waits for a call that

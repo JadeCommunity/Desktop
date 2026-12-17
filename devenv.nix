@@ -1,5 +1,5 @@
 { pkgs, ... }: {
-  # The first crate with a WebAssembly component, jade-plugin-acp, builds for this target (D-0032).
+  # The default plugins are WebAssembly components, and they build for this target (D-0032).
   languages.rust.targets = [ "wasm32-wasip2" ];
 
   # toString keeps the path of this checkout, so the tasks also run when the Jade workspace imports this file.
@@ -14,28 +14,58 @@
     cargo gc clippy --manifest-path test-plugins/behavior/Cargo.toml --target wasm32-wasip2 -- -D warnings
   '';
   tasks."desktop:lint".cwd = toString ./.;
+  # Clippy runs the build script of jade, which embeds the components (D-0084).
+  tasks."desktop:lint".after = [ "desktop:plugins" ];
 
   # All features, so that the tests of the code behind a feature run. They include the tests that run without it.
   tasks."desktop:test".exec = "cargo gc test --workspace --all-features";
   tasks."desktop:test".cwd = toString ./.;
+  tasks."desktop:test".after = [ "desktop:plugins" ];
 
   # Writes the JSON Schema of the host protocol, generated from the types of jade-protocol (D-0071).
   # A test of jade-protocol fails while the file in the repository differs from the types.
   tasks."desktop:schema".exec = "cargo gc run --quiet --package jade-protocol --example schema";
   tasks."desktop:schema".cwd = toString ./.;
 
-  tasks."desktop:plugins".exec = "cargo gc build --target wasm32-wasip2 -p jade-plugin-acp";
+  # Builds the components of the default plugins, which crates/jade/default-plugins.toml lists. The build of jade
+  # embeds them (D-0084), and stops with a message that names this task when one is missing.
+  # --input profile=release builds them for a release build of jade.
+  # The build strips the debug information and remaps the paths of this machine, because the components end up in the binary.
+  tasks."desktop:plugins".package = pkgs.bun;
   tasks."desktop:plugins".cwd = toString ./.;
+  tasks."desktop:plugins".exec = ''
+    const defaults = Bun.TOML.parse(await Bun.file("crates/jade/default-plugins.toml").text()) as { plugin: { package: string }[] };
+
+    const { profile } = JSON.parse(process.env.DEVENV_TASK_INPUT ?? "{}");
+    const packages = defaults.plugin.flatMap((entry) => ["--package", entry.package]);
+    const options = profile === "release" ? ["--release"] : [];
+
+    const sysroot = Bun.spawnSync(["rustc", "--print", "sysroot"]).stdout.toString().trim();
+    const cargoHome = process.env.CARGO_HOME ?? process.env.HOME + "/.cargo";
+    const flags = [
+      process.env.RUSTFLAGS ?? "",
+      "-C strip=debuginfo",
+      "--remap-path-prefix=" + process.cwd() + "=/desktop",
+      "--remap-path-prefix=" + cargoHome + "=/cargo",
+      "--remap-path-prefix=" + sysroot + "=/sysroot",
+    ].join(" ");
+
+    const command = ["cargo", "gc", "build", "--target", "wasm32-wasip2", ...options, ...packages];
+    const result = Bun.spawnSync(command, { env: { ...process.env, RUSTFLAGS: flags }, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+    process.exit(result.exitCode ?? 1);
+  '';
 
   # Both binaries land in target/debug, the directory where jade-desktop looks for jade (T-0017).
   tasks."desktop:run".exec = "cargo gc build -p jade -p jade-desktop && target/debug/jade-desktop";
   tasks."desktop:run".cwd = toString ./.;
+  tasks."desktop:run".after = [ "desktop:plugins" ];
 
   # Moves the Rune pin to a revision of its dev branch, then builds and runs the headless checks.
   # The revision is a task input: devenv tasks run desktop:rune-bump --input revision=<commit>.
   # Without it, the task uses the head of dev.
   tasks."desktop:rune-bump".package = pkgs.bun;
   tasks."desktop:rune-bump".cwd = toString ./.;
+  tasks."desktop:rune-bump".after = [ "desktop:plugins" ];
   tasks."desktop:rune-bump".exec = ''
     import { Glob } from "bun";
 

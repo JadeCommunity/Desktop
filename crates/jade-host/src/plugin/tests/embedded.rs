@@ -1,0 +1,166 @@
+use super::support::Plugins;
+use super::support::behavior_component;
+use super::support::behavior_manifest;
+use super::support::environment;
+use super::support::within;
+use crate::plugin::EmbeddedFile;
+use crate::plugin::EmbeddedPlugin;
+use crate::plugin::LoadError;
+use crate::plugin::ManifestError;
+use crate::plugin::PluginHost;
+use crate::plugin::PluginLimits;
+use crate::plugin::PluginOrigin;
+use std::fs;
+
+const AGENTS: &str = r#"
+identifier = "agents"
+name = "Agents"
+version = "0.1.0"
+host_api_version = "0.1.0"
+
+[[agents]]
+identifier = "claude-code"
+name = "Claude Code"
+program = "claude"
+"#;
+
+fn load(defaults: &[EmbeddedPlugin]) -> PluginHost {
+	return PluginHost::load_with_defaults(defaults, None, PluginLimits::default(), environment())
+		.expect("the plugin host loads");
+}
+
+#[test]
+fn defaults_load_without_a_plugin_folder() {
+	let host = load(&[EmbeddedPlugin::new("agents", AGENTS, &[])]);
+
+	let agents: Vec<(&str, &str)> = host
+		.agents()
+		.map(|(plugin, agent)| return (plugin, agent.identifier.as_str()))
+		.collect();
+
+	assert_eq!(agents, [("agents", "claude-code")]);
+	assert!(host.failures().is_empty());
+}
+
+#[test]
+fn defaults_load_next_to_an_empty_plugin_folder() {
+	let plugins = Plugins::new();
+
+	let host = PluginHost::load_with_defaults(
+		&[EmbeddedPlugin::new("agents", AGENTS, &[])],
+		Some(plugins.path()),
+		PluginLimits::default(),
+		environment(),
+	)
+	.expect("the plugin host loads");
+
+	assert_eq!(host.agents().count(), 1);
+	assert!(host.failures().is_empty());
+}
+
+#[test]
+fn default_plugin_comes_approved_and_a_folder_plugin_does_not() {
+	let plugins = Plugins::new();
+	plugins.add("other", &AGENTS.replace("\"agents\"", "\"other\""));
+
+	let host = PluginHost::load_with_defaults(
+		&[EmbeddedPlugin::new("agents", AGENTS, &[])],
+		Some(plugins.path()),
+		PluginLimits::default(),
+		environment(),
+	)
+	.expect("the plugin host loads");
+
+	let default = host.plugin("agents").expect("the default plugin loaded");
+	let folder = host.plugin("other").expect("the folder plugin loaded");
+
+	assert_eq!(default.origin(), &PluginOrigin::Embedded("agents".to_owned()));
+	assert!(default.is_approved());
+	assert!(!folder.is_approved());
+}
+
+#[test]
+fn default_plugin_with_an_unsupported_host_api_does_not_load() {
+	let manifest = AGENTS.replace("host_api_version = \"0.1.0\"", "host_api_version = \"0.9.0\"");
+
+	let host = load(&[EmbeddedPlugin::new("agents", &manifest, &[])]);
+
+	let failure = host.failures().first().expect("the plugin failed to load");
+	let message = failure.error.to_string();
+
+	assert!(matches!(failure.error, LoadError::UnsupportedHostAPI { .. }));
+	assert!(message.contains("0.9.0") && message.contains("0.1.x"), "{message}");
+	assert_eq!(failure.origin, PluginOrigin::Embedded("agents".to_owned()));
+	assert!(host.plugins().next().is_none());
+}
+
+#[test]
+fn default_plugin_with_a_manifest_that_is_not_valid_is_reported_by_name() {
+	let host = load(&[EmbeddedPlugin::new("broken", "identifier = 1", &[])]);
+
+	let failure = host.failures().first().expect("the plugin failed to load");
+
+	assert!(matches!(failure.error, LoadError::Manifest(ManifestError::Parse { .. })));
+	assert!(failure.to_string().starts_with("default plugin broken: "), "{failure}");
+}
+
+#[test]
+fn default_plugin_whose_component_is_not_in_the_binary_does_not_load() {
+	let manifest = behavior_manifest("behavior", "0.1.0", "\"programs\"", "");
+
+	let host = load(&[EmbeddedPlugin::new("behavior", &manifest, &[])]);
+
+	assert!(matches!(
+		host.failures().first().map(|failure| return &failure.error),
+		Some(LoadError::ReadComponent { .. })
+	));
+}
+
+#[test]
+fn default_plugin_goes_through_the_checks_on_its_component() {
+	let manifest = behavior_manifest("behavior", "0.1.0", "", "");
+	let component = fs::read(behavior_component()).expect("the component");
+	let files = [EmbeddedFile::new("plugin.wasm", &component)];
+
+	let host = load(&[EmbeddedPlugin::new("behavior", &manifest, &files)]);
+
+	let failure = host.failures().first().expect("the plugin failed to load");
+
+	assert!(matches!(&failure.error, LoadError::UndeclaredInterface { interface } if interface == "programs"));
+}
+
+#[tokio::test]
+async fn default_plugin_runs_its_component_from_memory() {
+	let manifest = behavior_manifest("behavior", "0.1.0", "\"programs\"", "\"echo\"");
+	let component = fs::read(behavior_component()).expect("the component");
+	let files = [EmbeddedFile::new("plugin.wasm", &component)];
+
+	let host = load(&[EmbeddedPlugin::new("behavior", &manifest, &files)]);
+
+	assert!(host.failures().is_empty(), "{:?}", host.failures());
+	assert!(within(host.detect("behavior", "count")).await.is_ok());
+}
+
+#[test]
+fn folder_plugin_cannot_take_the_identifier_of_a_default_plugin() {
+	let plugins = Plugins::new();
+	plugins.add("copy", AGENTS);
+
+	let host = PluginHost::load_with_defaults(
+		&[EmbeddedPlugin::new("agents", AGENTS, &[])],
+		Some(plugins.path()),
+		PluginLimits::default(),
+		environment(),
+	)
+	.expect("the plugin host loads");
+
+	let failure = host.failures().first().expect("the folder plugin failed to load");
+
+	assert!(matches!(
+		&failure.error,
+		LoadError::DuplicateIdentifier { origin: PluginOrigin::Embedded(name), .. } if name == "agents"
+	));
+
+	assert!(matches!(failure.origin, PluginOrigin::Folder(_)));
+	assert!(host.plugin("agents").is_some_and(|plugin| return plugin.is_approved()));
+}
