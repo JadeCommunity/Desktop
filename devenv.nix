@@ -103,21 +103,6 @@
     console.log("rune-bump: Rune is pinned at " + revision + " (Rust " + required + ")");
   '';
 
-  # Runs the prompts of the recorded scripts on the agents installed on this machine, and checks session/list and session/load.
-  # It uses the owner's accounts. Each task input becomes an option of the program: --input agent=pi passes --agent pi.
-  tasks."desktop:real-agents".package = pkgs.bun;
-  tasks."desktop:real-agents".cwd = toString ./.;
-  tasks."desktop:real-agents".exec = ''
-    const input = JSON.parse(process.env.DEVENV_TASK_INPUT ?? "{}");
-    const options = Object.entries(input).flatMap(([name, value]) =>
-      (Array.isArray(value) ? value : [value]).flatMap((item) => ["--" + name, String(item)]),
-    );
-
-    const command = ["cargo", "gc", "run", "-p", "jade-fake-agent", "--bin", "jade-real-agents", "--", "check", ...options];
-    const result = Bun.spawnSync(command, { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
-    process.exit(result.exitCode ?? 1);
-  '';
-
   # Opens Rune's Playground on the stories of the theme: the tokens and the main rune-kit components (T-0031).
   # The stories are behind the playground feature of jade-desktop, which this task turns on.
   # Each task input becomes an option of the program. --input playground="Controls/Switch" opens that story,

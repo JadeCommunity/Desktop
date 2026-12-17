@@ -3,7 +3,6 @@ members = [
 	"crates/jade",
 	"crates/jade-client",
 	"crates/jade-desktop",
-	"crates/jade-fake-agent",
 	"crates/jade-host",
 	"crates/jade-plugin-acp",
 	"crates/jade-protocol",
@@ -17,8 +16,6 @@ version = "0.1.0"
 license = "MIT"
 
 [workspace.dependencies]
-agent-client-protocol = "5.9"
-clap = "4.6"
 jade-protocol = { path = "crates/jade-protocol" }
 rune = { git = "https://github.com/anomalyco/rune", rev = "1ad9eb0b29dea049174c870cd2b8cb42d62abb24" }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "1ad9eb0b29dea049174c870cd2b8cb42d62abb24" }
