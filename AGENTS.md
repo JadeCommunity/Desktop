@@ -65,13 +65,15 @@ The Jade desktop application, written in Rust. It is one of the repositories of 
 
 Run these from the Desktop repository or from one of its worktrees. Each one exits with an error when its check fails.
 
+A task script lives inside `devenv.nix`, not in a separate file. A task takes its arguments with `--input name=value`, which arrive as JSON in `$DEVENV_TASK_INPUT`.
+
 - `devenv tasks run desktop:format`: checks formatting with `cargo fmt --check`.
 - `devenv tasks run desktop:lint`: runs `cargo gc clippy` with warnings denied.
 - `devenv tasks run desktop:test`: runs `cargo gc test` for the workspace.
 - `devenv tasks run desktop:plugins`: builds the plugin components for `wasm32-wasip2`.
 - `devenv tasks run desktop:run`: builds `jade-desktop` and `jade` into `target/debug`, then runs `jade-desktop`.
-- `RUNE_REVISION=<commit> devenv tasks run desktop:rune-bump`: moves the Rune pin in `Cargo.toml` to a commit of Rune's `dev` branch (the head of `dev` when the variable is unset), updates `Cargo.lock`, builds, and runs the headless checks if the workspace has them. It refuses a revision that needs a newer Rust than the toolchain.
-- `devenv tasks run desktop:real-agents --show-output`: sends the prompts of the scripts in `crates/jade-fake-agent/scripts` to each real agent installed on the machine, checks `session/list` and `session/load`, and reports the agents that are not installed. It uses the owner's accounts, so run it by hand before a release and not in CI.
+- `devenv tasks run desktop:rune-bump --input revision=<commit>`: moves the Rune pin in `Cargo.toml` to a commit of Rune's `dev` branch (the head of `dev` without the input), updates `Cargo.lock`, builds, and runs the headless checks if the workspace has them. It refuses a revision that needs a newer Rust than the toolchain.
+- `devenv tasks run desktop:real-agents --show-output`, with `--input agent=<name>` to check one agent: sends the prompts of the scripts in `crates/jade-fake-agent/scripts` to each real agent installed on the machine, checks `session/list` and `session/load`, and reports the agents that are not installed. It uses the owner's accounts, so run it by hand before a release and not in CI.
 
 ## Worktrees
 

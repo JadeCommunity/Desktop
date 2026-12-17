@@ -48,7 +48,7 @@ Every test that starts a process has a time limit and kills the process when it 
 devenv tasks run desktop:real-agents --show-output
 ```
 
-Without `--show-output`, devenv prints nothing when the task passes. To check some agents only, set `JADE_REAL_AGENTS_ARGUMENTS`, for example `JADE_REAL_AGENTS_ARGUMENTS="--agent pi"`.
+Without `--show-output`, devenv prints nothing when the task passes. To check some agents only, pass them as task inputs, for example `--input agent=pi`. Each input becomes the option of the same name.
 
 For each agent of D-0047 the check does one of these:
 
