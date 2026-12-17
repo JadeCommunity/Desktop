@@ -35,7 +35,7 @@ pub struct AgentConfiguration {
 }
 
 impl AgentConfiguration {
-	pub(super) fn validate(&self, index: usize) -> Result<(), ConfigurationError> {
+	pub(crate) fn validate(&self, index: usize) -> Result<(), ConfigurationError> {
 		let required = [("identifier", &self.identifier), ("name", &self.name), ("program", &self.program)];
 
 		for (field, value) in required {

@@ -67,9 +67,9 @@ Run these from the Desktop repository or from one of its worktrees. Each one exi
 
 A task script lives inside `devenv.nix`, not in a separate file. A task takes its arguments with `--input name=value`, which arrive as JSON in `$DEVENV_TASK_INPUT`.
 
-- `devenv tasks run desktop:format`: checks formatting with `cargo fmt --check`.
-- `devenv tasks run desktop:lint`: runs `cargo gc clippy` with warnings denied.
-- `devenv tasks run desktop:test`: runs `cargo gc test` for the workspace.
+- `devenv tasks run desktop:format`: checks formatting with `cargo fmt --check`, for the workspace and for `test-plugins/behavior`.
+- `devenv tasks run desktop:lint`: runs `cargo gc clippy` with warnings denied, for the workspace and for `test-plugins/behavior`.
+- `devenv tasks run desktop:test`: runs `cargo gc test` for the workspace. The plugin host tests build `test-plugins/behavior` for `wasm32-wasip2` into `target/test-plugins`, so they need that target and a few minutes on the first run.
 - `devenv tasks run desktop:plugins`: builds the plugin components for `wasm32-wasip2`.
 - `devenv tasks run desktop:run`: builds `jade-desktop` and `jade` into `target/debug`, then runs `jade-desktop`.
 - `devenv tasks run desktop:rune-bump --input revision=<commit>`: moves the Rune pin in `Cargo.toml` to a commit of Rune's `dev` branch (the head of `dev` without the input), updates `Cargo.lock`, builds, and runs the headless checks if the workspace has them. It refuses a revision that needs a newer Rust than the toolchain.

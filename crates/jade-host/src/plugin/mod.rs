@@ -1,45 +1,31 @@
-//! The host's side of the plugin API (D-0032).
+//! The host's side of the plugin API: manifests, loading, and wasmtime
+//! instances that run inside limits (D-0032, D-0034, D-0055).
 
-/// Bindings generated from `wit/host.wit`, for the `server-entry` world: the
-/// host implements the imported `programs` interface and calls the exported
-/// `agents` interface.
-pub mod bindings {
-	wasmtime::component::bindgen!({
-		path: "../../wit",
-		world: "server-entry",
-	});
-}
+pub use self::error::CallError;
+pub use self::error::LoadError;
+pub use self::error::ManifestError;
+pub use self::error::PluginHostError;
+pub use self::host::PluginFailure;
+pub use self::host::PluginHost;
+pub use self::limits::PluginLimits;
+pub use self::loaded::AgentStatus;
+pub use self::loaded::Plugin;
+pub use self::manifest::Interface;
+pub use self::manifest::MANIFEST_FILE_NAME;
+pub use self::manifest::Manifest;
+pub use self::manifest::SUPPORTED_HOST_API;
+pub use self::programs::ProgramAccess;
+
+pub mod bindings;
+
+mod epoch;
+mod error;
+mod host;
+mod limits;
+mod loaded;
+mod manifest;
+mod programs;
+mod runtime;
 
 #[cfg(test)]
-mod tests {
-	use wasmtime::Engine;
-	use wasmtime::component::HasSelf;
-	use wasmtime::component::Linker;
-
-	use super::bindings::ServerEntry;
-	use super::bindings::jade::host::programs::Failure;
-	use super::bindings::jade::host::programs::Host;
-	use super::bindings::jade::host::programs::Limits;
-	use super::bindings::jade::host::programs::Output;
-
-	struct Programs;
-
-	impl Host for Programs {
-		fn find(&mut self, _name: String) -> Option<String> {
-			return None;
-		}
-
-		fn run(&mut self, _name: String, _arguments: Vec<String>, _limits: Limits) -> Result<Output, Failure> {
-			return Err(Failure::NotDeclared);
-		}
-	}
-
-	#[test]
-	fn the_programs_interface_links() {
-		let engine = Engine::default();
-		let mut linker = Linker::<Programs>::new(&engine);
-
-		ServerEntry::add_to_linker::<_, HasSelf<_>>(&mut linker, |programs| return programs)
-			.expect("the programs interface links into a linker");
-	}
-}
+mod tests;

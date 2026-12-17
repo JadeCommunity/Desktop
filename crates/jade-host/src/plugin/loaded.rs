@@ -1,0 +1,140 @@
+use super::error::CallError;
+use super::error::LoadError;
+use super::limits::PluginLimits;
+use super::manifest::Manifest;
+use super::manifest::SUPPORTED_HOST_API;
+use super::programs::ProgramAccess;
+use super::runtime::PluginState;
+use super::runtime::Running;
+use super::runtime::Runtime;
+use crate::environment::HostEnvironment;
+use std::path::Path;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::PoisonError;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
+use wasmtime::Engine;
+
+/// What a plugin found out about an agent (`agents.detect` in `wit/host.wit`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentStatus {
+	/// The version of the agent, or nothing when the plugin could not read it.
+	pub version: Option<String>,
+
+	/// Whether the agent is signed in, or nothing when the plugin cannot tell.
+	pub signed_in: Option<bool>,
+}
+
+/// A plugin that loaded: its manifest, and its component when it has one.
+///
+/// The host creates the instance on the first call and keeps it (D-0055).
+/// Calls into one plugin run one at a time.
+pub struct Plugin {
+	manifest: Manifest,
+	folder: PathBuf,
+	limits: PluginLimits,
+	environment: Arc<HostEnvironment>,
+	runtime: Option<Runtime>,
+	instance: Mutex<Option<Running>>,
+	instantiations: AtomicU64,
+}
+
+impl Plugin {
+	/// Checks `manifest` against the host and compiles the component.
+	pub(super) fn load(
+		engine: &Engine,
+		folder: &Path,
+		manifest: Manifest,
+		limits: PluginLimits,
+		environment: Arc<HostEnvironment>,
+	) -> Result<Self, LoadError> {
+		if !manifest.targets_supported_host_api() {
+			let supported: Vec<String> = SUPPORTED_HOST_API
+				.iter()
+				.map(|(major, minor)| return format!("{major}.{minor}.x"))
+				.collect();
+
+			return Err(LoadError::UnsupportedHostAPI {
+				requested: manifest.host_api_version,
+				supported: supported.join(", "),
+			});
+		}
+
+		let runtime = Runtime::load(engine, folder, &manifest)?;
+
+		return Ok(Self {
+			manifest,
+			folder: folder.to_path_buf(),
+			limits,
+			environment,
+			runtime,
+			instance: Mutex::new(None),
+			instantiations: AtomicU64::new(0),
+		});
+	}
+
+	/// What the plugin declares.
+	#[must_use]
+	pub const fn manifest(&self) -> &Manifest {
+		return &self.manifest;
+	}
+
+	/// The folder the plugin was loaded from.
+	#[must_use]
+	pub fn folder(&self) -> &Path {
+		return &self.folder;
+	}
+
+	/// Whether the plugin has an instance in memory.
+	#[must_use]
+	pub fn has_instance(&self) -> bool {
+		return self.instance.lock().unwrap_or_else(PoisonError::into_inner).is_some();
+	}
+
+	/// How many instances the host has created for the plugin. An instance
+	/// that failed a call is dropped, and the next call creates another.
+	#[must_use]
+	pub fn instantiation_count(&self) -> u64 {
+		return self.instantiations.load(Ordering::Relaxed);
+	}
+
+	/// Asks the plugin about an agent, creating the instance if there is none.
+	///
+	/// A call that fails drops the instance, so the next call starts a fresh
+	/// one.
+	///
+	/// # Errors
+	///
+	/// Returns an error when the plugin has no component, when the call passes
+	/// its memory or CPU time limit, or when the plugin traps.
+	pub fn detect(&self, agent: &str) -> Result<AgentStatus, CallError> {
+		let runtime = self
+			.runtime
+			.as_ref()
+			.ok_or_else(|| return CallError::NoComponent { identifier: self.manifest.identifier.clone() })?;
+
+		let mut slot = self.instance.lock().unwrap_or_else(PoisonError::into_inner);
+
+		let mut running = match slot.take() {
+			Some(running) => running,
+			None => self.start(runtime)?,
+		};
+
+		let status = running.detect(agent, &self.limits)?;
+
+		*slot = Some(running);
+		drop(slot);
+
+		return Ok(status);
+	}
+
+	fn start(&self, runtime: &Runtime) -> Result<Running, CallError> {
+		let programs = ProgramAccess::new(self.manifest.named_programs(), Arc::clone(&self.environment));
+
+		self.instantiations.fetch_add(1, Ordering::Relaxed);
+
+		return runtime.start(PluginState::new(programs, &self.limits), &self.limits);
+	}
+}

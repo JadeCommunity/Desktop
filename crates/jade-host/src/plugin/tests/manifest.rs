@@ -1,0 +1,120 @@
+use crate::plugin::Interface;
+use crate::plugin::Manifest;
+use crate::plugin::ManifestError;
+
+const COMPLETE: &str = r#"
+identifier = "acp"
+name = "Generic ACP"
+version = "1.2.3"
+host_api_version = "0.1.0"
+interfaces = ["programs"]
+programs = ["git"]
+component = "components/plugin.wasm"
+
+[[agents]]
+identifier = "claude-code"
+name = "Claude Code"
+program = "claude"
+arguments = ["--acp"]
+install_hint = "npm install"
+
+[[agents]]
+identifier = "custom"
+name = "Custom"
+program = "/opt/custom/agent"
+"#;
+
+fn parse(text: &str) -> Result<Manifest, ManifestError> {
+	return Manifest::parse(text);
+}
+
+fn minimal(extra: &str) -> String {
+	return format!("identifier = \"one\"\nname = \"One\"\nversion = \"0.1.0\"\nhost_api_version = \"0.1.0\"\n{extra}");
+}
+
+#[test]
+fn manifest_reads_every_field() {
+	let manifest = parse(COMPLETE).expect("a valid manifest");
+
+	assert_eq!(manifest.identifier, "acp");
+	assert_eq!(manifest.version.to_string(), "1.2.3");
+	assert_eq!(manifest.host_api_version.to_string(), "0.1.0");
+	assert!(manifest.interfaces.contains(&Interface::Programs));
+	assert_eq!(manifest.programs, ["git"]);
+	assert_eq!(manifest.component.as_deref(), Some(std::path::Path::new("components/plugin.wasm")));
+	assert_eq!(manifest.agents.len(), 2);
+	assert_eq!(manifest.agents[0].arguments, ["--acp"]);
+}
+
+#[test]
+fn manifest_names_the_programs_of_its_agents_but_not_paths() {
+	let manifest = parse(COMPLETE).expect("a valid manifest");
+
+	let named: Vec<&str> = manifest.named_programs().collect();
+
+	assert_eq!(named, ["git", "claude"]);
+}
+
+#[test]
+fn manifest_needs_no_component_and_no_agents() {
+	let manifest = parse(&minimal("")).expect("a valid manifest");
+
+	assert!(manifest.component.is_none());
+	assert_eq!(manifest.agents.len(), 0);
+}
+
+#[test]
+fn manifest_refuses_an_unknown_key() {
+	assert!(matches!(parse(&minimal("colour = \"red\"")), Err(ManifestError::Parse { .. })));
+}
+
+#[test]
+fn manifest_refuses_an_unknown_interface() {
+	assert!(matches!(parse(&minimal("interfaces = [\"files\"]")), Err(ManifestError::Parse { .. })));
+}
+
+#[test]
+fn manifest_refuses_a_component_outside_its_folder() {
+	for component in ["../plugin.wasm", "/etc/plugin.wasm", ""] {
+		let result = parse(&minimal(&format!("component = \"{component}\"")));
+
+		assert!(matches!(result, Err(ManifestError::Invalid { ref key, .. }) if key == "component"), "{component}");
+	}
+}
+
+#[test]
+fn manifest_refuses_an_identifier_with_capitals() {
+	let text = minimal("").replace("\"one\"", "\"One\"");
+
+	assert!(matches!(parse(&text), Err(ManifestError::Invalid { ref key, .. }) if key == "identifier"));
+}
+
+#[test]
+fn manifest_refuses_a_program_that_is_a_path() {
+	assert!(matches!(parse(&minimal("programs = [\"bin/git\"]")), Err(ManifestError::Invalid { .. })));
+}
+
+#[test]
+fn manifest_refuses_two_agents_with_the_same_identifier() {
+	let agent = "[[agents]]\nidentifier = \"a\"\nname = \"A\"\nprogram = \"a\"\n";
+	let result = parse(&minimal(&format!("{agent}{agent}")));
+
+	assert!(matches!(result, Err(ManifestError::Invalid { .. })));
+}
+
+#[test]
+fn manifest_refuses_an_agent_without_a_program() {
+	let result = parse(&minimal("[[agents]]\nidentifier = \"a\"\nname = \"A\"\nprogram = \"\"\n"));
+
+	assert!(matches!(result, Err(ManifestError::Agent(_))));
+}
+
+#[test]
+fn host_api_version_zero_one_patch_is_supported() {
+	let manifest = parse(&minimal("")).expect("a valid manifest");
+	let patched = Manifest { host_api_version: "0.1.7".parse().expect("a version"), ..manifest.clone() };
+	let newer = Manifest { host_api_version: "0.2.0".parse().expect("a version"), ..manifest };
+
+	assert!(patched.targets_supported_host_api());
+	assert!(!newer.targets_supported_host_api());
+}

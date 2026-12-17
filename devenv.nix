@@ -3,10 +3,14 @@
   languages.rust.targets = [ "wasm32-wasip2" ];
 
   # toString keeps the path of this checkout, so the tasks also run when the Jade workspace imports this file.
-  tasks."desktop:format".exec = "cargo fmt --check";
+  tasks."desktop:format".exec = "cargo fmt --check && cargo fmt --check --manifest-path test-plugins/behavior/Cargo.toml";
   tasks."desktop:format".cwd = toString ./.;
 
-  tasks."desktop:lint".exec = "cargo gc clippy --workspace --all-targets -- -D warnings";
+  # test-plugins/behavior is its own workspace, so the first command skips it.
+  tasks."desktop:lint".exec = ''
+    cargo gc clippy --workspace --all-targets -- -D warnings
+    cargo gc clippy --manifest-path test-plugins/behavior/Cargo.toml --target wasm32-wasip2 -- -D warnings
+  '';
   tasks."desktop:lint".cwd = toString ./.;
 
   tasks."desktop:test".exec = "cargo gc test --workspace";

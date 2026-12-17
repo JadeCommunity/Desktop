@@ -1,0 +1,196 @@
+use super::error::ManifestError;
+use crate::configuration::AgentConfiguration;
+use semver::Version;
+use serde::Deserialize;
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::Component;
+use std::path::Path;
+use std::path::PathBuf;
+
+/// The name of the manifest file at the root of a plugin's folder.
+pub const MANIFEST_FILE_NAME: &str = "plugin.toml";
+
+/// The series of the host API that the host supports, as `(major, minor)`.
+/// Every patch version of a series is supported (D-0032).
+pub const SUPPORTED_HOST_API: &[(u64, u64)] = &[(0, 1)];
+
+/// A host interface that a plugin can import (D-0034).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Interface {
+	/// `jade:host/programs`: finding and running the programs the manifest names.
+	Programs,
+}
+
+impl Interface {
+	/// The name of the interface in `wit/host.wit`.
+	#[must_use]
+	pub const fn name(self) -> &'static str {
+		return match self {
+			Self::Programs => "programs",
+		};
+	}
+
+	pub(super) fn from_name(name: &str) -> Option<Self> {
+		return match name {
+			"programs" => Some(Self::Programs),
+			_ => None,
+		};
+	}
+}
+
+/// What a plugin declares about itself, read from `plugin.toml` without running
+/// the plugin (D-0032, D-0044).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+	/// Stable identifier of the plugin: lower case letters, digits and hyphens.
+	pub identifier: String,
+
+	/// Name shown to the person.
+	pub name: String,
+
+	/// The version of the plugin.
+	pub version: Version,
+
+	/// The version of the host API that the plugin targets.
+	pub host_api_version: Version,
+
+	/// The host interfaces the component may import. The host links only these.
+	#[serde(default)]
+	pub interfaces: BTreeSet<Interface>,
+
+	/// Programs the plugin may find and run, by name. The programs of its agents
+	/// count as named.
+	#[serde(default)]
+	pub programs: Vec<String>,
+
+	/// The component, as a path inside the plugin's folder. A plugin without a
+	/// component still declares agents.
+	pub component: Option<PathBuf>,
+
+	/// The agents the plugin declares.
+	#[serde(default)]
+	pub agents: Vec<AgentConfiguration>,
+}
+
+impl Manifest {
+	/// Reads and validates the manifest at `path`.
+	///
+	/// # Errors
+	///
+	/// Returns an error when the file cannot be read, is not valid TOML, has an
+	/// unknown key or a value of the wrong type, or has a value that is not
+	/// valid.
+	pub fn load(path: &Path) -> Result<Self, ManifestError> {
+		let text =
+			fs::read_to_string(path).map_err(|source| ManifestError::Read { path: path.to_path_buf(), source })?;
+
+		return Self::parse(&text);
+	}
+
+	/// Parses and validates manifest text.
+	///
+	/// # Errors
+	///
+	/// Returns an error when the text is not valid TOML, has an unknown key or a
+	/// value of the wrong type, or has a value that is not valid.
+	pub fn parse(text: &str) -> Result<Self, ManifestError> {
+		let manifest: Self =
+			toml::from_str(text).map_err(|error| ManifestError::Parse { detail: error.to_string() })?;
+
+		manifest.validate()?;
+
+		return Ok(manifest);
+	}
+
+	/// Whether the host supports the host API version that the plugin targets.
+	#[must_use]
+	pub fn targets_supported_host_api(&self) -> bool {
+		let version = &self.host_api_version;
+
+		return version.pre.is_empty()
+			&& SUPPORTED_HOST_API
+				.iter()
+				.any(|&(major, minor)| return version.major == major && version.minor == minor);
+	}
+
+	/// The programs the plugin may find and run: the ones it names and the ones
+	/// its agents run, when they are names and not paths (D-0034).
+	pub fn named_programs(&self) -> impl Iterator<Item = &str> {
+		let agents = self.agents.iter().map(|agent| return agent.program.as_str());
+
+		return self
+			.programs
+			.iter()
+			.map(String::as_str)
+			.chain(agents)
+			.filter(|program| return !program.contains('/'));
+	}
+
+	fn validate(&self) -> Result<(), ManifestError> {
+		validate_identifier(&self.identifier)?;
+
+		if self.name.trim().is_empty() {
+			return Err(ManifestError::invalid("name", "the value cannot be empty"));
+		}
+
+		for (index, program) in self.programs.iter().enumerate() {
+			if program.is_empty() || program.contains(['/', '\\', '\0']) {
+				return Err(ManifestError::invalid(
+					format!("programs[{index}]"),
+					"a program is a name, not a path, and cannot be empty",
+				));
+			}
+		}
+
+		if let Some(component) = &self.component {
+			validate_component(component)?;
+		}
+
+		let mut identifiers = BTreeSet::new();
+
+		for (index, agent) in self.agents.iter().enumerate() {
+			agent.validate(index).map_err(ManifestError::Agent)?;
+
+			if !identifiers.insert(agent.identifier.as_str()) {
+				return Err(ManifestError::invalid(
+					format!("agents[{index}].identifier"),
+					format!("the identifier {} is used twice", agent.identifier),
+				));
+			}
+		}
+
+		return Ok(());
+	}
+}
+
+fn validate_identifier(identifier: &str) -> Result<(), ManifestError> {
+	let valid = !identifier.is_empty()
+		&& identifier
+			.chars()
+			.all(|character| return character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-');
+
+	if !valid {
+		return Err(ManifestError::invalid(
+			"identifier",
+			"use lower case letters, digits and hyphens, and at least one character",
+		));
+	}
+
+	return Ok(());
+}
+
+fn validate_component(component: &Path) -> Result<(), ManifestError> {
+	let inside = component.components().all(|part| return matches!(part, Component::Normal(_)));
+
+	if component.as_os_str().is_empty() || !inside {
+		return Err(ManifestError::invalid(
+			"component",
+			"the path must be relative and stay inside the plugin's folder",
+		));
+	}
+
+	return Ok(());
+}
