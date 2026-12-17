@@ -2,6 +2,7 @@
 name = "jade-plugin-acp"
 edition.workspace = true
 version.workspace = true
+license.workspace = true
 
 [lib]
 crate-type = ["cdylib"]
