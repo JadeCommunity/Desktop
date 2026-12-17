@@ -1,0 +1,127 @@
+use rune::Env;
+use rune::Runtime;
+
+use super::application;
+use super::context::dark;
+use crate::theme::Theme;
+
+const SIZE: (f32, f32) = (1120.0, 800.0);
+
+const TOKEN_STORIES: [&str; 7] = [
+	"Tokens/Backgrounds",
+	"Tokens/Text",
+	"Tokens/Borders",
+	"Tokens/Accent and states",
+	"Tokens/Radii",
+	"Tokens/Spacing",
+	"Tokens/Type",
+];
+
+const COMPONENT_STORIES: [&str; 13] = [
+	"Controls/Buttons",
+	"Controls/Button sizes",
+	"Controls/Switch",
+	"Controls/Checkbox",
+	"Controls/Radio group",
+	"Controls/Slider",
+	"Controls/Segmented control",
+	"Inputs/Text input",
+	"Feedback/Callouts",
+	"Feedback/Badges",
+	"Feedback/Progress",
+	"Containers/Card",
+	"Shell/Sidebar",
+];
+
+fn runtime_on(story: &str) -> Runtime<()> {
+	let mut runtime = application().headless_runtime(SIZE, Env::new(true, 1.0));
+
+	runtime.update(|(), transaction| transaction.open_playground_at(story, None));
+	runtime.frame(0.0);
+
+	return runtime;
+}
+
+#[test]
+fn playground_theme_stories_all_open_and_draw() {
+	for story in TOKEN_STORIES.into_iter().chain(COMPONENT_STORIES) {
+		let runtime = runtime_on(story);
+
+		assert!(runtime.playground_env().is_some(), "{story} did not open");
+		assert!(!runtime.instances.is_empty(), "{story} drew nothing");
+	}
+}
+
+#[test]
+fn playground_theme_token_stories_show_the_token_names() {
+	let names = [
+		("Tokens/Backgrounds", "background_raised"),
+		("Tokens/Text", "text_tertiary"),
+		("Tokens/Borders", "border_strong"),
+		("Tokens/Accent and states", "danger"),
+		("Tokens/Radii", "extra_large"),
+		("Tokens/Spacing", "huge"),
+		("Tokens/Type", "monospace"),
+	];
+
+	for (story, name) in names {
+		let tree = runtime_on(story).accessibility_json().to_string();
+
+		assert!(tree.contains(name), "{story} does not show {name}");
+	}
+}
+
+#[test]
+fn playground_theme_component_stories_show_their_components() {
+	let labels = [
+		("Controls/Buttons", "Submit"),
+		("Controls/Switch", "Notify when a session waits"),
+		("Controls/Radio group", "Summary"),
+		("Controls/Slider", "Volume"),
+		("Feedback/Callouts", "Danger"),
+		("Feedback/Progress", "Build"),
+		("Containers/Card", "Card title"),
+		("Shell/Sidebar", "Settled"),
+	];
+
+	for (story, label) in labels {
+		let tree = runtime_on(story).accessibility_json().to_string();
+
+		assert!(tree.contains(label), "{story} does not show {label}");
+	}
+}
+
+#[test]
+fn playground_theme_story_state_changes_when_the_switch_is_pressed() {
+	let mut runtime = runtime_on("Controls/Switch");
+	let before = runtime.playground_state::<bool>().copied();
+
+	let (horizontal, vertical) = runtime.find("story/switch").expect("the story has a switch");
+	runtime.pointer_down(horizontal, vertical);
+	runtime.pointer_up(horizontal, vertical);
+	runtime.frame(0.0);
+
+	assert_ne!(runtime.playground_state::<bool>().copied(), before);
+}
+
+#[test]
+fn playground_theme_kit_is_built_from_the_dark_theme() {
+	let theme = Theme::dark();
+
+	assert_eq!(dark().kit.c.page, theme.colors.background_window);
+	assert_eq!(dark().theme.colors, theme.colors);
+}
+
+#[test]
+fn playground_theme_stories_use_no_colour_literal() {
+	for (file, source) in [
+		("playground/mod.rs", include_str!("mod.rs")),
+		("playground/context.rs", include_str!("context.rs")),
+		("playground/tokens.rs", include_str!("tokens.rs")),
+		("playground/components.rs", include_str!("components.rs")),
+	] {
+		for constructor in ["Color::", "srgb", "oklch", "hex(\"", "rgb("] {
+			assert!(!source.contains(constructor), "{file} builds a colour with {constructor}");
+		}
+	}
+}

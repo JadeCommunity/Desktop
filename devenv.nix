@@ -114,4 +114,20 @@
     const result = Bun.spawnSync(command, { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
     process.exit(result.exitCode ?? 1);
   '';
+
+  # Opens Rune's Playground on the stories of the theme: the tokens and the main rune-kit components (T-0031).
+  # Each task input becomes an option of the program. --input playground="Controls/Switch" opens that story,
+  # and --input snap=target/switch.png --input size=800x400 renders it to a PNG without a window.
+  # Without the playground input, the Playground opens on its list of stories.
+  tasks."desktop:playground".package = pkgs.bun;
+  tasks."desktop:playground".cwd = toString ./.;
+  tasks."desktop:playground".exec = ''
+    const { playground, ...rest } = JSON.parse(process.env.DEVENV_TASK_INPUT ?? "{}");
+    const options = Object.entries(rest).flatMap(([name, value]) => ["--" + name, String(value)]);
+    const story = playground === undefined ? [] : [String(playground)];
+
+    const command = ["cargo", "gc", "run", "-p", "jade-desktop", "--bin", "jade-playground", "--", ...options, "--playground", ...story];
+    const result = Bun.spawnSync(command, { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+    process.exit(result.exitCode ?? 1);
+  '';
 }
