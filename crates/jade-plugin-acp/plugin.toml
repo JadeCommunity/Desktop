@@ -1,0 +1,5 @@
+identifier = "acp"
+name = "Generic ACP"
+version = "0.1.0"
+host_api_version = "0.1.0"
+component = "plugin.wasm"

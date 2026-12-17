@@ -1,12 +1,16 @@
 use super::epoch::EpochTicker;
 use super::error::CallError;
 use super::error::LoadError;
+use super::error::ManifestError;
 use super::error::PluginHostError;
 use super::limits::PluginLimits;
 use super::loaded::AgentStatus;
 use super::loaded::Plugin;
 use super::manifest::MANIFEST_FILE_NAME;
 use super::manifest::Manifest;
+use super::source::EmbeddedPlugin;
+use super::source::PluginFiles;
+use super::source::PluginOrigin;
 use crate::configuration::AgentConfiguration;
 use crate::environment::HostEnvironment;
 use std::collections::BTreeMap;
@@ -21,8 +25,8 @@ use wasmtime::Engine;
 /// A plugin that did not load, and why. `jade status` shows both.
 #[derive(Debug)]
 pub struct PluginFailure {
-	/// The folder of the plugin.
-	pub folder: PathBuf,
+	/// Where the plugin came from.
+	pub origin: PluginOrigin,
 
 	/// The identifier from the manifest, when the manifest was read.
 	pub identifier: Option<String>,
@@ -33,11 +37,12 @@ pub struct PluginFailure {
 
 impl fmt::Display for PluginFailure {
 	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-		return write!(formatter, "{}: {}", self.folder.display(), self.error);
+		return write!(formatter, "{}: {}", self.origin, self.error);
 	}
 }
 
-/// The plugins of one folder, loaded and ready to be called.
+/// The plugins of one host, loaded and ready to be called: the default plugins
+/// that the host program carries, and the plugins of a folder.
 ///
 /// Loading reads each manifest, checks it, and compiles the component. It
 /// runs no plugin code: instances come on the first call (D-0055).
@@ -60,54 +65,55 @@ impl PluginHost {
 	/// Returns an error when `directory` cannot be read or the WebAssembly
 	/// engine cannot start.
 	pub fn load(directory: &Path, limits: PluginLimits, environment: HostEnvironment) -> Result<Self, PluginHostError> {
+		return Self::load_with_defaults(&[], Some(directory), limits, environment);
+	}
+
+	/// Loads the `defaults` from memory, then every plugin in the subfolders
+	/// of `directory`, when there is one.
+	///
+	/// A default plugin goes through the same checks as a plugin in a folder,
+	/// and comes approved (D-0034, D-0084). It loads first, so a plugin of the
+	/// folder cannot take its identifier. Without a `directory`, nothing on the
+	/// disk is read.
+	///
+	/// # Errors
+	///
+	/// Returns an error when `directory` cannot be read or the WebAssembly
+	/// engine cannot start.
+	pub fn load_with_defaults(
+		defaults: &[EmbeddedPlugin],
+		directory: Option<&Path>,
+		limits: PluginLimits,
+		environment: HostEnvironment,
+	) -> Result<Self, PluginHostError> {
 		let mut configuration = Config::new();
 		configuration.wasm_component_model(true).epoch_interruption(true);
 
 		let engine = Engine::new(&configuration)
 			.map_err(|error| return PluginHostError::Engine { detail: format!("{error:#}") })?;
+
 		let ticker = EpochTicker::start(engine.clone())
 			.map_err(|error| return PluginHostError::Engine { detail: error.to_string() })?;
 
-		let read_error = |source| return PluginHostError::ReadDirectory { path: directory.to_path_buf(), source };
-		let mut folders = Vec::new();
+		let folders = directory.map(plugin_folders).transpose()?.unwrap_or_default();
 
-		for entry in fs::read_dir(directory).map_err(read_error)? {
-			let path = entry.map_err(read_error)?.path();
+		let mut loader = Loader {
+			engine: &engine,
+			limits,
+			environment: Arc::new(environment),
+			plugins: BTreeMap::new(),
+			failures: Vec::new(),
+		};
 
-			if path.is_dir() {
-				folders.push(path);
-			}
+		for default in defaults {
+			loader.add(load_embedded(&loader, default));
 		}
-
-		folders.sort();
-
-		let environment = Arc::new(environment);
-		let mut plugins = BTreeMap::new();
-		let mut failures = Vec::new();
 
 		for folder in folders {
-			match load_folder(&engine, &folder, limits, &environment) {
-				Ok(plugin) => {
-					let identifier = plugin.manifest().identifier.clone();
-
-					let Some(first) = plugins.get(&identifier).map(Plugin::folder) else {
-						plugins.insert(identifier, plugin);
-
-						continue;
-					};
-
-					failures.push(PluginFailure {
-						error: LoadError::DuplicateIdentifier {
-							identifier: identifier.clone(),
-							folder: first.to_path_buf(),
-						},
-						identifier: Some(identifier),
-						folder,
-					});
-				}
-				Err(failure) => failures.push(failure),
-			}
+			loader.add(load_folder(&loader, &folder));
 		}
+
+		let Loader { plugins, failures, .. } = loader;
 
 		return Ok(Self { plugins, failures, _ticker: ticker });
 	}
@@ -155,19 +161,88 @@ impl PluginHost {
 	}
 }
 
-fn load_folder(
-	engine: &Engine,
-	folder: &Path,
+/// What loading needs, and what it has loaded so far.
+struct Loader<'a> {
+	engine: &'a Engine,
 	limits: PluginLimits,
-	environment: &Arc<HostEnvironment>,
-) -> Result<Plugin, PluginFailure> {
-	let fail = |identifier: Option<String>, error: LoadError| {
-		return PluginFailure { folder: folder.to_path_buf(), identifier, error };
-	};
+	environment: Arc<HostEnvironment>,
+	plugins: BTreeMap<String, Plugin>,
+	failures: Vec<PluginFailure>,
+}
 
-	let manifest = Manifest::load(&folder.join(MANIFEST_FILE_NAME)).map_err(|error| return fail(None, error.into()))?;
-	let identifier = manifest.identifier.clone();
+impl Loader<'_> {
+	/// Keeps a loaded plugin, unless another one has its identifier.
+	fn add(&mut self, result: Result<Plugin, Box<PluginFailure>>) {
+		let plugin = match result {
+			Ok(plugin) => plugin,
+			Err(failure) => {
+				self.failures.push(*failure);
 
-	return Plugin::load(engine, folder, manifest, limits, Arc::clone(environment))
-		.map_err(|error| return fail(Some(identifier), error));
+				return;
+			}
+		};
+
+		let identifier = plugin.manifest().identifier.clone();
+
+		let Some(first) = self.plugins.get(&identifier).map(|first| return first.origin().clone()) else {
+			self.plugins.insert(identifier, plugin);
+
+			return;
+		};
+
+		self.failures.push(PluginFailure {
+			error: LoadError::DuplicateIdentifier { identifier: identifier.clone(), origin: first },
+			identifier: Some(identifier),
+			origin: plugin.origin().clone(),
+		});
+	}
+
+	/// Checks the manifest text and loads the plugin whose files are `files`.
+	fn load(
+		&self,
+		files: &PluginFiles,
+		origin: PluginOrigin,
+		manifest: Result<Manifest, ManifestError>,
+	) -> Result<Plugin, Box<PluginFailure>> {
+		let manifest = match manifest {
+			Ok(manifest) => manifest,
+			Err(error) => return Err(Box::new(PluginFailure { origin, identifier: None, error: error.into() })),
+		};
+
+		let identifier = manifest.identifier.clone();
+
+		return Plugin::load(self.engine, files, origin.clone(), manifest, self.limits, Arc::clone(&self.environment))
+			.map_err(|error| return Box::new(PluginFailure { origin, identifier: Some(identifier), error }));
+	}
+}
+
+/// The subfolders of `directory`, in order.
+fn plugin_folders(directory: &Path) -> Result<Vec<PathBuf>, PluginHostError> {
+	let read_error = |source| return PluginHostError::ReadDirectory { path: directory.to_path_buf(), source };
+	let mut folders = Vec::new();
+
+	for entry in fs::read_dir(directory).map_err(read_error)? {
+		let path = entry.map_err(read_error)?.path();
+
+		if path.is_dir() {
+			folders.push(path);
+		}
+	}
+
+	folders.sort();
+
+	return Ok(folders);
+}
+
+fn load_folder(loader: &Loader, folder: &Path) -> Result<Plugin, Box<PluginFailure>> {
+	let manifest = Manifest::load(&folder.join(MANIFEST_FILE_NAME));
+	let files = PluginFiles::Folder(folder);
+
+	return loader.load(&files, PluginOrigin::Folder(folder.to_path_buf()), manifest);
+}
+
+fn load_embedded(loader: &Loader, plugin: &EmbeddedPlugin) -> Result<Plugin, Box<PluginFailure>> {
+	let files = PluginFiles::Embedded(plugin.files());
+
+	return loader.load(&files, PluginOrigin::Embedded(plugin.name().to_owned()), Manifest::parse(plugin.manifest()));
 }

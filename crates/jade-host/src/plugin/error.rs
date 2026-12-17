@@ -1,3 +1,4 @@
+use super::source::PluginOrigin;
 use crate::configuration::ConfigurationError;
 use semver::Version;
 use std::io;
@@ -48,8 +49,8 @@ pub enum LoadError {
 	UnsupportedHostAPI { requested: Version, supported: String },
 
 	/// Another plugin already has the identifier.
-	#[error("the identifier {identifier} is already used by the plugin in {}", folder.display())]
-	DuplicateIdentifier { identifier: String, folder: PathBuf },
+	#[error("the identifier {identifier} is already used by the plugin from {origin}")]
+	DuplicateIdentifier { identifier: String, origin: PluginOrigin },
 
 	/// The component file could not be read.
 	#[error("cannot read the component {}: {source}", path.display())]

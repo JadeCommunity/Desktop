@@ -8,8 +8,7 @@ use super::loaded::AgentStatus;
 use super::manifest::Interface;
 use super::manifest::Manifest;
 use super::programs::ProgramAccess;
-use std::fs;
-use std::path::Path;
+use super::source::PluginFiles;
 use tokio::time::timeout;
 use wasmtime::Engine;
 use wasmtime::Store;
@@ -59,13 +58,15 @@ impl Runtime {
 	/// Compiles the component of `manifest` and checks what it imports.
 	///
 	/// Returns nothing when the manifest has no component.
-	pub(super) fn load(engine: &Engine, folder: &Path, manifest: &Manifest) -> Result<Option<Self>, LoadError> {
+	pub(super) fn load(engine: &Engine, files: &PluginFiles, manifest: &Manifest) -> Result<Option<Self>, LoadError> {
 		let Some(relative) = &manifest.component else {
 			return Ok(None);
 		};
 
-		let path = folder.join(relative);
-		let bytes = fs::read(&path).map_err(|source| LoadError::ReadComponent { path: path.clone(), source })?;
+		let path = files.describe(relative);
+		let bytes = files
+			.read(relative)
+			.map_err(|source| LoadError::ReadComponent { path: path.clone(), source })?;
 
 		let component = Component::new(engine, bytes)
 			.map_err(|error| LoadError::CompileComponent { path, detail: format!("{error:#}") })?;
