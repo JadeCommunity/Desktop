@@ -1,0 +1,127 @@
+//! The mapping from Jade's tokens to the tokens that `rune-kit` components read.
+
+use rune::TextStyle;
+use rune_kit::Kit;
+use rune_kit::PaletteFocus;
+use rune_kit::PaletteSeed;
+use rune_kit::Radius;
+use rune_kit::StateColors;
+use rune_kit::Type;
+
+use super::ColorTokens;
+use super::StatusColors;
+use super::Theme;
+use super::Typography;
+use super::mix::mix;
+
+impl Theme {
+	/// The `rune-kit` tokens for this theme.
+	///
+	/// `rune-kit` derives the tokens that Jade has no name for (layers above the raised background,
+	/// sheens, shadows) from the ones that it has. Build the kit once and share it, because
+	/// building it solves translucent colours for the window's blend mode.
+	#[must_use]
+	pub fn kit(&self) -> Kit {
+		let colors = &self.colors;
+		let seed = PaletteSeed { bg: colors.background_window, fg: colors.text_primary, accent: colors.accent };
+
+		let mut kit = Kit::from_palette_focus(seed, PaletteFocus::Custom(colors.focus_ring));
+
+		apply_colors(&mut kit, colors);
+
+		kit.radius = Radius {
+			xs: self.radii.extra_small,
+			sm: self.radii.small,
+			md: self.radii.medium,
+			lg: self.radii.large,
+			xl: self.radii.extra_large,
+		};
+
+		kit.ty = kit_type(&self.typography);
+
+		return kit;
+	}
+}
+
+fn apply_colors(kit: &mut Kit, colors: &ColorTokens) {
+	let palette = &mut kit.c;
+
+	palette.page = colors.background_window;
+	palette.bg_base = colors.background_window;
+	palette.bg_deep = colors.background_sidebar;
+	palette.layer_01 = colors.background_surface;
+	palette.layer_02 = colors.background_raised;
+	palette.bg_button_neutral = colors.background_raised;
+	palette.bg_accent = colors.accent;
+	palette.bg_icon_button_contrast = colors.accent;
+	palette.surface_base = colors.background_surface;
+	palette.surface_weak = colors.background_surface;
+	palette.surface_raised = colors.background_raised;
+	palette.surface_raised_base = colors.background_raised;
+	palette.surface_disabled = colors.background_surface;
+
+	palette.text_base = colors.text_primary;
+	palette.text_strong = colors.text_primary;
+	palette.std_text = colors.text_primary;
+	palette.text_muted = colors.text_secondary;
+	palette.text_weak = colors.text_secondary;
+	palette.text_faint = colors.text_tertiary;
+	palette.text_accent = colors.accent;
+	palette.submit_fg = colors.text_on_accent;
+	palette.submit_icon = colors.text_on_accent;
+
+	palette.icon_base = colors.text_primary;
+	palette.std_icon_strong = colors.text_primary;
+	palette.icon_muted = colors.text_secondary;
+	palette.std_icon = colors.text_secondary;
+	palette.icon_faint = colors.text_tertiary;
+	palette.icon_weaker = colors.text_tertiary;
+	palette.icon_accent = colors.accent;
+
+	palette.border_muted = colors.border_subtle;
+	palette.border_weak = colors.border_subtle;
+	palette.border_disabled = colors.border_subtle;
+	palette.border_base = colors.border_default;
+	palette.std_border = colors.border_default;
+	palette.border_strong = colors.border_strong;
+	palette.border_hover = colors.border_strong;
+	palette.border_active = colors.accent;
+	palette.border_focus = colors.focus_ring;
+
+	palette.success = kit_state(&colors.success);
+	palette.warning = kit_state(&colors.warning);
+	palette.danger = kit_state(&colors.danger);
+	palette.info = kit_state(&StatusColors {
+		foreground: colors.accent,
+		background: mix(colors.background_surface, colors.accent, 0.12),
+		border: mix(colors.background_surface, colors.accent, 0.35),
+	});
+}
+
+const fn kit_state(status: &StatusColors) -> StateColors {
+	return StateColors {
+		bg: status.background,
+		fg: status.foreground,
+		border: status.border,
+		icon: status.foreground,
+	};
+}
+
+fn kit_type(typography: &Typography) -> Type {
+	let regular = |style: TextStyle| TextStyle { weight: 400.0, ..style };
+
+	return Type {
+		ui: typography.body,
+		ui_medium: typography.body_emphasis,
+		ui_compact: typography.body.lh(16.0),
+		small: typography.caption,
+		small_medium: TextStyle { weight: 500.0, ..typography.caption },
+		body: regular(typography.title),
+		body_medium: typography.title,
+		text_small: typography.body,
+		text_small_medium: typography.body_emphasis,
+		text_xsmall: regular(typography.label).lh(18.0),
+		text_xsmall_medium: typography.label.lh(18.0),
+		mono: typography.monospace,
+	};
+}

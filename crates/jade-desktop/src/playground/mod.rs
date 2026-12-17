@@ -1,0 +1,41 @@
+//! Stories for Rune's Playground: the tokens and the main `rune-kit` components in Jade's theme.
+//!
+//! The application around the stories is empty. The Playground (`--playground`, or ⌘⇧D) is the
+//! gallery: it browses the stories, picks a size and reduced motion, and renders a story to a PNG
+//! by its path. Its own chrome follows Rune's tokens. The stories draw with Jade's.
+
+use rune::App;
+use rune::AppSpec;
+use rune::Playground;
+
+use crate::theme::Theme;
+
+mod components;
+mod context;
+mod tokens;
+
+#[cfg(test)]
+mod tests;
+
+/// The top-level groups of the Playground's list, in order.
+const GROUPS: &[&str] = &["Tokens", "Controls", "Inputs", "Feedback", "Containers", "Shell"];
+
+/// Jade's application with the Playground attached.
+#[must_use]
+pub fn application() -> App<()> {
+	let typography = Theme::dark().typography;
+
+	return App::new(AppSpec {
+		families: (typography.interface_family, typography.monospace_family),
+		..AppSpec::new("Jade Playground", (1120.0, 800.0), || (), |(), _| context::frame(rune::el()))
+	})
+	.playground(stories());
+}
+
+/// Every story, grouped as `GROUPS` lists them.
+fn stories() -> Playground<()> {
+	let playground = Playground::<()>::new().group_order(GROUPS);
+	let playground = tokens::add(playground);
+
+	return components::add(playground);
+}
