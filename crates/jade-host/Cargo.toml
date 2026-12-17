@@ -1,0 +1,7 @@
+[package]
+name = "jade-host"
+edition.workspace = true
+version.workspace = true
+
+[lints]
+workspace = true
