@@ -4,9 +4,10 @@
 //! A connection carries frames. A text frame holds one JSON-RPC 2.0 message.
 //! A binary frame is reserved for streams (M-0002). The first request of a
 //! connection is `initialize`, where both sides agree on a protocol version
-//! and exchange their capabilities. Reading and writing frames needs the
-//! `framing` feature, which brings tokio: `read_frame` and `write_frame`. A plugin built for `wasm32-wasip2`
-//! uses the model without it (D-0080).
+//! and exchange their capabilities. Reading and writing frames, with
+//! `read_frame` and `write_frame`, needs the `framing` feature, which brings
+//! tokio. A plugin built for `wasm32-wasip2` uses the model without it
+//! (D-0080).
 //!
 //! The Rust types are the contract (D-0071). Fields travel in camelCase. A
 //! receiver ignores members it does not know, and every enum of the model
