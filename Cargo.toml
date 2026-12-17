@@ -19,6 +19,7 @@ license = "MIT"
 jade-protocol = { path = "crates/jade-protocol" }
 rune = { git = "https://github.com/anomalyco/rune", rev = "1ad9eb0b29dea049174c870cd2b8cb42d62abb24" }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "1ad9eb0b29dea049174c870cd2b8cb42d62abb24" }
+schemars = { version = "1.2", default-features = false }
 semver = "1"
 serde = "1"
 serde_json = "1"

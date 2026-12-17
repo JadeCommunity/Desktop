@@ -1,0 +1,245 @@
+//! The reasons for which a method fails. Each one has a code of its own in
+//! [`crate::error_code`], shared by every method that can fail for it, and
+//! fields that the error's data carries.
+
+use crate::AgentIdentifier;
+use crate::AgentState;
+use crate::ConfigurationOptionIdentifier;
+use crate::PermissionOptionIdentifier;
+use crate::PermissionRequestIdentifier;
+use crate::PermissionRequestStatus;
+use crate::ProjectIdentifier;
+use crate::QuestionIdentifier;
+use crate::QuestionStatus;
+use crate::SessionIdentifier;
+use crate::error_code;
+use schemars::JsonSchema;
+use serde::Deserialize;
+use serde::Serialize;
+use thiserror::Error;
+
+/// No session of the index has the identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("there is no session {session}")]
+pub struct SessionNotFound {
+	pub session: SessionIdentifier,
+}
+
+impl SessionNotFound {
+	pub const CODE: i64 = error_code::SESSION_NOT_FOUND;
+}
+
+/// The session is not open, so no agent runs it. A client opens it first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the session {session} is not open")]
+pub struct SessionNotOpen {
+	pub session: SessionIdentifier,
+}
+
+impl SessionNotOpen {
+	pub const CODE: i64 = error_code::SESSION_NOT_OPEN;
+}
+
+/// A turn runs in the session. M-0001 has no prompt queue, so a prompt waits
+/// until the turn ends or is cancelled (D-0086).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("a turn is running in the session {session}")]
+pub struct TurnRunning {
+	pub session: SessionIdentifier,
+}
+
+impl TurnRunning {
+	pub const CODE: i64 = error_code::TURN_RUNNING;
+}
+
+/// No project has the identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("there is no project {project}")]
+pub struct ProjectNotFound {
+	pub project: ProjectIdentifier,
+}
+
+impl ProjectNotFound {
+	pub const CODE: i64 = error_code::PROJECT_NOT_FOUND;
+}
+
+/// The folder of the project no longer exists, so no session starts in it
+/// (T-0024).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the folder {folder} of the project {project} no longer exists")]
+pub struct ProjectFolderMissing {
+	pub project: ProjectIdentifier,
+	pub folder: String,
+}
+
+impl ProjectFolderMissing {
+	pub const CODE: i64 = error_code::PROJECT_FOLDER_MISSING;
+}
+
+/// The path does not name a folder on the host.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("{folder} is not a folder on the host")]
+pub struct FolderNotFound {
+	pub folder: String,
+}
+
+impl FolderNotFound {
+	pub const CODE: i64 = error_code::FOLDER_NOT_FOUND;
+}
+
+/// A name was empty, or only white space.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the name is empty")]
+pub struct NameEmpty {}
+
+impl NameEmpty {
+	pub const CODE: i64 = error_code::NAME_EMPTY;
+}
+
+/// No plugin declares an agent with the identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("there is no agent {agent}")]
+pub struct AgentNotFound {
+	pub agent: AgentIdentifier,
+}
+
+impl AgentNotFound {
+	pub const CODE: i64 = error_code::AGENT_NOT_FOUND;
+}
+
+/// The agent cannot start a session in its state: it is missing, needs a
+/// sign-in, or has a version its plugin does not support (T-0013).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the agent {agent} cannot start a session, because its state is {state}")]
+pub struct AgentNotReady {
+	pub agent: AgentIdentifier,
+	pub state: AgentState,
+
+	/// What the person can do about it, as the agent's list gives it.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub hint: Option<String>,
+}
+
+impl AgentNotReady {
+	pub const CODE: i64 = error_code::AGENT_NOT_READY;
+}
+
+/// The session has no configuration option with the identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the session {session} has no configuration option {option}")]
+pub struct ConfigurationOptionNotFound {
+	pub session: SessionIdentifier,
+	pub option: ConfigurationOptionIdentifier,
+}
+
+impl ConfigurationOptionNotFound {
+	pub const CODE: i64 = error_code::CONFIGURATION_OPTION_NOT_FOUND;
+}
+
+/// The value does not fit the configuration option: its type differs from the
+/// option's control, or it is not one of the option's choices.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the value does not fit the configuration option {option} of the session {session}")]
+pub struct ConfigurationOptionValueInvalid {
+	pub session: SessionIdentifier,
+	pub option: ConfigurationOptionIdentifier,
+}
+
+impl ConfigurationOptionValueInvalid {
+	pub const CODE: i64 = error_code::CONFIGURATION_OPTION_VALUE_INVALID;
+}
+
+/// The session has no permission request with the identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the session {session} has no permission request {request}")]
+pub struct PermissionRequestNotFound {
+	pub session: SessionIdentifier,
+	pub request: PermissionRequestIdentifier,
+}
+
+impl PermissionRequestNotFound {
+	pub const CODE: i64 = error_code::PERMISSION_REQUEST_NOT_FOUND;
+}
+
+/// The permission request no longer waits for an answer: someone answered it
+/// first, or it was cancelled (T-0012).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the permission request {request} of the session {session} is {status}")]
+pub struct PermissionRequestNotPending {
+	pub session: SessionIdentifier,
+	pub request: PermissionRequestIdentifier,
+	pub status: PermissionRequestStatus,
+}
+
+impl PermissionRequestNotPending {
+	pub const CODE: i64 = error_code::PERMISSION_REQUEST_NOT_PENDING;
+}
+
+/// The permission request has no option with the identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the permission request {request} of the session {session} has no option {option}")]
+pub struct PermissionOptionNotFound {
+	pub session: SessionIdentifier,
+	pub request: PermissionRequestIdentifier,
+	pub option: PermissionOptionIdentifier,
+}
+
+impl PermissionOptionNotFound {
+	pub const CODE: i64 = error_code::PERMISSION_OPTION_NOT_FOUND;
+}
+
+/// The session has no question with the identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the session {session} has no question {question}")]
+pub struct QuestionNotFound {
+	pub session: SessionIdentifier,
+	pub question: QuestionIdentifier,
+}
+
+impl QuestionNotFound {
+	pub const CODE: i64 = error_code::QUESTION_NOT_FOUND;
+}
+
+/// The question no longer waits for an answer: someone answered it first, or
+/// it was cancelled.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the question {question} of the session {session} is {status}")]
+pub struct QuestionNotPending {
+	pub session: SessionIdentifier,
+	pub question: QuestionIdentifier,
+	pub status: QuestionStatus,
+}
+
+impl QuestionNotPending {
+	pub const CODE: i64 = error_code::QUESTION_NOT_PENDING;
+}
+
+/// The answer does not fit the question: its type differs from the question's
+/// input, or it names options the question does not have.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the answer does not fit the question {question} of the session {session}")]
+pub struct AnswerInvalid {
+	pub session: SessionIdentifier,
+	pub question: QuestionIdentifier,
+}
+
+impl AnswerInvalid {
+	pub const CODE: i64 = error_code::ANSWER_INVALID;
+}

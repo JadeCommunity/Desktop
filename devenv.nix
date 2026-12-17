@@ -19,6 +19,11 @@
   tasks."desktop:test".exec = "cargo gc test --workspace --all-features";
   tasks."desktop:test".cwd = toString ./.;
 
+  # Writes the JSON Schema of the host protocol, generated from the types of jade-protocol (D-0071).
+  # A test of jade-protocol fails while the file in the repository differs from the types.
+  tasks."desktop:schema".exec = "cargo gc run --quiet --package jade-protocol --example schema";
+  tasks."desktop:schema".cwd = toString ./.;
+
   tasks."desktop:plugins".exec = "cargo gc build --target wasm32-wasip2 -p jade-plugin-acp";
   tasks."desktop:plugins".cwd = toString ./.;
 

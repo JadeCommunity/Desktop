@@ -1,6 +1,7 @@
+use crate::Update;
+use schemars::JsonSchema;
 use serde::Deserialize;
 use serde::Serialize;
-use serde_json::Value;
 
 /// The method that starts a subscription to a topic.
 pub const SUBSCRIBE_METHOD: &str = "subscribe";
@@ -17,14 +18,16 @@ pub const SUBSCRIPTION_CLOSED_METHOD: &str = "subscription/closed";
 
 /// The identifier of a subscription. The host picks it, and it is unique
 /// within a connection.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(transparent)]
 pub struct SubscriptionIdentifier(pub u64);
 
 /// The parameters of `subscribe`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SubscribeParameters {
+	/// The name of the topic: `session/<identifier>`, `index`, `agents` or
+	/// `projects` (D-0083). [`crate::Topic`] reads and writes it.
 	pub topic: String,
 
 	/// The last sequence number the client saw on this topic (D-0041). The
@@ -36,7 +39,7 @@ pub struct SubscribeParameters {
 
 /// The result of `subscribe`. The host sends it before any update of the
 /// subscription.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SubscribeResult {
 	pub subscription: SubscriptionIdentifier,
@@ -47,20 +50,24 @@ pub struct SubscribeResult {
 }
 
 /// The parameters of `unsubscribe`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UnsubscribeParameters {
 	pub subscription: SubscriptionIdentifier,
 }
 
 /// The parameters of the `subscription/update` notification. Sequence numbers
-/// of a topic start at 1 and grow by one with each update.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// of a topic start at 1 and grow by one with each update (D-0041).
+///
+/// The payload is an [`Update`] (D-0083). The host's topics of T-0005 still
+/// carry any JSON, so they use `SubscriptionUpdate<serde_json::Value>`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
-pub struct SubscriptionUpdate {
+#[schemars(rename = "SubscriptionUpdate")]
+pub struct SubscriptionUpdate<Payload = Update> {
 	pub subscription: SubscriptionIdentifier,
 	pub sequence: u64,
-	pub payload: Value,
+	pub payload: Payload,
 }
 
 /// The parameters of the `subscription/closed` notification.
@@ -68,7 +75,7 @@ pub struct SubscriptionUpdate {
 /// The host sends it when the client fell so far behind that the host no
 /// longer keeps the updates it missed. The client subscribes again and gets a
 /// snapshot.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SubscriptionClosed {
 	pub subscription: SubscriptionIdentifier,

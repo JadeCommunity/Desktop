@@ -1,7 +1,10 @@
 //! Error codes of JSON-RPC 2.0 and of this protocol.
 //!
 //! The protocol's own codes sit in the range that JSON-RPC 2.0 reserves for
-//! implementations, from -32000 to -32099.
+//! implementations, from -32000 to -32099. The codes from -32000 to -32009
+//! belong to the socket, and apply to every method. The codes from -32010 on
+//! are the reasons for which a method fails, in
+//! [`crate::method::reason`], and each method lists its own.
 
 /// The frame holds text that is not JSON.
 pub const PARSE_ERROR: i64 = -32700;
@@ -37,3 +40,54 @@ pub const UNKNOWN_TOPIC: i64 = -32004;
 /// The host no longer keeps the updates that the client missed. The client
 /// needs a snapshot instead.
 pub const RESYNCHRONIZATION_REQUIRED: i64 = -32005;
+
+/// No session of the index has the identifier.
+pub const SESSION_NOT_FOUND: i64 = -32010;
+
+/// The session is not open, so no agent runs it.
+pub const SESSION_NOT_OPEN: i64 = -32011;
+
+/// A turn is running in the session.
+pub const TURN_RUNNING: i64 = -32012;
+
+/// No project has the identifier.
+pub const PROJECT_NOT_FOUND: i64 = -32013;
+
+/// The folder of the project no longer exists.
+pub const PROJECT_FOLDER_MISSING: i64 = -32014;
+
+/// The path does not name a folder on the host.
+pub const FOLDER_NOT_FOUND: i64 = -32015;
+
+/// A name was empty.
+pub const NAME_EMPTY: i64 = -32016;
+
+/// No plugin declares an agent with the identifier.
+pub const AGENT_NOT_FOUND: i64 = -32017;
+
+/// The agent cannot start a session in its state.
+pub const AGENT_NOT_READY: i64 = -32018;
+
+/// The session has no configuration option with the identifier.
+pub const CONFIGURATION_OPTION_NOT_FOUND: i64 = -32019;
+
+/// The value does not fit the configuration option.
+pub const CONFIGURATION_OPTION_VALUE_INVALID: i64 = -32020;
+
+/// The session has no permission request with the identifier.
+pub const PERMISSION_REQUEST_NOT_FOUND: i64 = -32021;
+
+/// The permission request no longer waits for an answer.
+pub const PERMISSION_REQUEST_NOT_PENDING: i64 = -32022;
+
+/// The permission request has no option with the identifier.
+pub const PERMISSION_OPTION_NOT_FOUND: i64 = -32023;
+
+/// The session has no question with the identifier.
+pub const QUESTION_NOT_FOUND: i64 = -32024;
+
+/// The question no longer waits for an answer.
+pub const QUESTION_NOT_PENDING: i64 = -32025;
+
+/// The answer does not fit the question.
+pub const ANSWER_INVALID: i64 = -32026;

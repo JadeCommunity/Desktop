@@ -1,0 +1,4489 @@
+{
+	"$defs": {
+		"Agent": {
+			"description": "An agent that a plugin declares (D-0044).",
+			"properties": {
+				"hint": {
+					"description": "What the person can do about the state: the install hint of a missing\nagent, or the hint the plugin gives for a sign-in or an update.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"icon": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Icon"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"identifier": {
+					"$ref": "#/$defs/AgentIdentifier"
+				},
+				"name": {
+					"description": "The name of the agent, for the person.",
+					"type": "string"
+				},
+				"plugin": {
+					"$ref": "#/$defs/PluginIdentifier",
+					"description": "The plugin that declares the agent."
+				},
+				"searchedPath": {
+					"description": "The folders of the path the host searched, for a missing agent.",
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"state": {
+					"$ref": "#/$defs/AgentState"
+				},
+				"version": {
+					"description": "The version of the agent's program, when it is installed and the plugin\nread it (D-0080).",
+					"type": [
+						"string",
+						"null"
+					]
+				}
+			},
+			"required": [
+				"identifier",
+				"name",
+				"plugin",
+				"state"
+			],
+			"type": "object"
+		},
+		"AgentIdentifier": {
+			"description": "The identifier of an agent, as its plugin's manifest declares it\n(D-0044).",
+			"type": "string"
+		},
+		"AgentListResult": {
+			"description": "The result of `agent/list` and `agent/refresh`.",
+			"properties": {
+				"agents": {
+					"items": {
+						"$ref": "#/$defs/Agent"
+					},
+					"type": "array"
+				},
+				"sequence": {
+					"description": "The sequence number of the topic `agents` that the list reflects. A\nclient that subscribes with it gets only the updates after the list.",
+					"format": "uint64",
+					"minimum": 0,
+					"type": "integer"
+				}
+			},
+			"required": [
+				"agents",
+				"sequence"
+			],
+			"type": "object"
+		},
+		"AgentNotFound": {
+			"description": "No plugin declares an agent with the identifier.",
+			"properties": {
+				"agent": {
+					"$ref": "#/$defs/AgentIdentifier"
+				}
+			},
+			"required": [
+				"agent"
+			],
+			"type": "object"
+		},
+		"AgentNotReady": {
+			"description": "The agent cannot start a session in its state: it is missing, needs a\nsign-in, or has a version its plugin does not support (T-0013).",
+			"properties": {
+				"agent": {
+					"$ref": "#/$defs/AgentIdentifier"
+				},
+				"hint": {
+					"description": "What the person can do about it, as the agent's list gives it.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"state": {
+					"$ref": "#/$defs/AgentState"
+				}
+			},
+			"required": [
+				"agent",
+				"state"
+			],
+			"type": "object"
+		},
+		"AgentSessionIdentifier": {
+			"description": "The identifier that an agent gives a session. It is unique only inside\nthat agent, and a fork or a resume can change it (D-0071).",
+			"type": "string"
+		},
+		"AgentState": {
+			"anyOf": [
+				{
+					"const": "installed",
+					"description": "The agent's program is on the host's path, and nothing stops it from running sessions."
+				},
+				{
+					"const": "missing",
+					"description": "The agent's program is not on the host's path."
+				},
+				{
+					"const": "signInRequired",
+					"description": "The agent needs the person to sign in to it, on the host, with the agent itself."
+				},
+				{
+					"const": "versionUnsupported",
+					"description": "The plugin does not support the installed version of the agent, so the agent starts no session until it is updated."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"installed",
+							"missing",
+							"signInRequired",
+							"versionUnsupported"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "Whether an agent can run sessions on the host (D-0044, D-0080, T-0013)."
+		},
+		"AgentsSnapshot": {
+			"description": "The update of kind `agents/snapshot`: every agent, which replaces the list\nthe client had.",
+			"properties": {
+				"agents": {
+					"items": {
+						"$ref": "#/$defs/Agent"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"agents"
+			],
+			"type": "object"
+		},
+		"AnswerInvalid": {
+			"description": "The answer does not fit the question: its type differs from the question's\ninput, or it names options the question does not have.",
+			"properties": {
+				"question": {
+					"$ref": "#/$defs/QuestionIdentifier"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"question"
+			],
+			"type": "object"
+		},
+		"BooleanControl": {
+			"description": "An option that is on or off.",
+			"properties": {
+				"currentValue": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"currentValue"
+			],
+			"type": "object"
+		},
+		"BooleanValue": {
+			"description": "The value of a boolean option.",
+			"properties": {
+				"value": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"type": "object"
+		},
+		"Capabilities": {
+			"description": "What one side can do beyond the base protocol. A side leaves out the\ncapabilities it does not know, and the other side reads them as off.",
+			"properties": {
+				"streams": {
+					"default": false,
+					"description": "Binary frames that carry streams, with credits (D-0053). No host\nsupports them before M-0002.",
+					"type": "boolean"
+				}
+			},
+			"type": "object"
+		},
+		"ChoiceAnswer": {
+			"description": "The options that the person picked.",
+			"properties": {
+				"options": {
+					"items": {
+						"$ref": "#/$defs/QuestionOptionIdentifier"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"options"
+			],
+			"type": "object"
+		},
+		"ChoiceInput": {
+			"description": "A question answered by picking among options.",
+			"properties": {
+				"multiple": {
+					"description": "Whether the person can pick more than one option.",
+					"type": "boolean"
+				},
+				"options": {
+					"items": {
+						"$ref": "#/$defs/QuestionOption"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"options",
+				"multiple"
+			],
+			"type": "object"
+		},
+		"ConfigurationOption": {
+			"description": "A setting of a session that the agent lets the person change, such as the\nmodel or the mode (D-0040).",
+			"properties": {
+				"category": {
+					"$ref": "#/$defs/ConfigurationOptionCategory"
+				},
+				"control": {
+					"$ref": "#/$defs/ConfigurationOptionControl"
+				},
+				"description": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"identifier": {
+					"$ref": "#/$defs/ConfigurationOptionIdentifier"
+				},
+				"name": {
+					"description": "The name of the option, for the person.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"identifier",
+				"name",
+				"category",
+				"control"
+			],
+			"type": "object"
+		},
+		"ConfigurationOptionCategory": {
+			"anyOf": [
+				{
+					"const": "model",
+					"description": "The model that the agent uses."
+				},
+				{
+					"const": "mode",
+					"description": "The mode of the agent, such as its permission mode. A v1 ACP agent's modes become an option of this category (D-0040)."
+				},
+				{
+					"const": "thinkingLevel",
+					"description": "How much the model reasons."
+				},
+				{
+					"const": "other",
+					"description": "Anything else."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"model",
+							"mode",
+							"thinkingLevel",
+							"other"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "What a configuration option is about, so that a client can put the common ones in their usual place."
+		},
+		"ConfigurationOptionChoice": {
+			"description": "One value that a select option can take.",
+			"properties": {
+				"description": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"name": {
+					"description": "The name of the value, for the person.",
+					"type": "string"
+				},
+				"value": {
+					"description": "The value as the agent knows it.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"value",
+				"name"
+			],
+			"type": "object"
+		},
+		"ConfigurationOptionControl": {
+			"description": "How the person changes a configuration option, with its current value.",
+			"oneOf": [
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/SelectControl"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "select"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A choice among values."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/BooleanControl"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "boolean"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A switch."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"properties": {
+						"type": {
+							"not": {
+								"enum": [
+									"select",
+									"boolean"
+								]
+							},
+							"type": "string"
+						}
+					},
+					"required": [
+						"type"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"ConfigurationOptionIdentifier": {
+			"description": "The identifier of a configuration option, unique inside its session.",
+			"type": "string"
+		},
+		"ConfigurationOptionNotFound": {
+			"description": "The session has no configuration option with the identifier.",
+			"properties": {
+				"option": {
+					"$ref": "#/$defs/ConfigurationOptionIdentifier"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"option"
+			],
+			"type": "object"
+		},
+		"ConfigurationOptionValue": {
+			"description": "A new value for a configuration option. Its type matches the option's control.",
+			"oneOf": [
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/SelectValue"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "select"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A value of a select option."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/BooleanValue"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "boolean"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A value of a boolean option."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"properties": {
+						"type": {
+							"not": {
+								"enum": [
+									"select",
+									"boolean"
+								]
+							},
+							"type": "string"
+						}
+					},
+					"required": [
+						"type"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"ConfigurationOptionValueInvalid": {
+			"description": "The value does not fit the configuration option: its type differs from the\noption's control, or it is not one of the option's choices.",
+			"properties": {
+				"option": {
+					"$ref": "#/$defs/ConfigurationOptionIdentifier"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"option"
+			],
+			"type": "object"
+		},
+		"ConfigurationOptionsUpdate": {
+			"description": "The update of kind `session/configurationOptions`: replaces the list of\nconfiguration options of the session whole.",
+			"properties": {
+				"configurationOptions": {
+					"items": {
+						"$ref": "#/$defs/ConfigurationOption"
+					},
+					"type": "array"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"configurationOptions"
+			],
+			"type": "object"
+		},
+		"ConfirmationAnswer": {
+			"description": "The person's yes or no.",
+			"properties": {
+				"confirmed": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"confirmed"
+			],
+			"type": "object"
+		},
+		"ConfirmationInput": {
+			"description": "A question answered by yes or no.",
+			"type": "object"
+		},
+		"ContentBlock": {
+			"description": "A block of the content of a message or of a tool call.",
+			"oneOf": [
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/TextContent"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "text"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "Text that the person or the agent wrote."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/TextContent"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "thinking"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The reasoning that an agent shows while it works."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"properties": {
+						"type": {
+							"not": {
+								"enum": [
+									"text",
+									"thinking"
+								]
+							},
+							"type": "string"
+						}
+					},
+					"required": [
+						"type"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"Cost": {
+			"description": "An amount of money.",
+			"properties": {
+				"amount": {
+					"format": "double",
+					"type": "number"
+				},
+				"currency": {
+					"description": "The code of the currency, as in ISO 4217, such as `USD`.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"amount",
+				"currency"
+			],
+			"type": "object"
+		},
+		"Diff": {
+			"description": "A change that an agent made to one file.",
+			"properties": {
+				"identifier": {
+					"$ref": "#/$defs/DiffIdentifier"
+				},
+				"newText": {
+					"description": "The text of the file after the change.",
+					"type": "string"
+				},
+				"oldText": {
+					"description": "The text of the file before the change. Left out for a new file.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"path": {
+					"description": "The path of the file.",
+					"type": "string"
+				},
+				"toolCall": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/ToolCallIdentifier"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "The tool call that made the change, when the agent says which."
+				}
+			},
+			"required": [
+				"identifier",
+				"path",
+				"newText"
+			],
+			"type": "object"
+		},
+		"DiffIdentifier": {
+			"description": "The identifier of a diff, unique inside its session.",
+			"type": "string"
+		},
+		"DiffUpdate": {
+			"description": "The update of kind `session/diff`: adds a diff, or replaces the diff with\nthe same identifier whole.",
+			"properties": {
+				"diff": {
+					"$ref": "#/$defs/DiffIdentifier",
+					"description": "The diff that the update adds or replaces."
+				},
+				"newText": {
+					"type": "string"
+				},
+				"oldText": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"path": {
+					"type": "string"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"toolCall": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/ToolCallIdentifier"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": [
+				"session",
+				"diff",
+				"path",
+				"newText"
+			],
+			"type": "object"
+		},
+		"DismissedAnswer": {
+			"description": "The person closed the question without answering it.",
+			"type": "object"
+		},
+		"Empty": {
+			"description": "The parameters of a method that takes none. A request sends them as `{}`.",
+			"type": "object"
+		},
+		"ErrorObject": {
+			"description": "The error of a failed request.",
+			"properties": {
+				"code": {
+					"format": "int64",
+					"type": "integer"
+				},
+				"data": true,
+				"message": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"code",
+				"message"
+			],
+			"type": "object"
+		},
+		"FailedPlugin": {
+			"description": "A plugin that the host did not load (T-0008).",
+			"properties": {
+				"plugin": {
+					"description": "The plugin's identifier, or the path of its folder when the manifest\ncould not be read.",
+					"type": "string"
+				},
+				"reason": {
+					"description": "Why the plugin did not load.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"plugin",
+				"reason"
+			],
+			"type": "object"
+		},
+		"FolderNotFound": {
+			"description": "The path does not name a folder on the host.",
+			"properties": {
+				"folder": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"folder"
+			],
+			"type": "object"
+		},
+		"HostStatusResult": {
+			"description": "The result of `host/status`.",
+			"properties": {
+				"configurationProblems": {
+					"description": "The problems the host found in its configuration, for the person.",
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"environmentCaptured": {
+					"description": "Whether the host captured the environment of the login shell (D-0043).",
+					"type": "boolean"
+				},
+				"environmentProblem": {
+					"description": "Why the capture failed, when it did.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"failedPlugins": {
+					"items": {
+						"$ref": "#/$defs/FailedPlugin"
+					},
+					"type": "array"
+				},
+				"loadedPlugins": {
+					"items": {
+						"$ref": "#/$defs/LoadedPlugin"
+					},
+					"type": "array"
+				},
+				"socket": {
+					"description": "The path of the socket the host listens on.",
+					"type": "string"
+				},
+				"stateDirectory": {
+					"description": "The path of the state directory.",
+					"type": "string"
+				},
+				"version": {
+					"description": "The version of the host.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"version",
+				"stateDirectory",
+				"socket",
+				"loadedPlugins",
+				"failedPlugins",
+				"configurationProblems",
+				"environmentCaptured"
+			],
+			"type": "object"
+		},
+		"Icon": {
+			"description": "The icon of an agent, which its plugin's manifest declares (D-0044).",
+			"oneOf": [
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/SvgIcon"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "svg"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "An SVG document."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"properties": {
+						"type": {
+							"not": {
+								"enum": [
+									"svg"
+								]
+							},
+							"type": "string"
+						}
+					},
+					"required": [
+						"type"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"IndexSnapshot": {
+			"description": "The update of kind `index/snapshot`: every session of the index, which\nreplaces the list the client had.",
+			"properties": {
+				"sessions": {
+					"items": {
+						"$ref": "#/$defs/Session"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"sessions"
+			],
+			"type": "object"
+		},
+		"InitializeParameters": {
+			"description": "The parameters of `initialize`.",
+			"properties": {
+				"capabilities": {
+					"$ref": "#/$defs/Capabilities"
+				},
+				"versions": {
+					"$ref": "#/$defs/VersionRange",
+					"description": "The versions the client supports."
+				}
+			},
+			"required": [
+				"versions",
+				"capabilities"
+			],
+			"type": "object"
+		},
+		"InitializeResult": {
+			"description": "The result of `initialize`.",
+			"properties": {
+				"capabilities": {
+					"$ref": "#/$defs/Capabilities",
+					"description": "The capabilities of the host. A feature works only when both sides list\nit."
+				},
+				"version": {
+					"$ref": "#/$defs/ProtocolVersion",
+					"description": "The version that both sides use from now on."
+				}
+			},
+			"required": [
+				"version",
+				"capabilities"
+			],
+			"type": "object"
+		},
+		"JSONRPCVersion": {
+			"const": "2.0",
+			"description": "The version of JSON-RPC, always 2.0."
+		},
+		"LoadedPlugin": {
+			"description": "A plugin that the host loaded.",
+			"properties": {
+				"identifier": {
+					"$ref": "#/$defs/PluginIdentifier"
+				},
+				"version": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"identifier",
+				"version"
+			],
+			"type": "object"
+		},
+		"Message": {
+			"anyOf": [
+				{
+					"$ref": "#/$defs/Request"
+				},
+				{
+					"$ref": "#/$defs/Notification"
+				},
+				{
+					"$ref": "#/$defs/Response"
+				}
+			],
+			"description": "A JSON-RPC 2.0 message."
+		},
+		"MessageChunk": {
+			"description": "The update of kind `session/messageChunk`: a piece of a message that is\nstill streaming. It adds the message when it does not exist yet.\n\nA chunk appends to the message. When the last block of the message has the\nsame type as the chunk, and both are text or thinking, the chunk's text\ngoes at the end of that block. Otherwise the chunk becomes a new block.",
+			"properties": {
+				"content": {
+					"$ref": "#/$defs/ContentBlock"
+				},
+				"message": {
+					"$ref": "#/$defs/MessageIdentifier"
+				},
+				"role": {
+					"$ref": "#/$defs/MessageRole"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"message",
+				"role",
+				"content"
+			],
+			"type": "object"
+		},
+		"MessageIdentifier": {
+			"description": "The identifier of a message, unique inside its session.",
+			"type": "string"
+		},
+		"MessageRole": {
+			"anyOf": [
+				{
+					"const": "user",
+					"description": "The person, through a prompt."
+				},
+				{
+					"const": "assistant",
+					"description": "The agent."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"user",
+							"assistant"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "Who wrote a message."
+		},
+		"MessageUpdate": {
+			"description": "The update of kind `session/message`: adds a message, or replaces the\ncontent of one (D-0040). A message is an upsert by identifier.",
+			"properties": {
+				"content": {
+					"description": "The whole content of the message. Left out, the content stays as it\nwas, or is empty for a new message.",
+					"items": {
+						"$ref": "#/$defs/ContentBlock"
+					},
+					"type": [
+						"array",
+						"null"
+					]
+				},
+				"message": {
+					"$ref": "#/$defs/MessageIdentifier",
+					"description": "The message that the update adds or changes."
+				},
+				"role": {
+					"$ref": "#/$defs/MessageRole"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"message",
+				"role"
+			],
+			"type": "object"
+		},
+		"NameEmpty": {
+			"description": "A name was empty, or only white space.",
+			"type": "object"
+		},
+		"NoCommonVersion": {
+			"description": "The data of the error that answers `initialize` when the ranges do not\noverlap. It names both ranges, so that the client can tell the person\nwhich side to update.",
+			"properties": {
+				"client": {
+					"$ref": "#/$defs/VersionRange"
+				},
+				"host": {
+					"$ref": "#/$defs/VersionRange"
+				}
+			},
+			"required": [
+				"client",
+				"host"
+			],
+			"type": "object"
+		},
+		"NoError": {
+			"description": "The method has no errors of its own, so no data matches.",
+			"not": {}
+		},
+		"Notification": {
+			"description": "A JSON-RPC 2.0 notification: a request that has no identifier and gets no\nresponse.",
+			"properties": {
+				"jsonrpc": {
+					"$ref": "#/$defs/JSONRPCVersion"
+				},
+				"method": {
+					"type": "string"
+				},
+				"params": true
+			},
+			"required": [
+				"jsonrpc",
+				"method"
+			],
+			"type": "object"
+		},
+		"PermissionAnswerError": {
+			"description": "The errors of `permission/answer`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/SessionNotFound",
+					"properties": {
+						"reason": {
+							"const": "sessionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/PermissionRequestNotFound",
+					"properties": {
+						"reason": {
+							"const": "permissionRequestNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/PermissionRequestNotPending",
+					"properties": {
+						"reason": {
+							"const": "permissionRequestNotPending",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/PermissionOptionNotFound",
+					"properties": {
+						"reason": {
+							"const": "permissionOptionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"PermissionAnswerParameters": {
+			"description": "The parameters of `permission/answer`.",
+			"properties": {
+				"option": {
+					"$ref": "#/$defs/PermissionOptionIdentifier",
+					"description": "The option the person chose."
+				},
+				"request": {
+					"$ref": "#/$defs/PermissionRequestIdentifier"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"request",
+				"option"
+			],
+			"type": "object"
+		},
+		"PermissionOption": {
+			"description": "One answer that a permission request offers.",
+			"properties": {
+				"identifier": {
+					"$ref": "#/$defs/PermissionOptionIdentifier"
+				},
+				"kind": {
+					"$ref": "#/$defs/PermissionOptionKind"
+				},
+				"name": {
+					"description": "The label of the option, for the person.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"identifier",
+				"name",
+				"kind"
+			],
+			"type": "object"
+		},
+		"PermissionOptionIdentifier": {
+			"description": "The identifier of one option of a permission request, unique inside the\nrequest.",
+			"type": "string"
+		},
+		"PermissionOptionKind": {
+			"anyOf": [
+				{
+					"const": "allowOnce",
+					"description": "Allows this once."
+				},
+				{
+					"const": "allowAlways",
+					"description": "Allows this and the same action from now on."
+				},
+				{
+					"const": "rejectOnce",
+					"description": "Refuses this once."
+				},
+				{
+					"const": "rejectAlways",
+					"description": "Refuses this and the same action from now on."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"allowOnce",
+							"allowAlways",
+							"rejectOnce",
+							"rejectAlways"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "What choosing an option of a permission request does."
+		},
+		"PermissionOptionNotFound": {
+			"description": "The permission request has no option with the identifier.",
+			"properties": {
+				"option": {
+					"$ref": "#/$defs/PermissionOptionIdentifier"
+				},
+				"request": {
+					"$ref": "#/$defs/PermissionRequestIdentifier"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"request",
+				"option"
+			],
+			"type": "object"
+		},
+		"PermissionRequest": {
+			"description": "An agent's request for the person's permission, such as to run a command\n(D-0028). A plugin never answers one itself (D-0034).",
+			"properties": {
+				"identifier": {
+					"$ref": "#/$defs/PermissionRequestIdentifier"
+				},
+				"options": {
+					"description": "The answers on offer, in the agent's order.",
+					"items": {
+						"$ref": "#/$defs/PermissionOption"
+					},
+					"type": "array"
+				},
+				"selectedOption": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/PermissionOptionIdentifier"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "The option that was chosen, once the request is answered."
+				},
+				"status": {
+					"$ref": "#/$defs/PermissionRequestStatus"
+				},
+				"title": {
+					"description": "What the agent asks for, for the person.",
+					"type": "string"
+				},
+				"toolCall": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/ToolCallIdentifier"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "The tool call that needs the permission, when there is one."
+				}
+			},
+			"required": [
+				"identifier",
+				"title",
+				"options",
+				"status"
+			],
+			"type": "object"
+		},
+		"PermissionRequestIdentifier": {
+			"description": "The identifier of a permission request, unique inside its session.",
+			"type": "string"
+		},
+		"PermissionRequestNotFound": {
+			"description": "The session has no permission request with the identifier.",
+			"properties": {
+				"request": {
+					"$ref": "#/$defs/PermissionRequestIdentifier"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"request"
+			],
+			"type": "object"
+		},
+		"PermissionRequestNotPending": {
+			"description": "The permission request no longer waits for an answer: someone answered it\nfirst, or it was cancelled (T-0012).",
+			"properties": {
+				"request": {
+					"$ref": "#/$defs/PermissionRequestIdentifier"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"status": {
+					"$ref": "#/$defs/PermissionRequestStatus"
+				}
+			},
+			"required": [
+				"session",
+				"request",
+				"status"
+			],
+			"type": "object"
+		},
+		"PermissionRequestStatus": {
+			"anyOf": [
+				{
+					"const": "pending",
+					"description": "The request waits for an answer."
+				},
+				{
+					"const": "answered",
+					"description": "A person answered. The first answer wins (D-0028)."
+				},
+				{
+					"const": "cancelled",
+					"description": "The turn was cancelled or ended before anyone answered."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"pending",
+							"answered",
+							"cancelled"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "Where a permission request is."
+		},
+		"PermissionRequestUpdate": {
+			"description": "The update of kind `session/permissionRequest`: adds a permission request,\nor replaces the one with the same identifier whole, as when it is answered.",
+			"properties": {
+				"options": {
+					"items": {
+						"$ref": "#/$defs/PermissionOption"
+					},
+					"type": "array"
+				},
+				"request": {
+					"$ref": "#/$defs/PermissionRequestIdentifier",
+					"description": "The permission request that the update adds or replaces."
+				},
+				"selectedOption": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/PermissionOptionIdentifier"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"status": {
+					"$ref": "#/$defs/PermissionRequestStatus"
+				},
+				"title": {
+					"type": "string"
+				},
+				"toolCall": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/ToolCallIdentifier"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": [
+				"session",
+				"request",
+				"title",
+				"options",
+				"status"
+			],
+			"type": "object"
+		},
+		"Plan": {
+			"description": "The plan of a session, such as an agent's todo list. An update replaces it\nwhole (D-0040).",
+			"properties": {
+				"entries": {
+					"description": "The steps, in order. Empty when the session has no plan.",
+					"items": {
+						"$ref": "#/$defs/PlanEntry"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"entries"
+			],
+			"type": "object"
+		},
+		"PlanEntry": {
+			"description": "One step of a plan.",
+			"properties": {
+				"content": {
+					"description": "What the step is, for the person.",
+					"type": "string"
+				},
+				"priority": {
+					"$ref": "#/$defs/PlanEntryPriority"
+				},
+				"status": {
+					"$ref": "#/$defs/PlanEntryStatus"
+				}
+			},
+			"required": [
+				"content",
+				"priority",
+				"status"
+			],
+			"type": "object"
+		},
+		"PlanEntryPriority": {
+			"anyOf": [
+				{
+					"const": "high",
+					"description": "Matters most."
+				},
+				{
+					"const": "medium",
+					"description": "Matters."
+				},
+				{
+					"const": "low",
+					"description": "Can wait."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"high",
+							"medium",
+							"low"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "How much an entry of a plan matters, as the agent sees it."
+		},
+		"PlanEntryStatus": {
+			"anyOf": [
+				{
+					"const": "pending",
+					"description": "Not started."
+				},
+				{
+					"const": "running",
+					"description": "The agent works on it."
+				},
+				{
+					"const": "completed",
+					"description": "Done."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"pending",
+							"running",
+							"completed"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "How far an entry of a plan got."
+		},
+		"PlanUpdate": {
+			"description": "The update of kind `session/plan`: replaces the plan of the session whole.",
+			"properties": {
+				"entries": {
+					"items": {
+						"$ref": "#/$defs/PlanEntry"
+					},
+					"type": "array"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"entries"
+			],
+			"type": "object"
+		},
+		"PluginIdentifier": {
+			"description": "The identifier of a plugin, as its manifest declares it.",
+			"type": "string"
+		},
+		"Project": {
+			"description": "A folder that a person added, to which sessions belong (D-0045).",
+			"properties": {
+				"folder": {
+					"description": "The absolute path of the folder on the host.",
+					"type": "string"
+				},
+				"folderExists": {
+					"description": "Whether the folder still exists. No session starts in a project whose\nfolder is gone (T-0024).",
+					"type": "boolean"
+				},
+				"identifier": {
+					"$ref": "#/$defs/ProjectIdentifier"
+				},
+				"name": {
+					"description": "The name of the project, for the person. It starts as the name of the\nfolder.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"identifier",
+				"name",
+				"folder",
+				"folderExists"
+			],
+			"type": "object"
+		},
+		"ProjectAddError": {
+			"description": "The errors of `project/add`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/FolderNotFound",
+					"properties": {
+						"reason": {
+							"const": "folderNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/NameEmpty",
+					"properties": {
+						"reason": {
+							"const": "nameEmpty",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"ProjectAddParameters": {
+			"description": "The parameters of `project/add`.",
+			"properties": {
+				"folder": {
+					"description": "The absolute path of the folder on the host.",
+					"type": "string"
+				},
+				"name": {
+					"description": "The name of the project. Left out, it is the name of the folder.",
+					"type": [
+						"string",
+						"null"
+					]
+				}
+			},
+			"required": [
+				"folder"
+			],
+			"type": "object"
+		},
+		"ProjectFolderMissing": {
+			"description": "The folder of the project no longer exists, so no session starts in it\n(T-0024).",
+			"properties": {
+				"folder": {
+					"type": "string"
+				},
+				"project": {
+					"$ref": "#/$defs/ProjectIdentifier"
+				}
+			},
+			"required": [
+				"project",
+				"folder"
+			],
+			"type": "object"
+		},
+		"ProjectIdentifier": {
+			"description": "The identifier of a project, which the host makes when a folder is\nadded (D-0045).",
+			"type": "string"
+		},
+		"ProjectListResult": {
+			"description": "The result of `project/list`.",
+			"properties": {
+				"projects": {
+					"items": {
+						"$ref": "#/$defs/Project"
+					},
+					"type": "array"
+				},
+				"sequence": {
+					"description": "The sequence number of the topic `projects` that the list reflects.",
+					"format": "uint64",
+					"minimum": 0,
+					"type": "integer"
+				}
+			},
+			"required": [
+				"projects",
+				"sequence"
+			],
+			"type": "object"
+		},
+		"ProjectNotFound": {
+			"description": "No project has the identifier.",
+			"properties": {
+				"project": {
+					"$ref": "#/$defs/ProjectIdentifier"
+				}
+			},
+			"required": [
+				"project"
+			],
+			"type": "object"
+		},
+		"ProjectRemoveError": {
+			"description": "The errors of `project/remove`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/ProjectNotFound",
+					"properties": {
+						"reason": {
+							"const": "projectNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"ProjectRemoveParameters": {
+			"description": "The parameters of `project/remove`.",
+			"properties": {
+				"project": {
+					"$ref": "#/$defs/ProjectIdentifier"
+				}
+			},
+			"required": [
+				"project"
+			],
+			"type": "object"
+		},
+		"ProjectRemoved": {
+			"description": "The update of kind `projects/projectRemoved`: a project left the list.",
+			"properties": {
+				"project": {
+					"$ref": "#/$defs/ProjectIdentifier"
+				}
+			},
+			"required": [
+				"project"
+			],
+			"type": "object"
+		},
+		"ProjectRenameError": {
+			"description": "The errors of `project/rename`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/ProjectNotFound",
+					"properties": {
+						"reason": {
+							"const": "projectNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/NameEmpty",
+					"properties": {
+						"reason": {
+							"const": "nameEmpty",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"ProjectRenameParameters": {
+			"description": "The parameters of `project/rename`.",
+			"properties": {
+				"name": {
+					"type": "string"
+				},
+				"project": {
+					"$ref": "#/$defs/ProjectIdentifier"
+				}
+			},
+			"required": [
+				"project",
+				"name"
+			],
+			"type": "object"
+		},
+		"ProjectsSnapshot": {
+			"description": "The update of kind `projects/snapshot`: every project, which replaces the\nlist the client had.",
+			"properties": {
+				"projects": {
+					"items": {
+						"$ref": "#/$defs/Project"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"projects"
+			],
+			"type": "object"
+		},
+		"PromptContent": {
+			"description": "A block of the content of a prompt. In M-0001 a prompt is text (D-0086). Images and file mentions come later as new variants.",
+			"oneOf": [
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/TextContent"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "text"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "Text that the person wrote."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"properties": {
+						"type": {
+							"not": {
+								"enum": [
+									"text"
+								]
+							},
+							"type": "string"
+						}
+					},
+					"required": [
+						"type"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"ProtocolVersion": {
+			"description": "A version of the protocol. A new version changes what the two sides can\nsay to each other, and a client and a host agree on one when they connect\n(D-0035).",
+			"format": "uint32",
+			"minimum": 0,
+			"type": "integer"
+		},
+		"Question": {
+			"description": "A question that an agent asks the person, such as a choice between options\n(D-0080). A plugin never answers one itself.",
+			"properties": {
+				"answer": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/QuestionAnswer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "The answer, once the question is answered."
+				},
+				"detail": {
+					"description": "More about the question, when the agent gives it.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"identifier": {
+					"$ref": "#/$defs/QuestionIdentifier"
+				},
+				"input": {
+					"$ref": "#/$defs/QuestionInput"
+				},
+				"status": {
+					"$ref": "#/$defs/QuestionStatus"
+				},
+				"title": {
+					"description": "The question, for the person.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"identifier",
+				"title",
+				"input",
+				"status"
+			],
+			"type": "object"
+		},
+		"QuestionAnswer": {
+			"description": "The person's answer to a question. Its type matches the question's input, or is `dismissed`.",
+			"oneOf": [
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/ChoiceAnswer"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "choice"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The answer to a choice."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/ConfirmationAnswer"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "confirmation"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The answer to a confirmation."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/TextAnswer"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "text"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The answer to a text question."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/DismissedAnswer"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "dismissed"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "No answer: the person dismissed the question."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"properties": {
+						"type": {
+							"not": {
+								"enum": [
+									"choice",
+									"confirmation",
+									"text",
+									"dismissed"
+								]
+							},
+							"type": "string"
+						}
+					},
+					"required": [
+						"type"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"QuestionAnswerError": {
+			"description": "The errors of `question/answer`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/SessionNotFound",
+					"properties": {
+						"reason": {
+							"const": "sessionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/QuestionNotFound",
+					"properties": {
+						"reason": {
+							"const": "questionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/QuestionNotPending",
+					"properties": {
+						"reason": {
+							"const": "questionNotPending",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/AnswerInvalid",
+					"properties": {
+						"reason": {
+							"const": "answerInvalid",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"QuestionAnswerParameters": {
+			"description": "The parameters of `question/answer`.",
+			"properties": {
+				"answer": {
+					"$ref": "#/$defs/QuestionAnswer"
+				},
+				"question": {
+					"$ref": "#/$defs/QuestionIdentifier"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"question",
+				"answer"
+			],
+			"type": "object"
+		},
+		"QuestionIdentifier": {
+			"description": "The identifier of a question that an agent asks the person, unique\ninside its session (D-0080).",
+			"type": "string"
+		},
+		"QuestionInput": {
+			"description": "How the person answers a question.",
+			"oneOf": [
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/ChoiceInput"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "choice"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "By picking among options."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/ConfirmationInput"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "confirmation"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "By yes or no."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/TextInput"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "text"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "With text."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"properties": {
+						"type": {
+							"not": {
+								"enum": [
+									"choice",
+									"confirmation",
+									"text"
+								]
+							},
+							"type": "string"
+						}
+					},
+					"required": [
+						"type"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"QuestionNotFound": {
+			"description": "The session has no question with the identifier.",
+			"properties": {
+				"question": {
+					"$ref": "#/$defs/QuestionIdentifier"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"question"
+			],
+			"type": "object"
+		},
+		"QuestionNotPending": {
+			"description": "The question no longer waits for an answer: someone answered it first, or\nit was cancelled.",
+			"properties": {
+				"question": {
+					"$ref": "#/$defs/QuestionIdentifier"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"status": {
+					"$ref": "#/$defs/QuestionStatus"
+				}
+			},
+			"required": [
+				"session",
+				"question",
+				"status"
+			],
+			"type": "object"
+		},
+		"QuestionOption": {
+			"description": "One option of a question.",
+			"properties": {
+				"description": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"identifier": {
+					"$ref": "#/$defs/QuestionOptionIdentifier"
+				},
+				"label": {
+					"description": "The label of the option, for the person.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"identifier",
+				"label"
+			],
+			"type": "object"
+		},
+		"QuestionOptionIdentifier": {
+			"description": "The identifier of one option of a question, unique inside the question.",
+			"type": "string"
+		},
+		"QuestionStatus": {
+			"anyOf": [
+				{
+					"const": "pending",
+					"description": "The question waits for an answer."
+				},
+				{
+					"const": "answered",
+					"description": "A person answered. The first answer wins."
+				},
+				{
+					"const": "cancelled",
+					"description": "The turn was cancelled or ended before anyone answered."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"pending",
+							"answered",
+							"cancelled"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "Where a question is."
+		},
+		"QuestionUpdate": {
+			"description": "The update of kind `session/question`: adds a question, or replaces the one\nwith the same identifier whole, as when it is answered.",
+			"properties": {
+				"answer": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/QuestionAnswer"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"detail": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"input": {
+					"$ref": "#/$defs/QuestionInput"
+				},
+				"question": {
+					"$ref": "#/$defs/QuestionIdentifier",
+					"description": "The question that the update adds or replaces."
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"status": {
+					"$ref": "#/$defs/QuestionStatus"
+				},
+				"title": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"session",
+				"question",
+				"title",
+				"input",
+				"status"
+			],
+			"type": "object"
+		},
+		"Request": {
+			"description": "A JSON-RPC 2.0 request.",
+			"properties": {
+				"id": {
+					"$ref": "#/$defs/RequestIdentifier"
+				},
+				"idempotencyKey": {
+					"description": "The key that makes a retry of a state-changing request safe (D-0041).\nIt is a member of the request, next to `method`, and not part of the\nparameters. The host answers a repeated key with the first result.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"jsonrpc": {
+					"$ref": "#/$defs/JSONRPCVersion"
+				},
+				"method": {
+					"type": "string"
+				},
+				"params": true
+			},
+			"required": [
+				"jsonrpc",
+				"id",
+				"method"
+			],
+			"type": "object"
+		},
+		"RequestIdentifier": {
+			"anyOf": [
+				{
+					"format": "int64",
+					"type": "integer"
+				},
+				{
+					"type": "string"
+				}
+			],
+			"description": "The identifier that ties a response to its request."
+		},
+		"Response": {
+			"anyOf": [
+				{
+					"properties": {
+						"result": true
+					},
+					"required": [
+						"result"
+					],
+					"type": "object"
+				},
+				{
+					"properties": {
+						"error": {
+							"$ref": "#/$defs/ErrorObject"
+						}
+					},
+					"required": [
+						"error"
+					],
+					"type": "object"
+				}
+			],
+			"description": "A JSON-RPC 2.0 response.",
+			"properties": {
+				"id": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/RequestIdentifier"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "`None` when the host could not read the identifier of the request."
+				},
+				"jsonrpc": {
+					"$ref": "#/$defs/JSONRPCVersion"
+				}
+			},
+			"required": [
+				"jsonrpc"
+			],
+			"type": "object"
+		},
+		"SelectControl": {
+			"description": "An option that takes one of a list of values.",
+			"properties": {
+				"choices": {
+					"items": {
+						"$ref": "#/$defs/ConfigurationOptionChoice"
+					},
+					"type": "array"
+				},
+				"currentValue": {
+					"description": "The value of the current choice.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"currentValue",
+				"choices"
+			],
+			"type": "object"
+		},
+		"SelectValue": {
+			"description": "The value of a select option.",
+			"properties": {
+				"value": {
+					"description": "One of the values of the option's choices.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"type": "object"
+		},
+		"Session": {
+			"description": "A session of the index: what the host knows about a session without its\ntranscript.",
+			"properties": {
+				"agent": {
+					"$ref": "#/$defs/AgentIdentifier",
+					"description": "The agent that runs the session."
+				},
+				"agentSession": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/AgentSessionIdentifier"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "The agent's own identifier of the session, once the agent gave one."
+				},
+				"createdAt": {
+					"$ref": "#/$defs/Timestamp"
+				},
+				"identifier": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"project": {
+					"$ref": "#/$defs/ProjectIdentifier",
+					"description": "The project the session belongs to (D-0045)."
+				},
+				"state": {
+					"$ref": "#/$defs/SessionState"
+				},
+				"title": {
+					"description": "The title, once the agent or the person gave one.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"updatedAt": {
+					"$ref": "#/$defs/Timestamp",
+					"description": "When the session last changed."
+				},
+				"waitingForPerson": {
+					"description": "Whether a permission request or a question waits for the person.",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"identifier",
+				"agent",
+				"project",
+				"state",
+				"waitingForPerson",
+				"createdAt",
+				"updatedAt"
+			],
+			"type": "object"
+		},
+		"SessionCancelError": {
+			"description": "The errors of `session/cancel`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/SessionNotFound",
+					"properties": {
+						"reason": {
+							"const": "sessionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/SessionNotOpen",
+					"properties": {
+						"reason": {
+							"const": "sessionNotOpen",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"SessionCloseError": {
+			"description": "The errors of `session/close`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/SessionNotFound",
+					"properties": {
+						"reason": {
+							"const": "sessionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"SessionCreateError": {
+			"description": "The errors of `session/create`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/ProjectNotFound",
+					"properties": {
+						"reason": {
+							"const": "projectNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/ProjectFolderMissing",
+					"properties": {
+						"reason": {
+							"const": "projectFolderMissing",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/AgentNotFound",
+					"properties": {
+						"reason": {
+							"const": "agentNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/AgentNotReady",
+					"properties": {
+						"reason": {
+							"const": "agentNotReady",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"SessionCreateParameters": {
+			"description": "The parameters of `session/create`.",
+			"properties": {
+				"agent": {
+					"$ref": "#/$defs/AgentIdentifier"
+				},
+				"project": {
+					"$ref": "#/$defs/ProjectIdentifier"
+				}
+			},
+			"required": [
+				"project",
+				"agent"
+			],
+			"type": "object"
+		},
+		"SessionDeleteError": {
+			"description": "The errors of `session/delete`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/SessionNotFound",
+					"properties": {
+						"reason": {
+							"const": "sessionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"SessionDeleteOutcome": {
+			"anyOf": [
+				{
+					"const": "deleted",
+					"description": "The session is gone from Jade and from the agent's history."
+				},
+				{
+					"const": "settled",
+					"description": "The agent keeps its history, so the host settled the session instead."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"deleted",
+							"settled"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "What `session/delete` did."
+		},
+		"SessionDeleteResult": {
+			"description": "The result of `session/delete`.",
+			"properties": {
+				"outcome": {
+					"$ref": "#/$defs/SessionDeleteOutcome"
+				}
+			},
+			"required": [
+				"outcome"
+			],
+			"type": "object"
+		},
+		"SessionDetailsUpdate": {
+			"description": "The update of kind `session/details`: some fields of the session changed.\nA field left out stays as it was.",
+			"properties": {
+				"agentSession": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/AgentSessionIdentifier"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"state": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SessionState"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"title": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"updatedAt": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Timestamp"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"waitingForPerson": {
+					"type": [
+						"boolean",
+						"null"
+					]
+				}
+			},
+			"required": [
+				"session"
+			],
+			"type": "object"
+		},
+		"SessionIdentifier": {
+			"description": "Jade's identifier of a session. The host makes it when the session\nenters the index, and it never changes (D-0071). The agent's own\nidentifier is an [`AgentSessionIdentifier`], kept beside it.",
+			"type": "string"
+		},
+		"SessionListResult": {
+			"description": "The result of `session/list`.",
+			"properties": {
+				"sequence": {
+					"description": "The sequence number of the topic `index` that the list reflects.",
+					"format": "uint64",
+					"minimum": 0,
+					"type": "integer"
+				},
+				"sessions": {
+					"items": {
+						"$ref": "#/$defs/Session"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"sessions",
+				"sequence"
+			],
+			"type": "object"
+		},
+		"SessionNotFound": {
+			"description": "No session of the index has the identifier.",
+			"properties": {
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session"
+			],
+			"type": "object"
+		},
+		"SessionNotOpen": {
+			"description": "The session is not open, so no agent runs it. A client opens it first.",
+			"properties": {
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session"
+			],
+			"type": "object"
+		},
+		"SessionOpenError": {
+			"description": "The errors of `session/open`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/SessionNotFound",
+					"properties": {
+						"reason": {
+							"const": "sessionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/ProjectFolderMissing",
+					"properties": {
+						"reason": {
+							"const": "projectFolderMissing",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/AgentNotReady",
+					"properties": {
+						"reason": {
+							"const": "agentNotReady",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"SessionParameters": {
+			"description": "The parameters of the methods that name only a session: `session/open`,\n`session/close`, `session/cancel`, `session/settle` and\n`session/delete`.",
+			"properties": {
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session"
+			],
+			"type": "object"
+		},
+		"SessionPromptError": {
+			"description": "The errors of `session/prompt`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/SessionNotFound",
+					"properties": {
+						"reason": {
+							"const": "sessionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/SessionNotOpen",
+					"properties": {
+						"reason": {
+							"const": "sessionNotOpen",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/TurnRunning",
+					"properties": {
+						"reason": {
+							"const": "turnRunning",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"SessionPromptParameters": {
+			"description": "The parameters of `session/prompt`.",
+			"properties": {
+				"prompt": {
+					"description": "The blocks of the prompt, in order. Text in M-0001 (D-0086).",
+					"items": {
+						"$ref": "#/$defs/PromptContent"
+					},
+					"type": "array"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session",
+				"prompt"
+			],
+			"type": "object"
+		},
+		"SessionPromptResult": {
+			"description": "The result of `session/prompt`.",
+			"properties": {
+				"message": {
+					"$ref": "#/$defs/MessageIdentifier",
+					"description": "The message of the transcript that holds the prompt."
+				}
+			},
+			"required": [
+				"message"
+			],
+			"type": "object"
+		},
+		"SessionRemoved": {
+			"description": "The update of kind `index/sessionRemoved`: a session left the index, as\nwhen it was deleted.",
+			"properties": {
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session"
+			],
+			"type": "object"
+		},
+		"SessionSetConfigurationOptionError": {
+			"description": "The errors of `session/set_config_option`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/SessionNotFound",
+					"properties": {
+						"reason": {
+							"const": "sessionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/SessionNotOpen",
+					"properties": {
+						"reason": {
+							"const": "sessionNotOpen",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/ConfigurationOptionNotFound",
+					"properties": {
+						"reason": {
+							"const": "configurationOptionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/ConfigurationOptionValueInvalid",
+					"properties": {
+						"reason": {
+							"const": "configurationOptionValueInvalid",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"SessionSetConfigurationOptionParameters": {
+			"description": "The parameters of `session/set_config_option`.",
+			"properties": {
+				"option": {
+					"$ref": "#/$defs/ConfigurationOptionIdentifier"
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"value": {
+					"$ref": "#/$defs/ConfigurationOptionValue"
+				}
+			},
+			"required": [
+				"session",
+				"option",
+				"value"
+			],
+			"type": "object"
+		},
+		"SessionSettleError": {
+			"description": "The errors of `session/settle`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/SessionNotFound",
+					"properties": {
+						"reason": {
+							"const": "sessionNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"SessionSnapshot": {
+			"description": "The update of kind `session/snapshot`: the whole state of a session, which\nreplaces what the client had (D-0041, D-0083).",
+			"properties": {
+				"configurationOptions": {
+					"items": {
+						"$ref": "#/$defs/ConfigurationOption"
+					},
+					"type": "array"
+				},
+				"details": {
+					"$ref": "#/$defs/Session",
+					"description": "The session as the index has it."
+				},
+				"permissionRequests": {
+					"description": "The permission requests that wait for an answer.",
+					"items": {
+						"$ref": "#/$defs/PermissionRequest"
+					},
+					"type": "array"
+				},
+				"plan": {
+					"$ref": "#/$defs/Plan"
+				},
+				"questions": {
+					"description": "The questions that wait for an answer.",
+					"items": {
+						"$ref": "#/$defs/Question"
+					},
+					"type": "array"
+				},
+				"slashCommands": {
+					"items": {
+						"$ref": "#/$defs/SlashCommand"
+					},
+					"type": "array"
+				},
+				"transcript": {
+					"description": "The messages, tool calls and diffs, in the order each first appeared.",
+					"items": {
+						"$ref": "#/$defs/TranscriptEntry"
+					},
+					"type": "array"
+				},
+				"turn": {
+					"$ref": "#/$defs/Turn"
+				},
+				"usage": {
+					"$ref": "#/$defs/Usage"
+				}
+			},
+			"required": [
+				"details",
+				"transcript",
+				"plan",
+				"configurationOptions",
+				"slashCommands",
+				"usage",
+				"turn",
+				"permissionRequests",
+				"questions"
+			],
+			"type": "object"
+		},
+		"SessionState": {
+			"anyOf": [
+				{
+					"const": "working",
+					"description": "A turn runs."
+				},
+				{
+					"const": "active",
+					"description": "No turn runs, and the person has not settled the session."
+				},
+				{
+					"const": "settled",
+					"description": "The person settled the session. The host keeps this in the index."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"working",
+							"active",
+							"settled"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "Where a session is, as the sidebar groups sessions (D-0069)."
+		},
+		"SlashCommand": {
+			"description": "A slash command that an agent announces, which the person runs by sending\na prompt that starts with its name (D-0040).",
+			"properties": {
+				"description": {
+					"type": "string"
+				},
+				"inputHint": {
+					"description": "A hint for the text that follows the name, when the command takes any.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"name": {
+					"description": "The name, without the slash.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"description"
+			],
+			"type": "object"
+		},
+		"SlashCommandsUpdate": {
+			"description": "The update of kind `session/slashCommands`: replaces the list of slash\ncommands of the session whole.",
+			"properties": {
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"slashCommands": {
+					"items": {
+						"$ref": "#/$defs/SlashCommand"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"session",
+				"slashCommands"
+			],
+			"type": "object"
+		},
+		"StopReason": {
+			"anyOf": [
+				{
+					"const": "turnEnded",
+					"description": "The agent finished the turn."
+				},
+				{
+					"const": "limitReached",
+					"description": "The turn reached a limit of the agent, such as its maximum of tokens or of requests in a turn."
+				},
+				{
+					"const": "refused",
+					"description": "The agent refused to go on."
+				},
+				{
+					"const": "cancelled",
+					"description": "The person cancelled the turn."
+				},
+				{
+					"const": "agentExited",
+					"description": "The host set it: the agent's process ended during the turn (T-0010)."
+				},
+				{
+					"const": "hostStopped",
+					"description": "The host set it: the host stopped during the turn, and the session was interrupted (D-0042)."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"turnEnded",
+							"limitReached",
+							"refused",
+							"cancelled",
+							"agentExited",
+							"hostStopped"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "Why a turn ended."
+		},
+		"SubscribeError": {
+			"anyOf": [
+				{
+					"description": "The host no longer keeps the updates after the sequence number the\nclient gave. The client subscribes again without one, and gets a\nsnapshot.",
+					"properties": {
+						"oldestSequence": {
+							"description": "The oldest sequence number that the topic keeps.",
+							"format": "uint64",
+							"minimum": 0,
+							"type": "integer"
+						}
+					},
+					"required": [
+						"oldestSequence"
+					],
+					"type": "object"
+				},
+				{
+					"description": "The client gave a sequence number that the topic never reached, as\nafter the host lost its state.",
+					"properties": {
+						"latestSequence": {
+							"description": "The newest sequence number of the topic.",
+							"format": "uint64",
+							"minimum": 0,
+							"type": "integer"
+						}
+					},
+					"required": [
+						"latestSequence"
+					],
+					"type": "object"
+				},
+				{
+					"description": "The host has no topic with that name. The error has no data.",
+					"type": "null"
+				}
+			],
+			"description": "The errors of `subscribe`, in the shape that T-0005 gave them: the code\nsays which error it is, and the data, untagged, holds its fields."
+		},
+		"SubscribeParameters": {
+			"description": "The parameters of `subscribe`.",
+			"properties": {
+				"lastSequence": {
+					"description": "The last sequence number the client saw on this topic (D-0041). The\nhost sends the updates after it. Without it, the host sends only the\nupdates published after the subscription starts.",
+					"format": "uint64",
+					"minimum": 0,
+					"type": [
+						"integer",
+						"null"
+					]
+				},
+				"topic": {
+					"description": "The name of the topic: `session/<identifier>`, `index`, `agents` or\n`projects` (D-0083). [`crate::Topic`] reads and writes it.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"topic"
+			],
+			"type": "object"
+		},
+		"SubscribeResult": {
+			"description": "The result of `subscribe`. The host sends it before any update of the\nsubscription.",
+			"properties": {
+				"latestSequence": {
+					"description": "The sequence number of the topic's newest update when the subscription\nstarted, or 0 when it has none.",
+					"format": "uint64",
+					"minimum": 0,
+					"type": "integer"
+				},
+				"subscription": {
+					"$ref": "#/$defs/SubscriptionIdentifier"
+				}
+			},
+			"required": [
+				"subscription",
+				"latestSequence"
+			],
+			"type": "object"
+		},
+		"SubscriptionClosed": {
+			"description": "The parameters of the `subscription/closed` notification.\n\nThe host sends it when the client fell so far behind that the host no\nlonger keeps the updates it missed. The client subscribes again and gets a\nsnapshot.",
+			"properties": {
+				"subscription": {
+					"$ref": "#/$defs/SubscriptionIdentifier"
+				}
+			},
+			"required": [
+				"subscription"
+			],
+			"type": "object"
+		},
+		"SubscriptionIdentifier": {
+			"description": "The identifier of a subscription. The host picks it, and it is unique\nwithin a connection.",
+			"format": "uint64",
+			"minimum": 0,
+			"type": "integer"
+		},
+		"SubscriptionUpdate": {
+			"description": "The parameters of the `subscription/update` notification. Sequence numbers\nof a topic start at 1 and grow by one with each update (D-0041).\n\nThe payload is an [`Update`] (D-0083). The host's topics of T-0005 still\ncarry any JSON, so they use `SubscriptionUpdate<serde_json::Value>`.",
+			"properties": {
+				"payload": {
+					"$ref": "#/$defs/Update"
+				},
+				"sequence": {
+					"format": "uint64",
+					"minimum": 0,
+					"type": "integer"
+				},
+				"subscription": {
+					"$ref": "#/$defs/SubscriptionIdentifier"
+				}
+			},
+			"required": [
+				"subscription",
+				"sequence",
+				"payload"
+			],
+			"type": "object"
+		},
+		"SvgIcon": {
+			"description": "An icon as an SVG document.",
+			"properties": {
+				"document": {
+					"description": "The text of the SVG document.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"document"
+			],
+			"type": "object"
+		},
+		"TextAnswer": {
+			"description": "The text that the person wrote.",
+			"properties": {
+				"text": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"text"
+			],
+			"type": "object"
+		},
+		"TextContent": {
+			"description": "A piece of text.",
+			"properties": {
+				"text": {
+					"description": "The text, in Markdown when it comes from an agent.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"text"
+			],
+			"type": "object"
+		},
+		"TextInput": {
+			"description": "A question answered with text.",
+			"properties": {
+				"initialText": {
+					"description": "The text that the field starts with.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"multiline": {
+					"description": "Whether the answer can span several lines, as in an editor.",
+					"type": "boolean"
+				},
+				"placeholder": {
+					"description": "A hint shown in the empty field.",
+					"type": [
+						"string",
+						"null"
+					]
+				}
+			},
+			"required": [
+				"multiline"
+			],
+			"type": "object"
+		},
+		"Timestamp": {
+			"description": "A moment in time, as the number of milliseconds since the Unix epoch, in\nUTC.",
+			"format": "uint64",
+			"minimum": 0,
+			"type": "integer"
+		},
+		"ToolCall": {
+			"description": "A tool call of a session's transcript.",
+			"properties": {
+				"category": {
+					"$ref": "#/$defs/ToolCallCategory"
+				},
+				"content": {
+					"description": "What the tool call produced, such as the output of a command.",
+					"items": {
+						"$ref": "#/$defs/ContentBlock"
+					},
+					"type": "array"
+				},
+				"identifier": {
+					"$ref": "#/$defs/ToolCallIdentifier"
+				},
+				"locations": {
+					"description": "The paths of the files that the tool call reads or changes.",
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				},
+				"status": {
+					"$ref": "#/$defs/ToolCallStatus"
+				},
+				"title": {
+					"description": "A short description of what the tool call does, for the person.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"identifier",
+				"title",
+				"category",
+				"status",
+				"content",
+				"locations"
+			],
+			"type": "object"
+		},
+		"ToolCallCategory": {
+			"anyOf": [
+				{
+					"const": "read",
+					"description": "Reads files or data."
+				},
+				{
+					"const": "edit",
+					"description": "Changes files."
+				},
+				{
+					"const": "delete",
+					"description": "Removes files."
+				},
+				{
+					"const": "move",
+					"description": "Moves or renames files."
+				},
+				{
+					"const": "search",
+					"description": "Searches files or the web."
+				},
+				{
+					"const": "execute",
+					"description": "Runs a command."
+				},
+				{
+					"const": "think",
+					"description": "Reasons inside the agent."
+				},
+				{
+					"const": "fetch",
+					"description": "Fetches something from the network."
+				},
+				{
+					"const": "other",
+					"description": "Anything else."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"read",
+							"edit",
+							"delete",
+							"move",
+							"search",
+							"execute",
+							"think",
+							"fetch",
+							"other"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "What a tool call does, so that a client can pick an icon for it. ACP calls it the kind of a tool call, and the member `kind` already names the kind of an update."
+		},
+		"ToolCallIdentifier": {
+			"description": "The identifier of a tool call, unique inside its session.",
+			"type": "string"
+		},
+		"ToolCallStatus": {
+			"anyOf": [
+				{
+					"const": "pending",
+					"description": "The tool call waits to run, or waits for a permission."
+				},
+				{
+					"const": "running",
+					"description": "The tool call runs."
+				},
+				{
+					"const": "completed",
+					"description": "The tool call finished."
+				},
+				{
+					"const": "failed",
+					"description": "The tool call failed."
+				},
+				{
+					"const": "cancelled",
+					"description": "The tool call was cancelled, or the person refused it."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"pending",
+							"running",
+							"completed",
+							"failed",
+							"cancelled"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "How far a tool call got."
+		},
+		"ToolCallUpdate": {
+			"description": "The update of kind `session/toolCall`: adds a tool call, or changes one\n(D-0040). The first update of an identifier adds the tool call.\n\nA field left out stays as it was. On a new tool call it takes its default:\nan empty title, the category `other`, the status `pending`, and no content or\nlocations. A field given replaces the old value.",
+			"properties": {
+				"category": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/ToolCallCategory"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"content": {
+					"items": {
+						"$ref": "#/$defs/ContentBlock"
+					},
+					"type": [
+						"array",
+						"null"
+					]
+				},
+				"locations": {
+					"items": {
+						"type": "string"
+					},
+					"type": [
+						"array",
+						"null"
+					]
+				},
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"status": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/ToolCallStatus"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"title": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"toolCall": {
+					"$ref": "#/$defs/ToolCallIdentifier",
+					"description": "The tool call that the update adds or changes."
+				}
+			},
+			"required": [
+				"session",
+				"toolCall"
+			],
+			"type": "object"
+		},
+		"TranscriptEntry": {
+			"description": "One entry of a session's transcript.",
+			"oneOf": [
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/TranscriptMessage"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "message"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A message."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/ToolCall"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "toolCall"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A tool call."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/Diff"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "diff"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A diff."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"properties": {
+						"type": {
+							"not": {
+								"enum": [
+									"message",
+									"toolCall",
+									"diff"
+								]
+							},
+							"type": "string"
+						}
+					},
+					"required": [
+						"type"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"TranscriptMessage": {
+			"description": "A message of a session's transcript.",
+			"properties": {
+				"content": {
+					"description": "The blocks of the message, in order.",
+					"items": {
+						"$ref": "#/$defs/ContentBlock"
+					},
+					"type": "array"
+				},
+				"identifier": {
+					"$ref": "#/$defs/MessageIdentifier"
+				},
+				"role": {
+					"$ref": "#/$defs/MessageRole"
+				}
+			},
+			"required": [
+				"identifier",
+				"role",
+				"content"
+			],
+			"type": "object"
+		},
+		"Turn": {
+			"description": "The state of a session's turn.",
+			"properties": {
+				"state": {
+					"$ref": "#/$defs/TurnState"
+				},
+				"stopReason": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/StopReason"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "Why the last turn ended. Only an idle turn has one, and an agent can end\na turn without saying why."
+				}
+			},
+			"required": [
+				"state"
+			],
+			"type": "object"
+		},
+		"TurnRunning": {
+			"description": "A turn runs in the session. M-0001 has no prompt queue, so a prompt waits\nuntil the turn ends or is cancelled (D-0086).",
+			"properties": {
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				}
+			},
+			"required": [
+				"session"
+			],
+			"type": "object"
+		},
+		"TurnState": {
+			"anyOf": [
+				{
+					"const": "running",
+					"description": "The agent works on a prompt."
+				},
+				{
+					"const": "idle",
+					"description": "No turn runs."
+				},
+				{
+					"const": "waitingForAnswer",
+					"description": "The turn waits for the person to answer a permission request or a question."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"running",
+							"idle",
+							"waitingForAnswer"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "Where the turn of a session is (D-0040)."
+		},
+		"TurnUpdate": {
+			"description": "The update of kind `session/turn`: the turn of the session changed state.",
+			"properties": {
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"state": {
+					"$ref": "#/$defs/TurnState"
+				},
+				"stopReason": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/StopReason"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "Why the turn ended, when the state is idle."
+				}
+			},
+			"required": [
+				"session",
+				"state"
+			],
+			"type": "object"
+		},
+		"UnsubscribeParameters": {
+			"description": "The parameters of `unsubscribe`.",
+			"properties": {
+				"subscription": {
+					"$ref": "#/$defs/SubscriptionIdentifier"
+				}
+			},
+			"required": [
+				"subscription"
+			],
+			"type": "object"
+		},
+		"Update": {
+			"description": "One update of a topic, the payload of `subscription/update` (D-0083).\n\nOne type covers every topic, and the member `kind` says what the update is. A kind starts with the topic it travels on: `session/` for the topic `session/<identifier>`, then `index/`, `agents/` and `projects/`.\n\nAn update of a kind that this version does not know decodes to `Unknown` and keeps its members (D-0071).",
+			"oneOf": [
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/SessionDetailsUpdate"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/details"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "Fields of the session changed."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/MessageUpdate"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/message"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A message was added, or its content replaced."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/MessageChunk"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/messageChunk"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A piece of a streaming message, which appends to it."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/ToolCallUpdate"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/toolCall"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A tool call was added or changed."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/DiffUpdate"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/diff"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A diff was added or replaced."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/PlanUpdate"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/plan"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The plan was replaced."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/ConfigurationOptionsUpdate"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/configurationOptions"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The configuration options were replaced."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/SlashCommandsUpdate"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/slashCommands"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The slash commands were replaced."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/UsageUpdate"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/usage"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The usage was replaced."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/TurnUpdate"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/turn"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The turn changed state."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/PermissionRequestUpdate"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/permissionRequest"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A permission request was added or replaced."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/QuestionUpdate"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/question"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A question was added or replaced."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/SessionSnapshot"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "session/snapshot"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The whole state of the session."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/Session"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "index/session"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A session entered the index, or changed, as when its state changed. It replaces the session with the same identifier whole."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/SessionRemoved"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "index/sessionRemoved"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A session left the index."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/IndexSnapshot"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "index/snapshot"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "Every session of the index."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/Agent"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "agents/agent"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "An agent was added or changed. It replaces the agent with the same identifier whole."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/AgentsSnapshot"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "agents/snapshot"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "Every agent."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/Project"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "projects/project"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A project was added or changed. It replaces the project with the same identifier whole."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/ProjectRemoved"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "projects/projectRemoved"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A project was removed."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/ProjectsSnapshot"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "projects/snapshot"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "Every project."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"properties": {
+						"kind": {
+							"not": {
+								"enum": [
+									"session/details",
+									"session/message",
+									"session/messageChunk",
+									"session/toolCall",
+									"session/diff",
+									"session/plan",
+									"session/configurationOptions",
+									"session/slashCommands",
+									"session/usage",
+									"session/turn",
+									"session/permissionRequest",
+									"session/question",
+									"session/snapshot",
+									"index/session",
+									"index/sessionRemoved",
+									"index/snapshot",
+									"agents/agent",
+									"agents/snapshot",
+									"projects/project",
+									"projects/projectRemoved",
+									"projects/snapshot"
+								]
+							},
+							"type": "string"
+						}
+					},
+					"required": [
+						"kind"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"Usage": {
+			"description": "What a session used, as far as the agent reports it (D-0040). Each field is\nleft out when the agent does not report it.",
+			"properties": {
+				"contextWindow": {
+					"description": "The tokens that the context of the model holds at most.",
+					"format": "uint64",
+					"minimum": 0,
+					"type": [
+						"integer",
+						"null"
+					]
+				},
+				"cost": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Cost"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "What the session cost so far."
+				},
+				"usedTokens": {
+					"description": "The tokens that the context of the session holds.",
+					"format": "uint64",
+					"minimum": 0,
+					"type": [
+						"integer",
+						"null"
+					]
+				}
+			},
+			"type": "object"
+		},
+		"UsageUpdate": {
+			"description": "The update of kind `session/usage`: replaces the usage of the session\nwhole.",
+			"properties": {
+				"session": {
+					"$ref": "#/$defs/SessionIdentifier"
+				},
+				"usage": {
+					"$ref": "#/$defs/Usage"
+				}
+			},
+			"required": [
+				"session",
+				"usage"
+			],
+			"type": "object"
+		},
+		"VersionRange": {
+			"description": "The versions that one side supports, both ends included.",
+			"properties": {
+				"maximum": {
+					"$ref": "#/$defs/ProtocolVersion"
+				},
+				"minimum": {
+					"$ref": "#/$defs/ProtocolVersion"
+				}
+			},
+			"required": [
+				"minimum",
+				"maximum"
+			],
+			"type": "object"
+		}
+	},
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"allOf": [
+		{
+			"$ref": "#/$defs/Message"
+		}
+	],
+	"description": "The messages that a client and the host exchange over the socket, as JSON-RPC 2.0, with the session model of D-0040. A receiver ignores members it does not know, and keeps values of open enums that it does not know (D-0071).",
+	"methods": {
+		"agent/list": {
+			"changesState": false,
+			"error": {
+				"$ref": "#/$defs/NoError"
+			},
+			"params": {
+				"$ref": "#/$defs/Empty"
+			},
+			"result": {
+				"$ref": "#/$defs/AgentListResult"
+			}
+		},
+		"agent/refresh": {
+			"changesState": false,
+			"error": {
+				"$ref": "#/$defs/NoError"
+			},
+			"params": {
+				"$ref": "#/$defs/Empty"
+			},
+			"result": {
+				"$ref": "#/$defs/AgentListResult"
+			}
+		},
+		"host/status": {
+			"changesState": false,
+			"error": {
+				"$ref": "#/$defs/NoError"
+			},
+			"params": {
+				"$ref": "#/$defs/Empty"
+			},
+			"result": {
+				"$ref": "#/$defs/HostStatusResult"
+			}
+		},
+		"initialize": {
+			"changesState": false,
+			"error": {
+				"$ref": "#/$defs/NoCommonVersion"
+			},
+			"params": {
+				"$ref": "#/$defs/InitializeParameters"
+			},
+			"result": {
+				"$ref": "#/$defs/InitializeResult"
+			}
+		},
+		"permission/answer": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/PermissionAnswerError"
+			},
+			"params": {
+				"$ref": "#/$defs/PermissionAnswerParameters"
+			},
+			"result": {
+				"type": "null"
+			}
+		},
+		"project/add": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/ProjectAddError"
+			},
+			"params": {
+				"$ref": "#/$defs/ProjectAddParameters"
+			},
+			"result": {
+				"$ref": "#/$defs/Project"
+			}
+		},
+		"project/list": {
+			"changesState": false,
+			"error": {
+				"$ref": "#/$defs/NoError"
+			},
+			"params": {
+				"$ref": "#/$defs/Empty"
+			},
+			"result": {
+				"$ref": "#/$defs/ProjectListResult"
+			}
+		},
+		"project/remove": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/ProjectRemoveError"
+			},
+			"params": {
+				"$ref": "#/$defs/ProjectRemoveParameters"
+			},
+			"result": {
+				"type": "null"
+			}
+		},
+		"project/rename": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/ProjectRenameError"
+			},
+			"params": {
+				"$ref": "#/$defs/ProjectRenameParameters"
+			},
+			"result": {
+				"$ref": "#/$defs/Project"
+			}
+		},
+		"question/answer": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/QuestionAnswerError"
+			},
+			"params": {
+				"$ref": "#/$defs/QuestionAnswerParameters"
+			},
+			"result": {
+				"type": "null"
+			}
+		},
+		"session/cancel": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/SessionCancelError"
+			},
+			"params": {
+				"$ref": "#/$defs/SessionParameters"
+			},
+			"result": {
+				"type": "null"
+			}
+		},
+		"session/close": {
+			"changesState": false,
+			"error": {
+				"$ref": "#/$defs/SessionCloseError"
+			},
+			"params": {
+				"$ref": "#/$defs/SessionParameters"
+			},
+			"result": {
+				"type": "null"
+			}
+		},
+		"session/create": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/SessionCreateError"
+			},
+			"params": {
+				"$ref": "#/$defs/SessionCreateParameters"
+			},
+			"result": {
+				"$ref": "#/$defs/Session"
+			}
+		},
+		"session/delete": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/SessionDeleteError"
+			},
+			"params": {
+				"$ref": "#/$defs/SessionParameters"
+			},
+			"result": {
+				"$ref": "#/$defs/SessionDeleteResult"
+			}
+		},
+		"session/list": {
+			"changesState": false,
+			"error": {
+				"$ref": "#/$defs/NoError"
+			},
+			"params": {
+				"$ref": "#/$defs/Empty"
+			},
+			"result": {
+				"$ref": "#/$defs/SessionListResult"
+			}
+		},
+		"session/open": {
+			"changesState": false,
+			"error": {
+				"$ref": "#/$defs/SessionOpenError"
+			},
+			"params": {
+				"$ref": "#/$defs/SessionParameters"
+			},
+			"result": {
+				"$ref": "#/$defs/Session"
+			}
+		},
+		"session/prompt": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/SessionPromptError"
+			},
+			"params": {
+				"$ref": "#/$defs/SessionPromptParameters"
+			},
+			"result": {
+				"$ref": "#/$defs/SessionPromptResult"
+			}
+		},
+		"session/set_config_option": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/SessionSetConfigurationOptionError"
+			},
+			"params": {
+				"$ref": "#/$defs/SessionSetConfigurationOptionParameters"
+			},
+			"result": {
+				"type": "null"
+			}
+		},
+		"session/settle": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/SessionSettleError"
+			},
+			"params": {
+				"$ref": "#/$defs/SessionParameters"
+			},
+			"result": {
+				"type": "null"
+			}
+		},
+		"subscribe": {
+			"changesState": false,
+			"error": {
+				"$ref": "#/$defs/SubscribeError"
+			},
+			"params": {
+				"$ref": "#/$defs/SubscribeParameters"
+			},
+			"result": {
+				"$ref": "#/$defs/SubscribeResult"
+			}
+		},
+		"unsubscribe": {
+			"changesState": false,
+			"error": {
+				"$ref": "#/$defs/NoError"
+			},
+			"params": {
+				"$ref": "#/$defs/UnsubscribeParameters"
+			},
+			"result": {
+				"type": "null"
+			}
+		}
+	},
+	"notifications": {
+		"subscription/closed": {
+			"params": {
+				"$ref": "#/$defs/SubscriptionClosed"
+			}
+		},
+		"subscription/update": {
+			"params": {
+				"$ref": "#/$defs/SubscriptionUpdate"
+			}
+		}
+	},
+	"protocolVersion": 1,
+	"title": "Jade host protocol"
+}

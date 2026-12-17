@@ -1,11 +1,15 @@
 use crate::Frame;
 use crate::error_code;
+use schemars::JsonSchema;
+use schemars::Schema;
+use schemars::SchemaGenerator;
 use serde::Deserialize;
 use serde::Deserializer;
 use serde::Serialize;
 use serde::Serializer;
 use serde::de::Error as _;
 use serde_json::Value;
+use std::borrow::Cow;
 use std::fmt;
 
 /// The `jsonrpc` member, which always holds `"2.0"`.
@@ -36,8 +40,18 @@ impl<'de> Deserialize<'de> for JSONRPCVersion {
 	}
 }
 
+impl JsonSchema for JSONRPCVersion {
+	fn schema_name() -> Cow<'static, str> {
+		return Cow::Borrowed("JSONRPCVersion");
+	}
+
+	fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
+		return schemars::json_schema!({ "description": "The version of JSON-RPC, always 2.0.", "const": "2.0" });
+	}
+}
+
 /// The identifier that ties a response to its request.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 pub enum RequestIdentifier {
 	Number(i64),
@@ -45,7 +59,7 @@ pub enum RequestIdentifier {
 }
 
 /// A JSON-RPC 2.0 request.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Request {
 	jsonrpc: JSONRPCVersion,
 
@@ -80,7 +94,7 @@ impl Request {
 
 /// A JSON-RPC 2.0 notification: a request that has no identifier and gets no
 /// response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Notification {
 	jsonrpc: JSONRPCVersion,
 	pub method: String,
@@ -97,7 +111,7 @@ impl Notification {
 }
 
 /// The error of a failed request.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ErrorObject {
 	pub code: i64,
 	pub message: String,
@@ -129,7 +143,7 @@ impl fmt::Display for ErrorObject {
 impl std::error::Error for ErrorObject {}
 
 /// What a response carries: a result or an error, never both.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 pub enum ResponsePayload {
 	Success { result: Value },
@@ -137,7 +151,7 @@ pub enum ResponsePayload {
 }
 
 /// A JSON-RPC 2.0 response.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Response {
 	jsonrpc: JSONRPCVersion,
 
@@ -175,7 +189,7 @@ impl Response {
 }
 
 /// A JSON-RPC 2.0 message.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum Message {
 	Request(Request),
