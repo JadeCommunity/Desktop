@@ -9,6 +9,8 @@ mod contrast;
 mod kit;
 mod mix;
 mod radii;
+mod shared;
+mod sizes;
 mod spacing;
 mod typography;
 
@@ -19,18 +21,22 @@ pub use colors::ColorTokens;
 pub use colors::StatusColors;
 pub use contrast::contrast_ratio;
 pub use radii::Radii;
+pub use shared::Dark;
+pub use shared::dark;
+pub use sizes::Sizes;
 pub use spacing::Spacing;
 pub use typography::Typography;
 
 /// The smallest contrast ratio between text and the background it sits on.
 pub const MINIMUM_TEXT_CONTRAST: f32 = 4.5;
 
-/// A complete set of tokens: colours, radii, spacing and type.
+/// A complete set of tokens: colours, radii, spacing, sizes and type.
 #[derive(Clone, Copy, Debug)]
 pub struct Theme {
 	pub colors: ColorTokens,
 	pub radii: Radii,
 	pub spacing: Spacing,
+	pub sizes: Sizes,
 	pub typography: Typography,
 }
 
@@ -42,6 +48,7 @@ impl Theme {
 			colors: ColorTokens::dark(),
 			radii: Radii::standard(),
 			spacing: Spacing::standard(),
+			sizes: Sizes::standard(),
 			typography: Typography::standard(),
 		};
 	}

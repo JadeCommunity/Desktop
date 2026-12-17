@@ -33,6 +33,15 @@ const COMPONENT_STORIES: [&str; 13] = [
 	"Shell/Sidebar",
 ];
 
+const SHELL_STORIES: [&str; 6] = [
+	"Shell/First open",
+	"Shell/Groups by state",
+	"Shell/A turn starts and ends",
+	"Shell/Row",
+	"Shell/Waiting for the person",
+	"Shell/Host not reachable",
+];
+
 fn runtime_on(story: &str) -> Runtime<()> {
 	let mut runtime = application().headless_runtime(SIZE, Env::new(true, 1.0));
 
@@ -49,6 +58,34 @@ fn playground_theme_stories_all_open_and_draw() {
 
 		assert!(runtime.playground_env().is_some(), "{story} did not open");
 		assert!(!runtime.instances.is_empty(), "{story} drew nothing");
+	}
+}
+
+#[test]
+fn playground_shell_stories_all_open_and_draw() {
+	for story in SHELL_STORIES {
+		let runtime = runtime_on(story);
+
+		assert!(runtime.playground_env().is_some(), "{story} did not open");
+		assert!(!runtime.instances.is_empty(), "{story} drew nothing");
+	}
+}
+
+#[test]
+fn playground_shell_stories_show_what_their_scenario_says() {
+	let labels = [
+		("Shell/First open", "Add a folder"),
+		("Shell/Groups by state", "Settled"),
+		("Shell/A turn starts and ends", "Review the Effect 4 upgrade"),
+		("Shell/Row", "Claude Code"),
+		("Shell/Waiting for the person", "Delete the build directory"),
+		("Shell/Host not reachable", "Host not reachable"),
+	];
+
+	for (story, label) in labels {
+		let tree = runtime_on(story).accessibility_json().to_string();
+
+		assert!(tree.contains(label), "{story} does not show {label}");
 	}
 }
 
@@ -119,6 +156,7 @@ fn playground_theme_stories_use_no_colour_literal() {
 		("playground/context.rs", include_str!("context.rs")),
 		("playground/tokens.rs", include_str!("tokens.rs")),
 		("playground/components.rs", include_str!("components.rs")),
+		("playground/shell.rs", include_str!("shell.rs")),
 	] {
 		for constructor in ["Color::", "srgb", "oklch", "hex(\"", "rgb("] {
 			assert!(!source.contains(constructor), "{file} builds a colour with {constructor}");
