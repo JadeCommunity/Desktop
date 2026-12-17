@@ -74,7 +74,6 @@ A task script lives inside `devenv.nix`, not in a separate file. A task takes it
 - `devenv tasks run desktop:plugins`: builds the plugin components for `wasm32-wasip2`.
 - `devenv tasks run desktop:run`: builds `jade-desktop` and `jade` into `target/debug`, then runs `jade-desktop`.
 - `devenv tasks run desktop:rune-bump --input revision=<commit>`: moves the Rune pin in `Cargo.toml` to a commit of Rune's `dev` branch (the head of `dev` without the input), updates `Cargo.lock`, builds, and runs the headless checks if the workspace has them. It refuses a revision that needs a newer Rust than the toolchain.
-- `devenv tasks run desktop:real-agents --show-output`, with `--input agent=<name>` to check one agent: sends the prompts of the scripts in `crates/jade-fake-agent/scripts` to each real agent installed on the machine, checks `session/list` and `session/load`, and reports the agents that are not installed. It uses the owner's accounts, so run it by hand before a release and not in CI.
 
 ## Worktrees
 
