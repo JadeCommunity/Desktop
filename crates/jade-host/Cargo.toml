@@ -10,14 +10,13 @@ semver = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
 toml.workspace = true
-wasmtime = { workspace = true, features = ["component-model", "cranelift", "runtime", "std"] }
+wasmtime = { workspace = true, features = ["async", "component-model", "cranelift", "runtime", "std"] }
 wasmtime-wasi = { workspace = true, features = ["p2"] }
 
 [dev-dependencies]
 tempfile.workspace = true
-tokio = { workspace = true, features = ["time"] }
 
 [lints]
 workspace = true

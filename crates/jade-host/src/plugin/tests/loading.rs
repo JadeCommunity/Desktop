@@ -1,5 +1,6 @@
 use super::support::Plugins;
 use super::support::behavior_manifest;
+use super::support::within;
 use crate::plugin::CallError;
 use crate::plugin::LoadError;
 use crate::plugin::ManifestError;
@@ -32,21 +33,21 @@ fn plugin_without_a_component_lists_its_agent() {
 	assert!(host.failures().is_empty());
 }
 
-#[test]
-fn plugin_without_a_component_has_nothing_to_call() {
+#[tokio::test]
+async fn plugin_without_a_component_has_nothing_to_call() {
 	let plugins = Plugins::new();
 	plugins.add("agents", MINIMAL_AGENT);
 
 	let host = plugins.load();
 
-	assert!(matches!(host.detect("agents", "claude-code"), Err(CallError::NoComponent { .. })));
+	assert!(matches!(within(host.detect("agents", "claude-code")).await, Err(CallError::NoComponent { .. })));
 }
 
-#[test]
-fn call_to_an_unknown_plugin_is_an_error() {
+#[tokio::test]
+async fn call_to_an_unknown_plugin_is_an_error() {
 	let host = Plugins::new().load();
 
-	assert!(matches!(host.detect("missing", "agent"), Err(CallError::UnknownPlugin { .. })));
+	assert!(matches!(within(host.detect("missing", "agent")).await, Err(CallError::UnknownPlugin { .. })));
 }
 
 #[test]
@@ -90,43 +91,43 @@ fn component_that_imports_a_declared_interface_loads() {
 	assert!(host.plugin("behavior").is_some());
 }
 
-#[test]
-fn plugin_has_no_instance_until_it_is_called() {
+#[tokio::test]
+async fn plugin_has_no_instance_until_it_is_called() {
 	let plugins = Plugins::new();
 	plugins.add_with_component("behavior", &behavior_manifest("behavior", "0.1.0", "\"programs\"", ""));
 
 	let host = plugins.load();
 	let plugin = host.plugin("behavior").expect("the plugin loaded");
 
-	assert!(!plugin.has_instance());
+	assert!(!within(plugin.has_instance()).await);
 	assert_eq!(plugin.instantiation_count(), 0);
 }
 
-#[test]
-fn two_calls_in_a_row_use_the_same_instance() {
+#[tokio::test]
+async fn two_calls_in_a_row_use_the_same_instance() {
 	let plugins = Plugins::new();
 	plugins.add_with_component("behavior", &behavior_manifest("behavior", "0.1.0", "\"programs\"", ""));
 
 	let host = plugins.load();
 
-	let first = host.detect("behavior", "count").expect("the first call");
-	let second = host.detect("behavior", "count").expect("the second call");
+	let first = within(host.detect("behavior", "count")).await.expect("the first call");
+	let second = within(host.detect("behavior", "count")).await.expect("the second call");
 	let plugin = host.plugin("behavior").expect("the plugin loaded");
 
 	assert_eq!((first.version.as_deref(), second.version.as_deref()), (Some("1"), Some("2")));
-	assert!(plugin.has_instance());
+	assert!(within(plugin.has_instance()).await);
 	assert_eq!(plugin.instantiation_count(), 1);
 }
 
-#[test]
-fn plugin_finds_the_programs_its_manifest_names_and_no_others() {
+#[tokio::test]
+async fn plugin_finds_the_programs_its_manifest_names_and_no_others() {
 	let plugins = Plugins::new();
 	plugins.add_with_component("behavior", &behavior_manifest("behavior", "0.1.0", "\"programs\"", "\"echo\""));
 
 	let host = plugins.load();
 
-	let named = host.detect("behavior", "echo").expect("the call");
-	let other = host.detect("behavior", "ls").expect("the call");
+	let named = within(host.detect("behavior", "echo")).await.expect("the call");
+	let other = within(host.detect("behavior", "ls")).await.expect("the call");
 
 	assert!(named.version.is_some_and(|path| return path.ends_with("/echo")));
 	assert_eq!(other.version, None);

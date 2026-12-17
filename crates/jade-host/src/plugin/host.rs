@@ -145,12 +145,13 @@ impl PluginHost {
 	///
 	/// Returns an error when no loaded plugin has this identifier, or when the
 	/// call fails (see [`Plugin::detect`]).
-	pub fn detect(&self, plugin: &str, agent: &str) -> Result<AgentStatus, CallError> {
+	pub async fn detect(&self, plugin: &str, agent: &str) -> Result<AgentStatus, CallError> {
 		return self
 			.plugins
 			.get(plugin)
 			.ok_or_else(|| return CallError::UnknownPlugin { identifier: plugin.to_owned() })?
-			.detect(agent);
+			.detect(agent)
+			.await;
 	}
 }
 

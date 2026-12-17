@@ -1,6 +1,5 @@
 use super::bindings::ServerEntry;
 use super::bindings::jade::host::programs;
-use super::epoch::TICK;
 use super::error::CallError;
 use super::error::LoadError;
 use super::limits::MemoryLimiter;
@@ -11,9 +10,9 @@ use super::manifest::Manifest;
 use super::programs::ProgramAccess;
 use std::fs;
 use std::path::Path;
+use tokio::time::timeout;
 use wasmtime::Engine;
 use wasmtime::Store;
-use wasmtime::Trap;
 use wasmtime::component::Component;
 use wasmtime::component::HasSelf;
 use wasmtime::component::Linker;
@@ -75,7 +74,7 @@ impl Runtime {
 
 		let mut linker = Linker::new(engine);
 
-		wasmtime_wasi::p2::add_to_linker_sync(&mut linker).map_err(|error| return link_error(&error))?;
+		wasmtime_wasi::p2::add_to_linker_async(&mut linker).map_err(|error| return link_error(&error))?;
 
 		if manifest.interfaces.contains(&Interface::Programs) {
 			programs::add_to_linker::<PluginState, HasSelf<ProgramAccess>>(&mut linker, |state| {
@@ -87,17 +86,24 @@ impl Runtime {
 		return Ok(Some(Self { engine: engine.clone(), component, linker }));
 	}
 
-	/// Creates an instance under `limits`.
-	pub(super) fn start(&self, state: PluginState, limits: &PluginLimits) -> Result<Running, CallError> {
+	/// Creates an instance under `limits`. Instantiating has the same limit by
+	/// the clock as a call.
+	pub(super) async fn start(&self, state: PluginState, limits: &PluginLimits) -> Result<Running, CallError> {
 		let mut store = Store::new(&self.engine, state);
 
 		store.limiter(|state| return &mut state.limiter);
-		store.epoch_deadline_trap();
-		arm(&mut store, limits);
 
-		return match ServerEntry::instantiate(&mut store, &self.component, &self.linker) {
-			Ok(entry) => Ok(Running { store, entry }),
-			Err(error) => {
+		// A plugin that computes without waiting yields to the host every tick, so the limit by the clock can drop it.
+		store.set_epoch_deadline(1);
+		store.epoch_deadline_async_yield_and_update(1);
+
+		let instantiated =
+			timeout(limits.call_duration, ServerEntry::instantiate_async(&mut store, &self.component, &self.linker))
+				.await;
+
+		return match instantiated {
+			Ok(Ok(entry)) => Ok(Running { store, entry }),
+			Ok(Err(error)) => {
 				let failure = classify(&error, store.data(), limits);
 
 				Err(match failure {
@@ -105,6 +111,7 @@ impl Runtime {
 					other => other,
 				})
 			}
+			Err(_) => Err(CallError::TimeLimit { limit: limits.call_duration }),
 		};
 	}
 }
@@ -116,30 +123,25 @@ pub(super) struct Running {
 }
 
 impl Running {
-	/// Calls `agents.detect` under the CPU time limit of `limits`.
-	pub(super) fn detect(&mut self, agent: &str, limits: &PluginLimits) -> Result<AgentStatus, CallError> {
-		arm(&mut self.store, limits);
+	/// Calls `agents.detect` under the limit by the clock of `limits`.
+	///
+	/// When the limit passes, the call is dropped, and wasmtime runs no more
+	/// code of the plugin for it. The instance is in an unknown state, so the
+	/// caller must discard it.
+	pub(super) async fn detect(&mut self, agent: &str, limits: &PluginLimits) -> Result<AgentStatus, CallError> {
+		let call = self.entry.jade_host_agents().call_detect(&mut self.store, agent);
 
-		return match self.entry.jade_host_agents().call_detect(&mut self.store, agent) {
-			Ok(status) => Ok(AgentStatus { version: status.version, signed_in: status.signed_in }),
-			Err(error) => Err(classify(&error, self.store.data(), limits)),
+		return match timeout(limits.call_duration, call).await {
+			Ok(Ok(status)) => Ok(AgentStatus { version: status.version, signed_in: status.signed_in }),
+			Ok(Err(error)) => Err(classify(&error, self.store.data(), limits)),
+			Err(_) => Err(CallError::TimeLimit { limit: limits.call_duration }),
 		};
 	}
-}
-
-fn arm(store: &mut Store<PluginState>, limits: &PluginLimits) {
-	let ticks = limits.call_duration.as_millis().div_ceil(TICK.as_millis());
-
-	store.set_epoch_deadline(u64::try_from(ticks).unwrap_or(u64::MAX).max(1));
 }
 
 fn classify(error: &wasmtime::Error, state: &PluginState, limits: &PluginLimits) -> CallError {
 	if state.limiter.exceeded() {
 		return CallError::MemoryLimit { limit: limits.memory_bytes };
-	}
-
-	if error.downcast_ref::<Trap>() == Some(&Trap::Interrupt) {
-		return CallError::CpuLimit { limit: limits.call_duration };
 	}
 
 	return CallError::Trapped { detail: format!("{error:#}") };

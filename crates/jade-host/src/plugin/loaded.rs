@@ -11,10 +11,9 @@ use crate::environment::HostEnvironment;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::Mutex;
-use std::sync::PoisonError;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
+use tokio::sync::Mutex;
 use wasmtime::Engine;
 
 /// What a plugin found out about an agent (`agents.detect` in `wit/host.wit`).
@@ -87,10 +86,10 @@ impl Plugin {
 		return &self.folder;
 	}
 
-	/// Whether the plugin has an instance in memory.
-	#[must_use]
-	pub fn has_instance(&self) -> bool {
-		return self.instance.lock().unwrap_or_else(PoisonError::into_inner).is_some();
+	/// Whether the plugin has an instance in memory. It waits for a call that
+	/// is running, because that call holds the instance.
+	pub async fn has_instance(&self) -> bool {
+		return self.instance.lock().await.is_some();
 	}
 
 	/// How many instances the host has created for the plugin. An instance
@@ -103,26 +102,29 @@ impl Plugin {
 	/// Asks the plugin about an agent, creating the instance if there is none.
 	///
 	/// A call that fails drops the instance, so the next call starts a fresh
-	/// one.
+	/// one. So does a call that the host drops before it ends, for example
+	/// when the caller gives up: the call holds the instance while it runs and
+	/// hands it back only when it succeeds. Calls into one plugin run one at a
+	/// time.
 	///
 	/// # Errors
 	///
 	/// Returns an error when the plugin has no component, when the call passes
-	/// its memory or CPU time limit, or when the plugin traps.
-	pub fn detect(&self, agent: &str) -> Result<AgentStatus, CallError> {
+	/// its memory or time limit, or when the plugin traps.
+	pub async fn detect(&self, agent: &str) -> Result<AgentStatus, CallError> {
 		let runtime = self
 			.runtime
 			.as_ref()
 			.ok_or_else(|| return CallError::NoComponent { identifier: self.manifest.identifier.clone() })?;
 
-		let mut slot = self.instance.lock().unwrap_or_else(PoisonError::into_inner);
+		let mut slot = self.instance.lock().await;
 
 		let mut running = match slot.take() {
 			Some(running) => running,
-			None => self.start(runtime)?,
+			None => self.start(runtime).await?,
 		};
 
-		let status = running.detect(agent, &self.limits)?;
+		let status = running.detect(agent, &self.limits).await?;
 
 		*slot = Some(running);
 		drop(slot);
@@ -130,11 +132,11 @@ impl Plugin {
 		return Ok(status);
 	}
 
-	fn start(&self, runtime: &Runtime) -> Result<Running, CallError> {
+	async fn start(&self, runtime: &Runtime) -> Result<Running, CallError> {
 		let programs = ProgramAccess::new(self.manifest.named_programs(), Arc::clone(&self.environment));
 
 		self.instantiations.fetch_add(1, Ordering::Relaxed);
 
-		return runtime.start(PluginState::new(programs, &self.limits), &self.limits);
+		return runtime.start(PluginState::new(programs, &self.limits), &self.limits).await;
 	}
 }
