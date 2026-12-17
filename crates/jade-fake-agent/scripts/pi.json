@@ -1,0 +1,703 @@
+{
+  "agent": "pi",
+  "initialize": {
+    "agentCapabilities": {
+      "loadSession": true,
+      "promptCapabilities": {
+        "image": true,
+        "audio": false,
+        "embeddedContext": false
+      },
+      "mcpCapabilities": {
+        "http": false,
+        "sse": false
+      },
+      "sessionCapabilities": {
+        "list": {},
+        "delete": {},
+        "close": {}
+      },
+      "auth": {}
+    },
+    "authenticationMethods": [
+      {
+        "type": "terminal",
+        "id": "pi_terminal_login",
+        "name": "Launch pi in the terminal",
+        "description": "Start pi in an interactive terminal to configure API keys or login",
+        "args": [
+          "--terminal-login"
+        ]
+      }
+    ],
+    "agentInformation": {
+      "name": "pi-acp",
+      "title": "pi ACP adapter",
+      "version": "0.0.36"
+    }
+  },
+  "newSession": {
+    "modes": {
+      "currentModeId": "medium",
+      "availableModes": [
+        {
+          "id": "off",
+          "name": "Thinking: off"
+        },
+        {
+          "id": "minimal",
+          "name": "Thinking: minimal"
+        },
+        {
+          "id": "low",
+          "name": "Thinking: low"
+        },
+        {
+          "id": "medium",
+          "name": "Thinking: medium"
+        },
+        {
+          "id": "high",
+          "name": "Thinking: high"
+        },
+        {
+          "id": "xhigh",
+          "name": "Thinking: xhigh"
+        },
+        {
+          "id": "max",
+          "name": "Thinking: max"
+        }
+      ]
+    },
+    "configurationOptions": [
+      {
+        "id": "model",
+        "name": "Model",
+        "description": "Select the model for this session",
+        "category": "model",
+        "type": "select",
+        "currentValue": "autorouter/autorouter",
+        "options": [
+          {
+            "value": "autorouter/autorouter",
+            "name": "autorouter/AutoRouter"
+          },
+          {
+            "value": "autorouter/anthropic/claude-fable-5-2",
+            "name": "autorouter/Claude Fable 5.2"
+          },
+          {
+            "value": "autorouter/anthropic/claude-opus-5-5",
+            "name": "autorouter/Claude Opus 5.5"
+          },
+          {
+            "value": "autorouter/anthropic/claude-sonnet-5-5",
+            "name": "autorouter/Claude Sonnet 5.5"
+          },
+          {
+            "value": "autorouter/anthropic/claude-haiku-5-5",
+            "name": "autorouter/Claude Haiku 5.5"
+          }
+        ]
+      },
+      {
+        "id": "thought_level",
+        "name": "Thinking",
+        "description": "Set the reasoning effort for this session",
+        "category": "thought_level",
+        "type": "select",
+        "currentValue": "medium",
+        "options": [
+          {
+            "value": "off",
+            "name": "Thinking: off"
+          },
+          {
+            "value": "minimal",
+            "name": "Thinking: minimal"
+          },
+          {
+            "value": "low",
+            "name": "Thinking: low"
+          },
+          {
+            "value": "medium",
+            "name": "Thinking: medium"
+          },
+          {
+            "value": "high",
+            "name": "Thinking: high"
+          },
+          {
+            "value": "xhigh",
+            "name": "Thinking: xhigh"
+          },
+          {
+            "value": "max",
+            "name": "Thinking: max"
+          }
+        ]
+      }
+    ]
+  },
+  "storedSessions": [
+    {
+      "sessionId": "stored-session",
+      "workingDirectory": "/work/fixture",
+      "title": "Reply with the single word: ready.",
+      "history": [
+        {
+          "sessionUpdate": "user_message_chunk",
+          "content": {
+            "type": "text",
+            "text": "Reply with the single word: ready."
+          }
+        },
+        {
+          "sessionUpdate": "agent_message_chunk",
+          "content": {
+            "type": "text",
+            "text": "ready"
+          }
+        },
+        {
+          "sessionUpdate": "user_message_chunk",
+          "content": {
+            "type": "text",
+            "text": "Create a file named hello.txt that contains the word hello."
+          }
+        },
+        {
+          "sessionUpdate": "tool_call",
+          "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d",
+          "title": "codemode",
+          "status": "completed",
+          "rawInput": {
+            "code": "return await tools.write({ path: \"hello.txt\", content: \"hello\" });"
+          },
+          "rawOutput": {
+            "role": "toolResult",
+            "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d",
+            "toolName": "codemode",
+            "content": [
+              {
+                "type": "text",
+                "text": "Script completed\nWall time 0.1 seconds\nOutput:\n"
+              },
+              {
+                "type": "text",
+                "text": "Successfully wrote to hello.txt"
+              }
+            ],
+            "details": {
+              "calls": [
+                {
+                  "id": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d/1",
+                  "name": "write",
+                  "args": "{\"path\":\"hello.txt\",\"content\":\"hello\"}",
+                  "status": "ok",
+                  "durationMs": 1.977958999999828
+                }
+              ]
+            },
+            "isError": false,
+            "durationMs": 69,
+            "timestamp": 1797507122621,
+            "nestedCalls": {
+              "calls": [
+                {
+                  "id": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d/1",
+                  "name": "write",
+                  "status": "ok",
+                  "arguments": {
+                    "path": "hello.txt",
+                    "content": "hello"
+                  },
+                  "durationMs": 2
+                }
+              ],
+              "complete": true
+            }
+          }
+        },
+        {
+          "sessionUpdate": "tool_call_update",
+          "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d",
+          "status": "completed",
+          "content": [
+            {
+              "type": "content",
+              "content": {
+                "type": "text",
+                "text": "Script completed\nWall time 0.1 seconds\nOutput:\nSuccessfully wrote to hello.txt"
+              }
+            }
+          ],
+          "rawOutput": {
+            "role": "toolResult",
+            "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d",
+            "toolName": "codemode",
+            "content": [
+              {
+                "type": "text",
+                "text": "Script completed\nWall time 0.1 seconds\nOutput:\n"
+              },
+              {
+                "type": "text",
+                "text": "Successfully wrote to hello.txt"
+              }
+            ],
+            "details": {
+              "calls": [
+                {
+                  "id": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d/1",
+                  "name": "write",
+                  "args": "{\"path\":\"hello.txt\",\"content\":\"hello\"}",
+                  "status": "ok",
+                  "durationMs": 1.977958999999828
+                }
+              ]
+            },
+            "isError": false,
+            "durationMs": 69,
+            "timestamp": 1797507122621,
+            "nestedCalls": {
+              "calls": [
+                {
+                  "id": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d/1",
+                  "name": "write",
+                  "status": "ok",
+                  "arguments": {
+                    "path": "hello.txt",
+                    "content": "hello"
+                  },
+                  "durationMs": 2
+                }
+              ],
+              "complete": true
+            }
+          }
+        },
+        {
+          "sessionUpdate": "agent_message_chunk",
+          "content": {
+            "type": "text",
+            "text": "Created `hello.txt` containing `hello`."
+          }
+        },
+        {
+          "sessionUpdate": "session_info_update",
+          "title": "Reply with the single word: ready."
+        }
+      ]
+    }
+  ],
+  "turns": [
+    {
+      "prompt": "Reply with the single word: ready.",
+      "steps": [
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "agent_message_chunk",
+            "content": {
+              "type": "text",
+              "text": "pi v1.8.0\n---\n\n## Skills\n\n## Extensions\n"
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "session_info_update",
+            "_meta": {
+              "piAcp": {
+                "queueDepth": 0,
+                "running": true
+              }
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "usage_update",
+            "used": 11051,
+            "size": 872000
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "available_commands_update",
+            "availableCommands": [
+              {
+                "name": "compact",
+                "description": "Manually compact the session context",
+                "input": {
+                  "hint": "optional custom instructions"
+                }
+              },
+              {
+                "name": "autocompact",
+                "description": "Toggle automatic context compaction",
+                "input": {
+                  "hint": "on|off|toggle"
+                }
+              },
+              {
+                "name": "export",
+                "description": "Export session to an HTML file in the session cwd"
+              },
+              {
+                "name": "session",
+                "description": "Show session stats (messages, tokens, cost, session file)"
+              },
+              {
+                "name": "name",
+                "description": "Set session display name",
+                "input": {
+                  "hint": "<name>"
+                }
+              },
+              {
+                "name": "steering",
+                "description": "Get/set pi steering message delivery mode (how queued steering messages are delivered)",
+                "input": {
+                  "hint": "(no args to show) all | one-at-a-time"
+                }
+              },
+              {
+                "name": "follow-up",
+                "description": "Get/set pi follow-up message delivery mode (how queued follow-up messages are delivered)",
+                "input": {
+                  "hint": "(no args to show) all | one-at-a-time"
+                }
+              },
+              {
+                "name": "changelog",
+                "description": "Show pi changelog"
+              }
+            ]
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "session_info_update",
+            "title": "Reply with the single word: ready.",
+            "updatedAt": "2026-12-17T11:31:53.804Z"
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "agent_message_chunk",
+            "content": {
+              "type": "text",
+              "text": "ready"
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "usage_update",
+            "used": 12200,
+            "size": 872000
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "session_info_update",
+            "_meta": {
+              "piAcp": {
+                "queueDepth": 0,
+                "running": false
+              }
+            }
+          }
+        },
+        {
+          "type": "endTurn",
+          "stopReason": "end_turn"
+        }
+      ]
+    },
+    {
+      "prompt": "Create a file named hello.txt that contains the word hello.",
+      "steps": [
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "session_info_update",
+            "_meta": {
+              "piAcp": {
+                "queueDepth": 0,
+                "running": true
+              }
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "usage_update",
+            "used": 12215,
+            "size": 872000
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "tool_call",
+            "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d",
+            "title": "codemode"
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d",
+            "status": "pending",
+            "rawInput": {
+              "code": "return await tools.write({ path: \"hello.txt\", content: \"hello\" });"
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d",
+            "status": "in_progress",
+            "rawInput": {
+              "code": "return await tools.write({ path: \"hello.txt\", content: \"hello\" });"
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d",
+            "status": "in_progress",
+            "content": [
+              {
+                "type": "content",
+                "content": {
+                  "type": "text",
+                  "text": "{\n  \"content\": [],\n  \"details\": {\n    \"calls\": []\n  }\n}"
+                }
+              }
+            ],
+            "rawOutput": {
+              "content": [],
+              "details": {
+                "calls": []
+              }
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "usage_update",
+            "used": 12290,
+            "size": 872000
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "tool_call",
+            "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d/1",
+            "title": "write",
+            "kind": "edit",
+            "status": "in_progress",
+            "locations": [
+              {
+                "path": "/work/fixture/hello.txt"
+              }
+            ],
+            "rawInput": {
+              "path": "hello.txt",
+              "content": "hello"
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d",
+            "status": "in_progress",
+            "content": [
+              {
+                "type": "content",
+                "content": {
+                  "type": "text",
+                  "text": "{\n  \"content\": [],\n  \"details\": {\n    \"calls\": [\n      {\n        \"id\": \"toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d/?\",\n        \"name\": \"write\",\n        \"args\": \"{\\\"path\\\":\\\"hello.txt\\\",\\\"content\\\":\\\"hello\\\"}\",\n        \"status\": \"running\"\n      }\n    ]\n  }\n}"
+                }
+              }
+            ],
+            "rawOutput": {
+              "content": [],
+              "details": {
+                "calls": [
+                  {
+                    "id": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d/?",
+                    "name": "write",
+                    "args": "{\"path\":\"hello.txt\",\"content\":\"hello\"}",
+                    "status": "running"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d/1",
+            "status": "completed",
+            "content": [
+              {
+                "type": "diff",
+                "path": "hello.txt",
+                "newText": "hello"
+              }
+            ]
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d",
+            "status": "in_progress",
+            "content": [
+              {
+                "type": "content",
+                "content": {
+                  "type": "text",
+                  "text": "{\n  \"content\": [],\n  \"details\": {\n    \"calls\": [\n      {\n        \"id\": \"toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d/1\",\n        \"name\": \"write\",\n        \"args\": \"{\\\"path\\\":\\\"hello.txt\\\",\\\"content\\\":\\\"hello\\\"}\",\n        \"status\": \"ok\",\n        \"durationMs\": 1.977958999999828\n      }\n    ]\n  }\n}"
+                }
+              }
+            ],
+            "rawOutput": {
+              "content": [],
+              "details": {
+                "calls": [
+                  {
+                    "id": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d/1",
+                    "name": "write",
+                    "args": "{\"path\":\"hello.txt\",\"content\":\"hello\"}",
+                    "status": "ok",
+                    "durationMs": 1.977958999999828
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "tool_call_update",
+            "toolCallId": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d",
+            "status": "completed",
+            "content": [
+              {
+                "type": "content",
+                "content": {
+                  "type": "text",
+                  "text": "Script completed\nWall time 0.1 seconds\nOutput:\nSuccessfully wrote to hello.txt"
+                }
+              }
+            ],
+            "rawOutput": {
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Script completed\nWall time 0.1 seconds\nOutput:\n"
+                },
+                {
+                  "type": "text",
+                  "text": "Successfully wrote to hello.txt"
+                }
+              ],
+              "details": {
+                "calls": [
+                  {
+                    "id": "toolu_018Sogw6JCMDLU55BEBdnH2K|fc_a30eab18-d37b-49cd-8bf9-5ce3bed2ee3d/1",
+                    "name": "write",
+                    "args": "{\"path\":\"hello.txt\",\"content\":\"hello\"}",
+                    "status": "ok",
+                    "durationMs": 1.977958999999828
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "usage_update",
+            "used": 12310,
+            "size": 872000
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "agent_message_chunk",
+            "content": {
+              "type": "text",
+              "text": "Created `hello.txt"
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "agent_message_chunk",
+            "content": {
+              "type": "text",
+              "text": "` containing `hello`."
+            }
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "usage_update",
+            "used": 12348,
+            "size": 872000
+          }
+        },
+        {
+          "type": "update",
+          "update": {
+            "sessionUpdate": "session_info_update",
+            "_meta": {
+              "piAcp": {
+                "queueDepth": 0,
+                "running": false
+              }
+            }
+          }
+        },
+        {
+          "type": "endTurn",
+          "stopReason": "end_turn"
+        }
+      ]
+    }
+  ]
+}

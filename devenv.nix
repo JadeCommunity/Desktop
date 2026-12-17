@@ -22,4 +22,9 @@
   # A devenv task takes no arguments, so the revision comes from the RUNE_REVISION environment variable (D-0008).
   tasks."desktop:rune-bump".exec = "bash scripts/rune-bump.sh";
   tasks."desktop:rune-bump".cwd = toString ./.;
+
+  # Runs the prompts of the recorded scripts on the agents installed on this machine, and checks session/list and session/load.
+  # It uses the owner's accounts. Pass options with the environment variable, for example: JADE_REAL_AGENTS_ARGUMENTS="--agent pi".
+  tasks."desktop:real-agents".exec = "cargo gc run -p jade-fake-agent --bin jade-real-agents -- check $JADE_REAL_AGENTS_ARGUMENTS";
+  tasks."desktop:real-agents".cwd = toString ./.;
 }
