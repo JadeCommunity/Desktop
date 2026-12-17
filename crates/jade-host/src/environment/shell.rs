@@ -1,18 +1,25 @@
 use super::CaptureError;
 use super::CaptureOptions;
+use crate::process;
+use crate::process::RunFailure;
+use crate::process::RunLimits;
+use nix::unistd::Uid;
+use nix::unistd::User;
 use std::collections::BTreeMap;
-use std::io::Read;
+use std::panic::resume_unwind;
 use std::path::Path;
 use std::path::PathBuf;
-use std::process::Command;
 use std::process::Stdio;
-use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
-use std::time::Instant;
+use tokio::process::Command;
+use tokio::runtime::Builder;
 
 /// How long the host waits for the login shell by default.
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The most the shell may print. An environment is far smaller.
+const OUTPUT_LIMIT: usize = 16 * 1024 * 1024;
 
 /// Text printed before and after the environment, so that whatever the shell
 /// startup files print does not end up in it.
@@ -50,47 +57,42 @@ pub fn capture(
 	return parse(&output);
 }
 
+/// Runs the shell on a runtime of its own, in a thread of its own, so that the
+/// capture works whether or not the caller is inside a runtime. The shell runs
+/// in a process group that the runner ends at the limits.
 fn run(shell: &Path, timeout: Duration) -> Result<Vec<u8>, CaptureError> {
-	let deadline = Instant::now() + timeout;
+	let mut command = Command::new(shell);
+	command.args(arguments(&script())).stdout(Stdio::piped()).stderr(Stdio::null());
 
-	let mut child = Command::new(shell)
-		.args(arguments(&script()))
-		.stdin(Stdio::null())
-		.stdout(Stdio::piped())
-		.stderr(Stdio::null())
-		.spawn()
-		.map_err(|error| return CaptureError::spawn(shell, &error))?;
+	let limits = RunLimits { timeout, output_bytes: OUTPUT_LIMIT };
 
-	// A thread reads the pipe so that a large environment cannot fill it. The
-	// host never joins the thread: a process the shell left behind can keep
-	// the pipe open after the shell is gone.
-	let mut pipe = child.stdout.take().ok_or(CaptureError::Malformed)?;
-	let (sender, receiver) = mpsc::channel();
+	let result = thread::scope(|scope| {
+		return scope
+			.spawn(|| {
+				let runtime = Builder::new_current_thread()
+					.enable_all()
+					.build()
+					.map_err(|error| return RunFailure::Spawn(error))?;
 
-	thread::spawn(move || {
-		let mut bytes = Vec::new();
-		let _ = pipe.read_to_end(&mut bytes);
-		let _ = sender.send(bytes);
+				return runtime.block_on(process::run(command, limits));
+			})
+			.join()
+			.unwrap_or_else(|panic| resume_unwind(panic));
 	});
 
-	loop {
-		match child.try_wait() {
-			Ok(Some(status)) if status.success() => break,
-			Ok(Some(status)) => return Err(CaptureError::failed(status)),
-			Ok(None) if Instant::now() >= deadline => {
-				let _ = child.kill();
-				let _ = child.wait();
+	let completed = result.map_err(|failure| {
+		return match failure {
+			RunFailure::Spawn(error) | RunFailure::Wait(error) => CaptureError::spawn(shell, &error),
+			RunFailure::TimedOut => CaptureError::TimedOut(timeout),
+			RunFailure::OutputTooLarge => CaptureError::Malformed,
+		};
+	})?;
 
-				return Err(CaptureError::TimedOut(timeout));
-			}
-			Ok(None) => thread::sleep(Duration::from_millis(10)),
-			Err(error) => return Err(CaptureError::spawn(shell, &error)),
-		}
+	if !completed.status.success() {
+		return Err(CaptureError::failed(completed.status));
 	}
 
-	return receiver
-		.recv_timeout(deadline.saturating_duration_since(Instant::now()))
-		.map_err(|_| return CaptureError::TimedOut(timeout));
+	return Ok(completed.standard_output);
 }
 
 fn parse(output: &[u8]) -> Result<BTreeMap<String, String>, CaptureError> {
@@ -128,42 +130,14 @@ fn rfind(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 	return haystack.windows(needle.len()).rposition(|window| return window == needle);
 }
 
-/// The shell of the user's account: `dscl` on macOS, `getent` elsewhere. Both
-/// are asked by name, so a service with an empty `PATH` finds them through the
-/// system directories.
-fn account_shell() -> Option<PathBuf> {
-	let user = command_output("/usr/bin/id", &["-un"])?;
-	let user = user.trim();
+/// The login shell in the account entry of the current user. It reads the
+/// entry and starts no process. A service with an empty `PATH` finds it too.
+pub(super) fn account_shell() -> Option<PathBuf> {
+	let user = User::from_uid(Uid::current()).ok()??;
 
-	let shell = account_record(user)?;
-
-	if shell.is_empty() {
+	if user.shell.as_os_str().is_empty() {
 		return None;
 	}
 
-	return Some(PathBuf::from(shell));
-}
-
-#[cfg(target_os = "macos")]
-fn account_record(user: &str) -> Option<String> {
-	let record = command_output("/usr/bin/dscl", &[".", "-read", &format!("/Users/{user}"), "UserShell"])?;
-
-	return Some(record.trim().strip_prefix("UserShell:")?.trim().to_owned());
-}
-
-#[cfg(not(target_os = "macos"))]
-fn account_record(user: &str) -> Option<String> {
-	let record = command_output("getent", &["passwd", user])?;
-
-	return Some(record.trim().rsplit(':').next()?.to_owned());
-}
-
-fn command_output(program: &str, arguments: &[&str]) -> Option<String> {
-	let output = Command::new(program).args(arguments).stdin(Stdio::null()).output().ok()?;
-
-	if !output.status.success() {
-		return None;
-	}
-
-	return String::from_utf8(output.stdout).ok();
+	return Some(user.shell);
 }
