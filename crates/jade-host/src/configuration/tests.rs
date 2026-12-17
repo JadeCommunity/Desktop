@@ -1,11 +1,8 @@
 use super::Configuration;
 use super::ConfigurationError;
-use super::paths::resolve;
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::ffi::OsString;
 use std::fs;
-use std::path::PathBuf;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -150,14 +147,4 @@ fn rejects_a_variable_name_with_an_equals_sign() {
 	let error = Configuration::parse("[environment]\nadd = { \"A=B\" = \"1\" }\n").unwrap_err();
 
 	assert!(error.to_string().contains("environment.add"), "{error}");
-}
-
-#[test]
-fn default_paths_follow_xdg() {
-	let os = |text: &str| Some(OsString::from(text));
-
-	assert_eq!(resolve(os("/xdg"), os("/home/a"), ".config"), Some(PathBuf::from("/xdg/jade")));
-	assert_eq!(resolve(None, os("/home/a"), ".local/state"), Some(PathBuf::from("/home/a/.local/state/jade")));
-	assert_eq!(resolve(os("relative"), os("/home/a"), ".config"), Some(PathBuf::from("/home/a/.config/jade")));
-	assert_eq!(resolve(None, None, ".config"), None);
 }

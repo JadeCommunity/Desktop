@@ -1,7 +1,6 @@
 use super::StatusArguments;
 use super::StatusError;
 use super::StatusReport;
-use jade_host::socket::SOCKET_FILE_NAME;
 use jade_protocol::Capabilities;
 use jade_protocol::Frame;
 use jade_protocol::HostStatusResult;
@@ -13,6 +12,7 @@ use jade_protocol::Request;
 use jade_protocol::RequestIdentifier;
 use jade_protocol::ResponsePayload;
 use jade_protocol::SUPPORTED_VERSIONS;
+use jade_protocol::location::socket_path_in;
 use jade_protocol::method::Empty;
 use jade_protocol::method::HostStatus;
 use jade_protocol::method::Method;
@@ -38,7 +38,7 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// Asks the host of a state directory what it is doing, and prints the answer.
 pub(super) async fn status(arguments: &StatusArguments) -> Result<(), StatusError> {
 	let state_directory = arguments.state.resolve().ok_or(StatusError::NoStateDirectory)?;
-	let socket = state_directory.join(SOCKET_FILE_NAME);
+	let socket = socket_path_in(&state_directory);
 
 	let status = timeout(PATIENCE, fetch(&state_directory, &socket))
 		.await

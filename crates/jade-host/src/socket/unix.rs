@@ -3,6 +3,7 @@ use super::transport::Listener;
 use super::transport::StreamReader;
 use super::transport::StreamWriter;
 use crate::state::StateDirectory;
+use jade_protocol::location::socket_path_in;
 use std::fs;
 use std::io;
 use std::io::ErrorKind;
@@ -14,9 +15,6 @@ use std::path::PathBuf;
 use tokio::net::UnixListener;
 use tokio::net::unix::OwnedReadHalf;
 use tokio::net::unix::OwnedWriteHalf;
-
-/// The name of the socket file in the state directory.
-pub const SOCKET_FILE_NAME: &str = "host.sock";
 
 /// The most bytes that the operating system accepts in the path of a Unix
 /// socket, counting the terminating zero byte. macOS and the BSDs have 104,
@@ -49,7 +47,7 @@ impl UnixSocketListener {
 	/// The path of the socket in a state directory.
 	#[must_use]
 	pub fn path_in(state: &StateDirectory) -> PathBuf {
-		return state.path().join(SOCKET_FILE_NAME);
+		return socket_path_in(state.path());
 	}
 
 	/// Listens on the socket of a state directory.

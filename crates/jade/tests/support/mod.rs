@@ -1,6 +1,7 @@
 //! What the tests that run the `jade` binary share: a state directory of their
 //! own, a host that ends with the test, and a limit on every wait.
 
+use jade_protocol::location::socket_path_in;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::Child;
@@ -15,8 +16,6 @@ use tempfile::TempDir;
 /// No command of these tests takes this long, and one that hangs must fail
 /// the test and not stop the run.
 pub const LIMIT: Duration = Duration::from_secs(120);
-
-pub const SOCKET_FILE_NAME: &str = "host.sock";
 
 /// A state directory, a configuration folder and the `jade` binary to run. The
 /// socket path stays under the 104 bytes of macOS.
@@ -45,7 +44,7 @@ impl Sandbox {
 	}
 
 	pub fn socket(&self) -> PathBuf {
-		return self.state().join(SOCKET_FILE_NAME);
+		return socket_path_in(&self.state());
 	}
 
 	pub fn command(&self, subcommand: &str) -> Command {

@@ -6,7 +6,6 @@ use jade_host::environment::HostEnvironment;
 use jade_host::plugin::PluginHost;
 use jade_host::plugin::PluginLimits;
 use jade_host::socket::Router;
-use jade_host::socket::SOCKET_FILE_NAME;
 use jade_host::socket::Server;
 use jade_host::socket::UnixSocketListener;
 use jade_host::state::HostLock;
@@ -15,6 +14,7 @@ use jade_host::state::StateError;
 use jade_host::status::StatusSources;
 use jade_host::status::add_host_status;
 use jade_host::status::host_status;
+use jade_protocol::location::socket_path_in;
 use std::io;
 use tokio::signal::unix::Signal;
 use tokio::signal::unix::SignalKind;
@@ -63,7 +63,7 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 	// is removed. Only the host that holds it replaces a socket file and binds.
 	let _lock = HostLock::acquire(&path).map_err(|error| match error {
 		StateError::HostRunning { .. } => {
-			ServeError::AlreadyRunning { socket: path.join(SOCKET_FILE_NAME), state_directory: path.clone() }
+			ServeError::AlreadyRunning { socket: socket_path_in(&path), state_directory: path.clone() }
 		}
 		other => ServeError::State(other),
 	})?;

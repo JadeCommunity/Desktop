@@ -55,8 +55,28 @@ pub struct InitializeParameters {
 	pub capabilities: Capabilities,
 }
 
+/// The identifier of one run of the host, made when the host starts (D-0081).
+///
+/// A client that reconnects compares it with the one it had, to tell a
+/// dropped connection from a host that restarted. The value is opaque.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(transparent)]
+pub struct RunIdentifier(String);
+
+impl RunIdentifier {
+	#[must_use]
+	pub fn new(value: impl Into<String>) -> Self {
+		return Self(value.into());
+	}
+
+	#[must_use]
+	pub fn as_str(&self) -> &str {
+		return &self.0;
+	}
+}
+
 /// The result of `initialize`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InitializeResult {
 	/// The version that both sides use from now on.
@@ -65,6 +85,11 @@ pub struct InitializeResult {
 	/// The capabilities of the host. A feature works only when both sides list
 	/// it.
 	pub capabilities: Capabilities,
+
+	/// The run of the host that answered. It changes every time the host
+	/// starts, and the host forgets the idempotency keys of the run before
+	/// (D-0081).
+	pub run: RunIdentifier,
 }
 
 /// The data of the error that answers `initialize` when the ranges do not

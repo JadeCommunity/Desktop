@@ -23,6 +23,7 @@ use jade_protocol::Request;
 use jade_protocol::RequestIdentifier;
 use jade_protocol::Response;
 use jade_protocol::ResponsePayload;
+use jade_protocol::RunIdentifier;
 use jade_protocol::SUBSCRIBE_METHOD;
 use jade_protocol::SUBSCRIPTION_CLOSED_METHOD;
 use jade_protocol::SUBSCRIPTION_UPDATE_METHOD;
@@ -70,6 +71,7 @@ const HOST_RANGE: VersionRange = jade_protocol::SUPPORTED_VERSIONS;
 struct Host {
 	_directory: TempDir,
 	state: StateDirectory,
+	run: RunIdentifier,
 	task: JoinHandle<()>,
 }
 
@@ -80,11 +82,12 @@ impl Host {
 
 		let listener = UnixSocketListener::bind_in(&state)?;
 		let server = Server::new(router);
+		let run = server.run().clone();
 		let task = tokio::spawn(async move {
 			let _ = server.serve(listener).await;
 		});
 
-		return Ok(Self { _directory: directory, state, task });
+		return Ok(Self { _directory: directory, state, run, task });
 	}
 
 	fn path(&self) -> PathBuf {
@@ -259,6 +262,27 @@ async fn socket_agrees_on_a_version_and_answers_with_its_capabilities() -> TestR
 	let result: InitializeResult = success(response)?;
 	assert_eq!(result.version, HOST_RANGE.maximum);
 	assert_eq!(result.capabilities, Capabilities { streams: false });
+
+	return Ok(());
+}
+
+#[tokio::test]
+async fn socket_names_the_run_of_the_host_in_every_initialize() -> TestResult {
+	let (host, _, _) = start()?;
+	let (other, _, _) = start()?;
+
+	let mut first = host.connect().await?;
+	let mut second = host.connect().await?;
+	let mut elsewhere = other.connect().await?;
+
+	let first: InitializeResult = success(first.initialize(HOST_RANGE).await?)?;
+	let second: InitializeResult = success(second.initialize(HOST_RANGE).await?)?;
+	let elsewhere: InitializeResult = success(elsewhere.initialize(HOST_RANGE).await?)?;
+
+	assert_eq!(first.run, host.run);
+	assert_eq!(second.run, host.run);
+	assert_ne!(elsewhere.run, host.run, "a host that starts again makes a new identifier");
+	assert_ne!(host.run.as_str(), "");
 
 	return Ok(());
 }

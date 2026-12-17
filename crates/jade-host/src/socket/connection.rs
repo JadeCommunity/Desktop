@@ -207,7 +207,8 @@ impl Connection {
 
 		self.initialized = true;
 
-		let result = InitializeResult { version, capabilities: self.shared.capabilities };
+		let result = InitializeResult { version, capabilities: self.shared.capabilities, run: self.shared.run.clone() };
+
 		self.send_result(request.identifier, &result).await;
 
 		return Flow::Continue;

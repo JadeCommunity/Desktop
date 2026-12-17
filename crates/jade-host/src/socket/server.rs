@@ -4,8 +4,11 @@ use super::idempotency::IdempotencyStore;
 use super::router::Router;
 use super::transport::Listener;
 use jade_protocol::Capabilities;
+use jade_protocol::RunIdentifier;
 use jade_protocol::SUPPORTED_VERSIONS;
 use jade_protocol::VersionRange;
+use std::collections::hash_map::RandomState;
+use std::hash::BuildHasher;
 use std::io;
 use std::sync::Arc;
 use tokio::task::JoinSet;
@@ -16,6 +19,9 @@ pub(super) struct Shared {
 	pub idempotency: IdempotencyStore,
 	pub versions: VersionRange,
 	pub capabilities: Capabilities,
+
+	/// Made when the server is created, which is when the host starts.
+	pub run: RunIdentifier,
 }
 
 /// The host's side of the protocol: it accepts connections and serves the
@@ -33,9 +39,17 @@ impl Server {
 			versions: SUPPORTED_VERSIONS,
 			// Streams come with M-0002 (D-0053).
 			capabilities: Capabilities { streams: false },
+			run: new_run_identifier(),
 		};
 
 		return Self { shared: Arc::new(shared) };
+	}
+
+	/// The identifier of this run of the host, which `initialize` returns
+	/// (D-0081).
+	#[must_use]
+	pub fn run(&self) -> &RunIdentifier {
+		return &self.shared.run;
 	}
 
 	/// Accepts connections from `listener` and serves each one in a task.
@@ -59,4 +73,12 @@ impl Server {
 			while connections.try_join_next().is_some() {}
 		}
 	}
+}
+
+/// Makes the identifier of a run: 128 random bits in hexadecimal. `RandomState`
+/// takes its keys from the operating system, so this needs no dependency.
+fn new_run_identifier() -> RunIdentifier {
+	let random = || return RandomState::new().hash_one(0_u8);
+
+	return RunIdentifier::new(format!("{:016x}{:016x}", random(), random()));
 }

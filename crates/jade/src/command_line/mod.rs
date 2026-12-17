@@ -4,7 +4,7 @@
 use clap::Args;
 use clap::Parser;
 use clap::Subcommand;
-use jade_host::configuration::default_state_directory;
+use jade_protocol::location::default_state_directory;
 use std::io;
 use std::io::Write;
 use std::path::PathBuf;

@@ -4,5 +4,16 @@ edition.workspace = true
 version.workspace = true
 license.workspace = true
 
+[dependencies]
+jade-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+
+[dev-dependencies]
+jade-host.workspace = true
+tempfile.workspace = true
+
 [lints]
 workspace = true
