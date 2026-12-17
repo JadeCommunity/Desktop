@@ -18,4 +18,8 @@
   # Both binaries land in target/debug, the directory where jade-desktop looks for jade (T-0017).
   tasks."desktop:run".exec = "cargo gc build -p jade -p jade-desktop && target/debug/jade-desktop";
   tasks."desktop:run".cwd = toString ./.;
+
+  # A devenv task takes no arguments, so the revision comes from the RUNE_REVISION environment variable (D-0008).
+  tasks."desktop:rune-bump".exec = "bash scripts/rune-bump.sh";
+  tasks."desktop:rune-bump".cwd = toString ./.;
 }
