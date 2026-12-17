@@ -1,0 +1,79 @@
+/// The host API that Jade gives to plugins.
+///
+/// The version in the package identifier is the version of the host API that a
+/// plugin targets. The host supports a range of versions at once (D-0032).
+package jade:host@0.1.0;
+
+/// Finding and running programs on the host.
+///
+/// A plugin reaches only the programs that its manifest names (D-0034). Both
+/// functions look programs up by name on the host's PATH, never by path
+/// (D-0043).
+interface programs {
+    /// What a program printed and how it ended.
+    record output {
+        /// The exit code of the program.
+        exit-code: s32,
+        /// Everything the program wrote to its standard output.
+        standard-output: string,
+        /// Everything the program wrote to its standard error.
+        standard-error: string,
+    }
+
+    /// The limits of one run.
+    record limits {
+        /// How long the program may run, in milliseconds, before the host stops it.
+        timeout-milliseconds: u32,
+        /// How many bytes the program may write to each of its standard output
+        /// and its standard error, before the host stops it.
+        output-bytes: u32,
+    }
+
+    /// Why a program did not run to completion.
+    enum failure {
+        /// The plugin's manifest does not name the program.
+        not-declared,
+        /// The program is not on the host's PATH.
+        not-found,
+        /// The program ran longer than the timeout and the host stopped it.
+        timed-out,
+        /// The program wrote more than the output limit and the host stopped it.
+        output-too-large,
+    }
+
+    /// Finds a program by name on the host's PATH.
+    ///
+    /// Returns the absolute path of the program, or nothing when the program
+    /// is not on the PATH or the plugin's manifest does not name it.
+    find: func(name: string) -> option<string>;
+
+    /// Runs a program with arguments and waits for it to end.
+    ///
+    /// The program runs without a shell, with the filtered environment of
+    /// D-0034. A program that ends with a non-zero exit code is not a
+    /// failure: its exit code is in the output.
+    run: func(name: string, arguments: list<string>, limits: limits) -> result<output, failure>;
+}
+
+/// Detecting the agents that a plugin declares in its manifest (D-0044).
+interface agents {
+    /// What the plugin found out about an agent.
+    record status {
+        /// The version of the agent, or nothing when the plugin could not read it.
+        version: option<string>,
+        /// Whether the agent is signed in, or nothing when the plugin cannot tell.
+        signed-in: option<bool>,
+    }
+
+    /// Detects an agent.
+    ///
+    /// `agent` is the identifier of the agent in the plugin's manifest. The
+    /// plugin reads what it needs through the `programs` interface.
+    detect: func(agent: string) -> status;
+}
+
+/// What a plugin's server entry imports and exports.
+world server-entry {
+    import programs;
+    export agents;
+}

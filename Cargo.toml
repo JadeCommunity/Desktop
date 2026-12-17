@@ -26,6 +26,8 @@ tempfile = "3"
 thiserror = "2"
 tokio = "1"
 toml = "0.9"
+wasmtime = { version = "51.0.1", default-features = false }
+wit-bindgen = "0.64.1"
 
 [workspace.lints.clippy]
 needless_return = "allow"
