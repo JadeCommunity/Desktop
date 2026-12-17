@@ -6,14 +6,17 @@
   tasks."desktop:format".exec = "cargo fmt --check && cargo fmt --check --manifest-path test-plugins/behavior/Cargo.toml";
   tasks."desktop:format".cwd = toString ./.;
 
-  # test-plugins/behavior is its own workspace, so the first command skips it.
+  # Without features, so that a normal build has no warning. With all of them, so that the code behind a feature is linted.
+  # test-plugins/behavior is its own workspace, so the first two commands skip it.
   tasks."desktop:lint".exec = ''
     cargo gc clippy --workspace --all-targets -- -D warnings
+    cargo gc clippy --workspace --all-targets --all-features -- -D warnings
     cargo gc clippy --manifest-path test-plugins/behavior/Cargo.toml --target wasm32-wasip2 -- -D warnings
   '';
   tasks."desktop:lint".cwd = toString ./.;
 
-  tasks."desktop:test".exec = "cargo gc test --workspace";
+  # All features, so that the tests of the code behind a feature run. They include the tests that run without it.
+  tasks."desktop:test".exec = "cargo gc test --workspace --all-features";
   tasks."desktop:test".cwd = toString ./.;
 
   tasks."desktop:plugins".exec = "cargo gc build --target wasm32-wasip2 -p jade-plugin-acp";
@@ -116,6 +119,7 @@
   '';
 
   # Opens Rune's Playground on the stories of the theme: the tokens and the main rune-kit components (T-0031).
+  # The stories are behind the playground feature of jade-desktop, which this task turns on.
   # Each task input becomes an option of the program. --input playground="Controls/Switch" opens that story,
   # and --input snap=target/switch.png --input size=800x400 renders it to a PNG without a window.
   # Without the playground input, the Playground opens on its list of stories.
@@ -126,7 +130,7 @@
     const options = Object.entries(rest).flatMap(([name, value]) => ["--" + name, String(value)]);
     const story = playground === undefined ? [] : [String(playground)];
 
-    const command = ["cargo", "gc", "run", "-p", "jade-desktop", "--bin", "jade-playground", "--", ...options, "--playground", ...story];
+    const command = ["cargo", "gc", "run", "-p", "jade-desktop", "--features", "playground", "--bin", "jade-playground", "--", ...options, "--playground", ...story];
     const result = Bun.spawnSync(command, { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
     process.exit(result.exitCode ?? 1);
   '';
