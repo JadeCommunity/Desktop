@@ -5,15 +5,19 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
+jade-protocol.workspace = true
 semver = { workspace = true, features = ["serde"] }
 serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "sync"] }
 toml.workspace = true
 wasmtime = { workspace = true, features = ["component-model", "cranelift", "runtime", "std"] }
 wasmtime-wasi = { workspace = true, features = ["p2"] }
 
 [dev-dependencies]
 tempfile.workspace = true
+tokio = { workspace = true, features = ["time"] }
 
 [lints]
 workspace = true

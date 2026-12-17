@@ -1,0 +1,75 @@
+use serde::Deserialize;
+use serde::Serialize;
+
+/// The method that a client calls first, on every connection.
+pub const INITIALIZE_METHOD: &str = "initialize";
+
+/// The versions of the protocol that this build speaks.
+pub const SUPPORTED_VERSIONS: VersionRange = VersionRange { minimum: ProtocolVersion(1), maximum: ProtocolVersion(1) };
+
+/// A version of the protocol. A new version changes what the two sides can
+/// say to each other, and a client and a host agree on one when they connect
+/// (D-0035).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct ProtocolVersion(pub u32);
+
+/// The versions that one side supports, both ends included.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VersionRange {
+	pub minimum: ProtocolVersion,
+	pub maximum: ProtocolVersion,
+}
+
+impl VersionRange {
+	/// The highest version that both ranges include, if there is one. A range
+	/// whose minimum is above its maximum includes no version.
+	#[must_use]
+	pub fn highest_common(&self, other: &Self) -> Option<ProtocolVersion> {
+		let lowest = self.minimum.max(other.minimum);
+		let highest = self.maximum.min(other.maximum);
+
+		return (lowest <= highest).then_some(highest);
+	}
+}
+
+/// What one side can do beyond the base protocol. A side leaves out the
+/// capabilities it does not know, and the other side reads them as off.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Capabilities {
+	/// Binary frames that carry streams, with credits (D-0053). No host
+	/// supports them before M-0002.
+	#[serde(default)]
+	pub streams: bool,
+}
+
+/// The parameters of `initialize`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InitializeParameters {
+	/// The versions the client supports.
+	pub versions: VersionRange,
+	pub capabilities: Capabilities,
+}
+
+/// The result of `initialize`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InitializeResult {
+	/// The version that both sides use from now on.
+	pub version: ProtocolVersion,
+
+	/// The capabilities of the host. A feature works only when both sides list
+	/// it.
+	pub capabilities: Capabilities,
+}
+
+/// The data of the error that answers `initialize` when the ranges do not
+/// overlap. It names both ranges, so that the client can tell the person
+/// which side to update.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NoCommonVersion {
+	pub client: VersionRange,
+	pub host: VersionRange,
+}

@@ -1223,10 +1223,13 @@ dependencies = [
 name = "jade-host"
 version = "0.1.0"
 dependencies = [
+ "jade-protocol",
  "semver",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror",
+ "tokio",
  "toml",
  "wasmtime",
  "wasmtime-wasi",
@@ -1242,6 +1245,12 @@ dependencies = [
 [[package]]
 name = "jade-protocol"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+]
 
 [[package]]
 name = "jiff"
