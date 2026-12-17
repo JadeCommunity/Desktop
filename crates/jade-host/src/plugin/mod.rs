@@ -1,6 +1,7 @@
 //! The host's side of the plugin API: manifests, loading, and wasmtime
 //! instances that run inside limits (D-0032, D-0034, D-0055).
 
+pub use self::agent::AgentDeclaration;
 pub use self::error::CallError;
 pub use self::error::LoadError;
 pub use self::error::ManifestError;
@@ -15,12 +16,24 @@ pub use self::manifest::MANIFEST_FILE_NAME;
 pub use self::manifest::Manifest;
 pub use self::manifest::SUPPORTED_HOST_API;
 pub use self::programs::ProgramAccess;
+pub use self::setting::Choice;
+pub use self::setting::RESERVED_SETTING_KEYS;
+pub use self::setting::Setting;
+pub use self::setting::SettingError;
+pub use self::setting::SettingKind;
+pub use self::setting::SettingValue;
+pub use self::settings::AgentLaunch;
+pub use self::settings::Availability;
+pub use self::settings::PluginSettings;
+pub use self::settings::SettingsProblem;
+pub use self::settings::StandardSettings;
 pub use self::source::EmbeddedFile;
 pub use self::source::EmbeddedPlugin;
 pub use self::source::PluginOrigin;
 
 pub mod bindings;
 
+mod agent;
 mod epoch;
 mod error;
 mod host;
@@ -29,6 +42,8 @@ mod loaded;
 mod manifest;
 mod programs;
 mod runtime;
+mod setting;
+mod settings;
 mod source;
 
 #[cfg(test)]

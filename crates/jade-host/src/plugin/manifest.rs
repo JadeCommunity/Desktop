@@ -1,5 +1,6 @@
+use super::agent::AgentDeclaration;
 use super::error::ManifestError;
-use crate::configuration::AgentConfiguration;
+use super::setting::Setting;
 use semver::Version;
 use serde::Deserialize;
 use std::collections::BTreeSet;
@@ -42,7 +43,7 @@ impl Interface {
 
 /// What a plugin declares about itself, read from `plugin.toml` without running
 /// the plugin (D-0032, D-0044).
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
 	/// Stable identifier of the plugin: lower case letters, digits and hyphens.
@@ -72,7 +73,12 @@ pub struct Manifest {
 
 	/// The agents the plugin declares.
 	#[serde(default)]
-	pub agents: Vec<AgentConfiguration>,
+	pub agents: Vec<AgentDeclaration>,
+
+	/// The settings the plugin declares. A person sets them in the configuration
+	/// file, under `[plugins.<identifier>.settings]` (D-0085).
+	#[serde(default)]
+	pub settings: Vec<Setting>,
 }
 
 impl Manifest {
@@ -152,12 +158,23 @@ impl Manifest {
 		let mut identifiers = BTreeSet::new();
 
 		for (index, agent) in self.agents.iter().enumerate() {
-			agent.validate(index).map_err(ManifestError::Agent)?;
+			agent.validate(index)?;
 
 			if !identifiers.insert(agent.identifier.as_str()) {
 				return Err(ManifestError::invalid(
 					format!("agents[{index}].identifier"),
 					format!("the identifier {} is used twice", agent.identifier),
+				));
+			}
+		}
+
+		let mut keys = BTreeSet::new();
+
+		for (index, setting) in self.settings.iter().enumerate() {
+			if !keys.insert(setting.key.as_str()) {
+				return Err(ManifestError::invalid(
+					format!("settings[{index}].key"),
+					format!("the key {} is used twice", setting.key),
 				));
 			}
 		}

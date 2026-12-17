@@ -1,21 +1,24 @@
 //! The host's TOML configuration file (D-0027).
 
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 use std::path::PathBuf;
 
-pub use self::agent::AgentConfiguration;
 pub use self::environment::EnvironmentChanges;
 pub use self::error::ConfigurationError;
 pub use self::paths::default_configuration_path;
 pub use self::paths::default_state_directory;
+pub use self::plugin::PluginConfiguration;
 
-mod agent;
+pub(crate) use self::environment::is_valid_variable_name;
+
 mod environment;
 mod error;
 mod paths;
+mod plugin;
 
 #[cfg(test)]
 mod tests;
@@ -24,16 +27,17 @@ mod tests;
 ///
 /// Every key is optional. An empty file and a missing default file both give
 /// [`Configuration::default`].
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Configuration {
 	/// Changes to the environment that agents receive (D-0043).
 	#[serde(default)]
 	pub environment: EnvironmentChanges,
 
-	/// Agents the person declares, run through the generic ACP plugin (D-0044).
+	/// What the file says about each plugin, by the plugin's identifier. The
+	/// host checks the settings against the manifest of the plugin (D-0085).
 	#[serde(default)]
-	pub agents: Vec<AgentConfiguration>,
+	pub plugins: BTreeMap<String, PluginConfiguration>,
 }
 
 impl Configuration {
@@ -67,8 +71,21 @@ impl Configuration {
 	/// # Errors
 	///
 	/// Returns an error when a key is unknown or has a value of the wrong type,
-	/// or when a value is not valid.
+	/// or when a value is not valid. The `agents` list of earlier versions is an
+	/// error that names the key: the program, the arguments and the variables of
+	/// an agent are settings of its plugin now (D-0085).
 	pub fn parse(text: &str) -> Result<Self, ConfigurationError> {
+		let table: toml::Table = toml::from_str(text)
+			.map_err(|error| ConfigurationError::Parse { path: PathBuf::new(), detail: error.to_string() })?;
+
+		if table.contains_key("agents") {
+			return Err(ConfigurationError::invalid(
+				"agents",
+				"the list is gone; set the program, the arguments and the environment of an agent under \
+				 [plugins.<identifier>.settings] (D-0085)",
+			));
+		}
+
 		let configuration: Self = toml::from_str(text)
 			.map_err(|error| ConfigurationError::Parse { path: PathBuf::new(), detail: error.to_string() })?;
 
@@ -85,23 +102,6 @@ impl Configuration {
 	}
 
 	fn validate(&self) -> Result<(), ConfigurationError> {
-		self.environment.validate()?;
-
-		for (index, agent) in self.agents.iter().enumerate() {
-			agent.validate(index)?;
-
-			let duplicate = self.agents[..index]
-				.iter()
-				.any(|earlier| earlier.identifier == agent.identifier);
-
-			if duplicate {
-				return Err(ConfigurationError::invalid(
-					format!("agents[{index}].identifier"),
-					format!("the identifier {:?} is already used by another agent", agent.identifier),
-				));
-			}
-		}
-
-		return Ok(());
+		return self.environment.validate();
 	}
 }

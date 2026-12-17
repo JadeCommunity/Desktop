@@ -1,5 +1,4 @@
 use super::source::PluginOrigin;
-use crate::configuration::ConfigurationError;
 use semver::Version;
 use std::io;
 use std::path::PathBuf;
@@ -25,10 +24,6 @@ pub enum ManifestError {
 	/// The value of `key` is not valid.
 	#[error("invalid manifest: {key}: {reason}")]
 	Invalid { key: String, reason: String },
-
-	/// An agent of the manifest is not valid.
-	#[error("invalid manifest: {0}")]
-	Agent(#[source] ConfigurationError),
 }
 
 impl ManifestError {

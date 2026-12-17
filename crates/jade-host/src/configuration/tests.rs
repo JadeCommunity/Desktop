@@ -16,10 +16,6 @@ fn environment(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
 		.collect();
 }
 
-fn agent(identifier: &str, program: &str) -> String {
-	return format!("[[agents]]\nidentifier = \"{identifier}\"\nname = \"A\"\nprogram = \"{program}\"\n");
-}
-
 #[test]
 fn empty_file_gives_the_defaults() -> TestResult {
 	assert_eq!(Configuration::parse("")?, Configuration::default());
@@ -51,7 +47,7 @@ fn loads_a_file_from_a_path() -> TestResult {
 }
 
 #[test]
-fn parses_environment_changes_and_agents() -> TestResult {
+fn parses_environment_changes_and_plugin_settings() -> TestResult {
 	let configuration = Configuration::parse(
 		r#"
 [environment]
@@ -59,33 +55,22 @@ add = { EDITOR = "hx" }
 replace = { PATH = "/bin" }
 remove = ["SECRET"]
 
-[[agents]]
-identifier = "mine"
-name = "Mine"
-program = "mine-agent"
+[plugins.mine.settings]
+verbose = true
+program = "/opt/mine/bin/mine"
 arguments = ["--acp"]
-environment = { LEVEL = "3" }
-configuration_variable = "MINE_HOME"
-icon = "mine.svg"
-install_hint = "npm install -g mine-agent"
 
-[[agents]]
-identifier = "bare"
-name = "Bare"
-program = "/usr/bin/bare"
+[plugins.bare]
 "#,
 	)?;
 
+	let settings = &configuration.plugins["mine"].settings;
+
 	assert_eq!(configuration.environment.remove, ["SECRET"]);
-	assert_eq!(configuration.agents.len(), 2);
-
-	let agent = &configuration.agents[0];
-
-	assert_eq!(agent.identifier, "mine");
-	assert_eq!(agent.arguments, ["--acp"]);
-	assert_eq!(agent.configuration_variable.as_deref(), Some("MINE_HOME"));
-	assert_eq!(agent.install_hint.as_deref(), Some("npm install -g mine-agent"));
-	assert_eq!(configuration.agents[1].arguments.len(), 0);
+	assert_eq!(configuration.plugins.len(), 2);
+	assert_eq!(settings["verbose"], toml::Value::Boolean(true));
+	assert_eq!(settings["arguments"].as_array().map(Vec::len), Some(1));
+	assert!(configuration.plugins["bare"].settings.is_empty());
 
 	return Ok(());
 }
@@ -118,10 +103,26 @@ fn unknown_key_names_the_key() {
 }
 
 #[test]
-fn unknown_agent_key_names_the_key() {
-	let error = Configuration::parse(&format!("{}speed = 1\n", agent("a", "a"))).unwrap_err();
+fn unknown_plugin_key_names_the_key() {
+	let error = Configuration::parse("[plugins.mine]\nspeed = 1\n").unwrap_err();
 
 	assert!(error.to_string().contains("speed"), "{error}");
+}
+
+#[test]
+fn the_old_agents_list_is_an_error_that_names_the_key() {
+	let text = "[[agents]]\nidentifier = \"a\"\nname = \"A\"\nprogram = \"a\"\n";
+	let error = Configuration::parse(text).unwrap_err();
+
+	assert!(matches!(&error, ConfigurationError::Invalid { key, .. } if key == "agents"), "{error}");
+	assert!(error.to_string().contains("agents"), "{error}");
+}
+
+#[test]
+fn an_empty_agents_list_is_an_error_too() {
+	let error = Configuration::parse("agents = []\n").unwrap_err();
+
+	assert!(error.to_string().contains("agents"), "{error}");
 }
 
 #[test]
@@ -142,20 +143,6 @@ fn error_names_the_file() -> TestResult {
 	assert!(error.to_string().contains("config.toml"), "{error}");
 
 	return Ok(());
-}
-
-#[test]
-fn rejects_an_empty_program() {
-	let error = Configuration::parse(&agent("a", "")).unwrap_err();
-
-	assert!(error.to_string().contains("agents[0].program"), "{error}");
-}
-
-#[test]
-fn rejects_duplicate_agent_identifiers() {
-	let error = Configuration::parse(&format!("{}{}", agent("a", "a"), agent("a", "b"))).unwrap_err();
-
-	assert!(error.to_string().contains("agents[1].identifier"), "{error}");
 }
 
 #[test]
