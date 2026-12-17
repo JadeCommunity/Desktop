@@ -56,6 +56,10 @@ jobs:
       - name: Install devenv
         run: nix profile install github:cachix/devenv/e3f2634a300e0a638d8968863d83aa17b8b0d97a
 
+      # Entering the shell generates .rustfmt.toml and .cargo/config.toml, which the tasks read.
+      - name: Enter devenv
+        run: devenv shell -- true
+
       - name: Format
         run: devenv tasks run desktop:format
 
