@@ -33,6 +33,10 @@ pub enum StateError {
 		source: io::Error,
 	},
 
+	/// Another host holds the lock of the state directory.
+	#[error("another host holds the lock {}", path.display())]
+	HostRunning { path: PathBuf },
+
 	/// A file or folder could not be read or written.
 	#[error("{}: {source}", path.display())]
 	Io {

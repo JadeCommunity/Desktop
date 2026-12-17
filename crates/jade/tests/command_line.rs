@@ -2,6 +2,7 @@
 //! of their own.
 
 use std::fs;
+use std::io::Read;
 use std::os::unix::net::UnixListener;
 use std::process::Command;
 use std::process::ExitStatus;
@@ -51,6 +52,60 @@ fn command_line_second_host_on_the_same_state_directory() {
 
 	assert!(message.contains("already running"), "{message}");
 	assert!(message.contains(&sandbox.socket().display().to_string()), "{message}");
+}
+
+#[test]
+fn command_line_hosts_started_together_leave_exactly_one_running() {
+	const ROUNDS: usize = 5;
+
+	for _ in 0..ROUNDS {
+		let sandbox = Sandbox::new();
+
+		let mut hosts: Vec<RunningHost> = (0..2)
+			.map(|_| return RunningHost { child: sandbox.command("serve").spawn().expect("jade serve starts") })
+			.collect();
+
+		// The loser exits at once, and the winner serves until it gets a signal.
+		let deadline = Instant::now() + LIMIT;
+
+		let loser = loop {
+			let exited = hosts.iter_mut().position(|host| {
+				return host.child.try_wait().expect("the host can be waited for").is_some();
+			});
+
+			if let Some(index) = exited {
+				break hosts.remove(index);
+			}
+
+			assert!(Instant::now() < deadline, "no host exited within {LIMIT:?}");
+			thread::sleep(Duration::from_millis(20));
+		};
+
+		let mut loser = loser;
+		let status = loser.child.wait().expect("the host can be waited for");
+		let mut stderr = Vec::new();
+
+		loser
+			.child
+			.stderr
+			.take()
+			.expect("the standard error is piped")
+			.read_to_end(&mut stderr)
+			.expect("the standard error of the host");
+
+		let message = text(&stderr);
+
+		assert!(!status.success(), "a host exited without an error: {message}");
+		assert!(message.contains("already running"), "{message}");
+
+		let [mut winner] = <[RunningHost; 1]>::try_from(hosts).unwrap_or_else(|_| panic!("one host is left"));
+
+		let status = sandbox.run("status");
+
+		assert!(status.status.success(), "{}", text(&status.stderr));
+		assert!(winner.child.try_wait().expect("the host can be waited for").is_none(), "the winner ended");
+		assert!(sandbox.socket().exists(), "the winner has no socket");
+	}
 }
 
 #[test]
