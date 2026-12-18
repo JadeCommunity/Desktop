@@ -1,7 +1,9 @@
 //! Sends prompts to the real Claude Code through the host, with the default
 //! plugin of T-0009: one whose reply streams, and one that asks for
 //! permission, which one client answers while another watches (T-0012). A
-//! third changes the model of a session whose agent ended (T-0061).
+//! third changes the model of a session whose agent ended (T-0061), and a
+//! fourth keeps the permission mode of a session across a restart of the host
+//! (T-0067).
 //!
 //! The tests are ignored: they need Claude Code installed and signed in, and
 //! they spend the tokens of the person who runs them. Each test serves the
@@ -81,6 +83,10 @@ const COMMAND_PROMPT: &str = "Run the shell command `touch marker.txt` and say d
 /// A prompt that Claude Code answers in a word.
 const SHORT_PROMPT: &str = "Reply with the single word ok.";
 
+/// A prompt whose edit Claude Code makes without asking only in the
+/// permission mode `acceptEdits`.
+const EDIT_PROMPT: &str = "Create the file edited.txt containing the word one. Keep it short.";
+
 /// How long the whole exchange with Claude Code may take.
 const LIMIT: Duration = Duration::from_mins(5);
 
@@ -106,6 +112,14 @@ async fn real_agent_claude_code_runs_a_command_that_one_client_allows_while_anot
 #[ignore = "runs Claude Code, signed in, with the tokens of the person who runs it"]
 async fn real_agent_claude_code_changes_the_model_of_a_session_whose_agent_ended() {
 	timeout(LIMIT, model_change())
+		.await
+		.expect("Claude Code answered within the limit");
+}
+
+#[tokio::test]
+#[ignore = "runs Claude Code, signed in, with the tokens of the person who runs it"]
+async fn real_agent_claude_code_keeps_the_permission_mode_of_a_session_across_a_restart() {
+	timeout(LIMIT, permission_mode_after_restart())
 		.await
 		.expect("Claude Code answered within the limit");
 }
@@ -244,6 +258,79 @@ async fn model_change() {
 	assert_eq!(shown.last(), Some(&picked), "the models that the session showed after the change: {shown:?}");
 }
 
+/// The person picks "Accept edits", and Claude Code names its session in a
+/// first turn. The host restarts, and the next prompt asks for an edit, which
+/// Claude Code makes without a permission request only in that mode.
+async fn permission_mode_after_restart() {
+	let host = Host::start().await;
+	let mut client = Client::connect(&host, "A").await;
+	let session = client.create().await;
+
+	while permission_mode_of(&client.next_update().await).is_none() {}
+
+	let change = json!({
+		"session": session.identifier,
+		"option": "permissionMode",
+		"value": { "type": "select", "value": "acceptEdits" },
+	});
+
+	client.call("session/set_config_option", change).await;
+
+	while permission_mode_of(&client.next_update().await).as_deref() != Some("acceptEdits") {}
+
+	client.prompt(&session, SHORT_PROMPT).await;
+	assert_eq!(client.end_of_turn().await, Some(StopReason::TurnEnded));
+
+	drop(client);
+	let host = host.restart().await;
+
+	let mut client = Client::connect(&host, "A").await;
+	client.watch(&session).await;
+	client.prompt(&session, EDIT_PROMPT).await;
+
+	let mut shown = Vec::new();
+	let mut asked = false;
+
+	let stop_reason = loop {
+		match client.next_update().await {
+			Update::SessionTurn(turn) if turn.state == TurnState::Idle => break turn.stop_reason,
+			Update::SessionPermissionRequest(_) => {
+				asked = true;
+
+				break None;
+			}
+			update => shown.extend(permission_mode_of(&update)),
+		}
+	};
+
+	let edited = host.directory.path().join("project/edited.txt").exists();
+
+	host.stop().await;
+
+	assert!(!asked, "Claude Code asked before the edit, after the modes {shown:?}");
+	assert_eq!(stop_reason, Some(StopReason::TurnEnded));
+	assert!(edited, "Claude Code made the edit");
+	assert_eq!(shown.last().map(String::as_str), Some("acceptEdits"), "the modes after the restart: {shown:?}");
+}
+
+/// The current permission mode, when `update` gives the options.
+fn permission_mode_of(update: &Update) -> Option<String> {
+	let Update::SessionConfigurationOptions(options) = update else {
+		return None;
+	};
+
+	return options
+		.configuration_options
+		.iter()
+		.filter(|option| return option.identifier.as_str() == "permissionMode")
+		.find_map(|option| {
+			return match &option.control {
+				ConfigurationOptionControl::Select(select) => Some(select.current_value.clone()),
+				_ => None,
+			};
+		});
+}
+
 /// The current model and the models offered, when `update` gives the options.
 fn model_of(update: &Update) -> Option<(String, Vec<String>)> {
 	let Update::SessionConfigurationOptions(options) = update else {
@@ -281,9 +368,25 @@ impl Host {
 			.tempdir_in("/tmp")
 			.expect("a temporary folder");
 
-		let project = directory.path().join("project");
-		std::fs::create_dir(&project).expect("the project folder");
+		std::fs::create_dir(directory.path().join("project")).expect("the project folder");
 
+		return Self::serve(directory).await;
+	}
+
+	/// Stops the host as `jade serve` does when a signal ends it, and starts
+	/// another one on the same folder.
+	async fn restart(self) -> Self {
+		self.sessions.shutdown().await;
+		self.serving.abort();
+		let _ = self.serving.await;
+
+		return Self::serve(self.directory).await;
+	}
+
+	/// Serves the sessions of `directory`, whose folder `project` is the
+	/// project `real`.
+	async fn serve(directory: TempDir) -> Self {
+		let project = directory.path().join("project");
 		let environment = HostEnvironment::capture(&CaptureOptions::default(), &EnvironmentChanges::default());
 		let plugins =
 			PluginHost::load_with_defaults(DEFAULT_PLUGINS, None, PluginLimits::default(), environment.clone())
@@ -365,6 +468,14 @@ impl Client {
 	/// Subscribes to the topic of `session` from its first update.
 	async fn subscribe(&mut self, session: &Session) {
 		let topic = json!({ "topic": format!("session/{}", session.identifier), "lastSequence": 0 });
+
+		self.call(SUBSCRIBE_METHOD, topic).await;
+	}
+
+	/// Subscribes to the topic of `session` from a snapshot of it, so that
+	/// only the updates after it follow.
+	async fn watch(&mut self, session: &Session) {
+		let topic = json!({ "topic": format!("session/{}", session.identifier) });
 
 		self.call(SUBSCRIBE_METHOD, topic).await;
 	}
