@@ -60,6 +60,16 @@ jobs:
       - name: Run Tests
         run: devenv tasks run desktop:test
 
+      # A headless check that fails leaves the rendering, its element tree and an image of the changed pixels of its
+      # screen there (T-0020).
+      - name: Upload Headless Differences
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: headless-differences-${{ matrix.name }}
+          path: target/tmp/headless
+          if-no-files-found: ignore
+
       - name: Show Sccache Statistics
         if: always()
         run: devenv shell -- bash -c '"$(sed -n "s/^rustc-wrapper = \"\(.*\)\"/\1/p" .cargo/config.toml)" --show-stats'

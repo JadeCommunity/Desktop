@@ -1,0 +1,93 @@
+kit-root group [0.0 0.0 1120.0 760.0]
+kit-root/shell group [0.0 0.0 1120.0 760.0]
+kit-root/shell/sidebar-region group [0.0 0.0 260.0 760.0]
+kit-root/shell/sidebar-region/sidebar group [0.0 0.0 260.0 760.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header group [0.0 0.0 260.0 76.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/profile text [8.0 16.0 244.0 20.0] "Personal"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools group [8.0 48.0 244.0 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search group [8.0 48.0 208.0 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0 textbox [8.0 48.0 208.0 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value group [8.0 48.0 163.87 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading group [8.0 54.0 24.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading/#0 icon [16.0 54.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/input textbox [38.0 54.0 133.87 16.0] ""
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing group [179.87 55.0 28.13 14.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0 group [179.87 55.0 28.13 14.0] "⌘K"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0 group [179.87 55.0 28.13 14.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0/#0 text [183.87 56.5 20.13 11.0] "⌘K"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/new-session button [224.0 48.0 28.0 28.0] "New session"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/new-session/icon icon [230.0 54.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll group [0.0 76.0 260.0 636.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list list [0.0 76.0 260.0 124.0] "Sessions"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive group [8.0 76.0 244.0 116.0] "Active"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header button [8.0 96.0 244.0 24.0] "Active"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/#0 text [16.0 100.0 200.22 16.0] "Active"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/count text [220.22 100.0 7.78 16.0] "1"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/chevron icon [232.0 102.0 12.0 12.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1 listitem [8.0 124.0 244.0 68.0] "New session, jade, Local, Claude Code"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line group [16.0 132.0 228.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fproject-mark group [16.0 132.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fproject-mark/#0 text [20.55 132.0 6.91 16.0] "J"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#1 text [40.0 132.0 180.0 16.0] "jade"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fwaiting icon [228.0 132.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ftitle text [16.0 148.0 228.0 20.0] "New session"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line group [16.0 168.0 228.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fhost-icon icon [16.0 168.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#1 text [40.0 168.0 180.0 16.0] "Local"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fagent icon [228.0 168.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-footer group [0.0 712.0 260.0 48.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-footer/connection status [8.0 720.0 244.0 32.0] "Connected"
+kit-root/shell/sidebar-region/sidebar/sidebar-footer/connection/#0 group [16.0 732.0 8.0 8.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-footer/connection/#1 text [32.0 728.0 62.15 16.0] "Connected"
+kit-root/shell/divider group [260.0 0.0 1.0 760.0]
+kit-root/shell/main group [261.0 0.0 859.0 760.0]
+kit-root/shell/main/#!open%2Fsession-1 group [261.0 0.0 859.0 760.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader group [261.0 0.0 859.0 48.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader/#0 text [277.0 14.0 25.99 20.0] "jade"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader/#1 text [310.99 14.0 4.69 20.0] "/"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader/#!session%2Ftitle text [323.68 14.0 79.09 20.0] "New session"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader/#3 group [410.77 24.0 496.23 0.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader/#!session%2Fusage text [914.99 16.0 153.01 16.0] "21.7K of 1M tokens, $0.01"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader/#!session%2Factions-trigger group [1076.0 10.0 28.0 28.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader/#!session%2Factions-trigger/#!session%2Fmenu button [1076.0 10.0 28.0 28.0] "Session actions"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader/#!session%2Factions-trigger/#!session%2Fmenu/icon icon [1082.0 16.0 16.0 16.0]
+kit-root/shell/main/#!open%2Fsession-1/#1 group [261.0 48.0 859.0 1.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody group [261.0 49.0 859.0 485.5]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0 group [330.5 49.0 720.0 124.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript group [354.5 73.0 672.0 76.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1 group [354.5 73.0 672.0 76.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#0 group [354.5 73.0 672.0 44.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#0/#!prompt%2Fprompt-1 text [563.5 73.0 463.0 44.0] "Run the shell command `touch marker.txt` and say done. Keep it short."
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold button [354.5 129.0 672.0 20.0] "Waiting for you, Create marker.txt in the working directory"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold/#0 icon [354.5 131.0 16.0 16.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold/#1 text [378.5 129.0 92.63 20.0] "Waiting for you"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold/#2 text [479.13 131.0 236.09 16.0] "Create marker.txt in the working directory"
+kit-root/shell/main/#!open%2Fsession-1/#3 group [330.5 534.5 720.0 225.5]
+kit-root/shell/main/#!open%2Fsession-1/#3/asks group [354.5 534.5 672.0 112.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023 group [354.5 534.5 672.0 112.0] "Permission: Run touch marker.txt"
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#0 group [366.5 546.5 648.0 24.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#0/#0 icon [366.5 550.5 16.0 16.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#0/#1 text [390.5 550.5 62.58 16.0] "Permission"
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#0/#2 group [461.08 546.5 553.42 24.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#0/#2/#!permission%2F00000000-0000-4000-8000-000000000023%2Fwho-can-answer link [889.78 546.5 124.72 24.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#0/#2/#!permission%2F00000000-0000-4000-8000-000000000023%2Fwho-can-answer/#0 text [889.78 550.5 124.72 16.0] "Who can answer this?"
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#!permission%2F00000000-0000-4000-8000-000000000023%2Ftitle text [366.5 578.5 648.0 20.0] "Run touch marker.txt"
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#2 group [366.5 606.5 648.0 28.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#2/#!permission%2F00000000-0000-4000-8000-000000000023%2Fallow button [366.5 606.5 58.19 28.0] "Allow"
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#2/#!permission%2F00000000-0000-4000-8000-000000000023%2Fallow/label text [378.5 610.5 34.19 20.0] "Allow"
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#2/#!permission%2F00000000-0000-4000-8000-000000000023%2Freject button [432.69 606.5 62.73 28.0] "Reject"
+kit-root/shell/main/#!open%2Fsession-1/#3/asks/#!permission%2F00000000-0000-4000-8000-000000000023/#2/#!permission%2F00000000-0000-4000-8000-000000000023%2Freject/label text [444.69 610.5 38.73 20.0] "Reject"
+kit-root/shell/main/#!open%2Fsession-1/#3/composer group [354.5 654.5 672.0 81.5]
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffield textbox [362.5 662.5 656.0 33.5]
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffield/scroll group [370.5 670.5 640.0 17.5]
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffield/scroll/input textbox [370.5 670.5 640.0 17.5] ""
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter group [362.5 700.0 656.0 28.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter/#!option%2Fmodel-trigger combobox [362.5 702.0 67.43 24.0] "Model"
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter/#!option%2Fmodel-trigger/value text [370.5 706.0 35.43 16.0] "Haiku"
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter/#!option%2Fmodel-trigger/chevron icon [409.93 706.0 16.0 16.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter/#!option%2FpermissionMode-trigger combobox [437.93 702.0 76.82 24.0] "Permission mode"
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter/#!option%2FpermissionMode-trigger/value text [445.93 706.0 44.82 16.0] "Default"
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter/#!option%2FpermissionMode-trigger/chevron icon [494.75 706.0 16.0 16.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter/#2 group [522.75 714.0 459.75 0.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter/#!composer%2Fstop button [990.5 700.0 28.0 28.0] "Stop the turn"
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter/#!composer%2Fstop/icon icon [996.5 706.0 16.0 16.0]

@@ -5,6 +5,8 @@ let
   # A Unix socket path holds at most 103 bytes on macOS, which a worktree path exceeds, so the socket of a live
   # window lives in /tmp under the name of the checkout.
   inspectSocket = "/tmp/jade-desktop-inspect-${baseNameOf (toString ./.)}.sock";
+  # The headless checks of the main screens (T-0020), which desktop:headless and desktop:rune-bump run.
+  headlessChecks = [ "cargo" "gc" "test" "--package" "jade-desktop" "--features" "playground" "--test" "headless" ];
 in
 {
   # The default plugins are WebAssembly components, and they build for this target (D-0032).
@@ -39,9 +41,18 @@ in
   tasks."desktop:test".cwd = toString ./.;
   tasks."desktop:test".after = [ "desktop:plugins" ];
 
-  # Renders the shell, the session view and a permission request without a display or a GPU (T-0020).
-  tasks."desktop:headless".exec = "cargo gc test --package jade-desktop --features playground --test headless";
+  # Compares the shell, the session view and a permission request with the snapshots in
+  # crates/jade-desktop/tests/snapshots, without a display or a GPU (T-0020). desktop:test runs the same checks.
+  # --input accept=true writes the new rendering over the snapshots of each screen that changed.
+  tasks."desktop:headless".package = pkgs.bun;
   tasks."desktop:headless".cwd = toString ./.;
+  tasks."desktop:headless".exec = ''
+    const { accept } = JSON.parse(process.env.DEVENV_TASK_INPUT ?? "{}");
+    const environment = String(accept) === "true" ? { ...process.env, JADE_ACCEPT_SNAPSHOTS: "1" } : process.env;
+
+    const result = Bun.spawnSync(${builtins.toJSON headlessChecks}, { env: environment, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+    process.exit(result.exitCode ?? 1);
+  '';
 
   # Writes the JSON Schema of the host protocol, generated from the types of jade-protocol (D-0071).
   # A test of jade-protocol fails while the file in the repository differs from the types.
