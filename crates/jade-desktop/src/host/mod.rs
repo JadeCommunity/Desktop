@@ -23,3 +23,7 @@ pub use launcher::HostLauncher;
 pub use log::LOG_FILE_NAME;
 pub use log::log_path;
 pub use process::HostProcess;
+
+/// The name that the application gives the host at `initialize`. The host stamps the answers given in the window with it,
+/// and the other clients show it (D-0097).
+pub const CLIENT_NAME: &str = "Jade desktop";

@@ -3,6 +3,7 @@
 
 use crate::ClientConfiguration;
 use jade_protocol::Capabilities;
+use jade_protocol::ClientInformation;
 use jade_protocol::Frame;
 use jade_protocol::INITIALIZE_METHOD;
 use jade_protocol::InitializeParameters;
@@ -112,8 +113,9 @@ async fn initialize(
 	writer: &mut OwnedWriteHalf,
 	configuration: &ClientConfiguration,
 ) -> Result<InitializeResult, Refusal> {
+	let client = configuration.name.clone().map(|name| return ClientInformation { name });
 	let parameters =
-		InitializeParameters { versions: configuration.versions, capabilities: Capabilities::default(), client: None };
+		InitializeParameters { versions: configuration.versions, capabilities: Capabilities::default(), client };
 	let request = Request::new(
 		RequestIdentifier::Number(INITIALIZE_IDENTIFIER),
 		INITIALIZE_METHOD,

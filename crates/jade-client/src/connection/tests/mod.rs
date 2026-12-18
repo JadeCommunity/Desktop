@@ -3,6 +3,7 @@
 //! 104 bytes).
 
 mod closing;
+mod name;
 mod reconnect;
 mod request;
 mod restart;
