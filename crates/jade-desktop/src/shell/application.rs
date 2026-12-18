@@ -1,6 +1,7 @@
 use rune::App;
 use rune::AppSpec;
 use rune::Chrome;
+use rune::Tx;
 
 use super::ShellState;
 use super::view;
@@ -25,9 +26,17 @@ pub fn application() -> App<ShellState> {
 	return App::new(AppSpec {
 		families: (typography.interface_family, typography.monospace_family),
 		min_size: Some(WINDOW_MINIMUM_SIZE),
+		poll: Some(poll),
 		..AppSpec::new("Jade", WINDOW_SIZE, ShellState::default, view)
 	})
 	.chrome(window_chrome());
+}
+
+/// Runs at the start of each frame and after each handler, so the preference file follows the window.
+fn poll(state: &mut ShellState, _seconds: f64, _transaction: &mut Tx) -> bool {
+	state.keep_preferences();
+
+	return false;
 }
 
 /// The frame of the window: the content under a transparent title bar, with the traffic lights placed by Jade.

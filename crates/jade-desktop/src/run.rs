@@ -17,8 +17,10 @@ use crate::shell::ConnectionState;
 use crate::shell::FileDialogs;
 use crate::shell::Intent;
 use crate::shell::Outbox;
+use crate::shell::PreferenceFile;
 use crate::shell::ShellState;
 use crate::shell::application;
+use crate::shell::preference_path;
 
 /// Opens the window, connects to the local host behind it, and returns when the window closes. A host that
 /// the application started keeps running.
@@ -34,7 +36,15 @@ pub fn run() -> ExitCode {
 	};
 
 	let (outbox, intents) = Outbox::channel();
-	let state = ShellState { outbox, file_dialogs: FileDialogs::from_environment(), ..ShellState::default() };
+	let mut state = ShellState { outbox, file_dialogs: FileDialogs::from_environment(), ..ShellState::default() };
+
+	if let Some(path) = preference_path(&state.profile) {
+		let (file, preferences) = PreferenceFile::open(path);
+
+		state.sidebar = preferences.sidebar();
+		state.preferences = file;
+	}
+
 	let application = application().with_state(state);
 	let _runtime_context = runtime.enter();
 	let _connection = connect(&application.handle(), intents);

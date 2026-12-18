@@ -10,7 +10,7 @@ workspace = true
 
 [features]
 # Rune's Playground with stories for the theme (T-0031). Off by default, so a normal build holds no story.
-playground = ["dep:serde_json"]
+playground = []
 
 [[bin]]
 name = "jade-playground"
@@ -28,13 +28,13 @@ jade-protocol.workspace = true
 # Without native-file-dialog, Rune answers every file dialog with an error and shows no panel (T-0073).
 rune = { workspace = true, features = ["native-file-dialog"] }
 rune-kit = { workspace = true, features = ["markdown"] }
-serde_json = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["process", "rt-multi-thread", "sync", "time"] }
 
 [dev-dependencies]
 jade-host.workspace = true
-serde_json.workspace = true
 sha2.workspace = true
 similar.workspace = true
 tempfile.workspace = true
