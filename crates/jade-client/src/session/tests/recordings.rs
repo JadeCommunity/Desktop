@@ -338,6 +338,7 @@ impl Conversion {
 			session: self.session.clone(),
 			state: self.turn.clone(),
 			stop_reason,
+			times: None,
 		}));
 	}
 

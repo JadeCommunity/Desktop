@@ -3183,6 +3183,13 @@
 				"turn": {
 					"$ref": "#/$defs/Turn"
 				},
+				"turnTimes": {
+					"description": "When each turn ran, oldest first. The last one is the turn that runs or\nthe one that ended last.",
+					"items": {
+						"$ref": "#/$defs/TurnTimes"
+					},
+					"type": "array"
+				},
 				"usage": {
 					"$ref": "#/$defs/Usage"
 				}
@@ -3875,6 +3882,34 @@
 			],
 			"description": "Where the turn of a session is (D-0040)."
 		},
+		"TurnTimes": {
+			"description": "When one turn ran. The person's message that started the turn identifies\nit, so a client finds the times of a turn of the transcript from the\nturn's first message.",
+			"properties": {
+				"endedAt": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Timestamp"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "When the turn ended. A turn that runs has no end, and neither has a\nturn that the host did not see end, as when it crashed."
+				},
+				"prompt": {
+					"$ref": "#/$defs/MessageIdentifier",
+					"description": "The person's message that started the turn."
+				},
+				"startedAt": {
+					"$ref": "#/$defs/Timestamp"
+				}
+			},
+			"required": [
+				"prompt",
+				"startedAt"
+			],
+			"type": "object"
+		},
 		"TurnUpdate": {
 			"description": "The update of kind `session/turn`: the turn of the session changed state.",
 			"properties": {
@@ -3894,6 +3929,17 @@
 						}
 					],
 					"description": "Why the turn ended, when the state is idle."
+				},
+				"times": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/TurnTimes"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "When the newest turn started and ended. A client keeps them with the\ntimes of the earlier turns, under the turn's prompt."
 				}
 			},
 			"required": [

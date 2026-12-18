@@ -178,6 +178,7 @@ impl SessionContent {
 			slash_commands: self.extras.slash_commands.clone(),
 			usage: self.extras.usage.clone(),
 			turn: self.extras.turn.clone(),
+			turn_times: Vec::new(),
 			permission_requests,
 			questions,
 		};

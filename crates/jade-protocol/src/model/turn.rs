@@ -1,4 +1,6 @@
+use crate::MessageIdentifier;
 use crate::SessionIdentifier;
+use crate::Timestamp;
 use crate::open::open_enum;
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -72,4 +74,26 @@ pub struct TurnUpdate {
 	/// Why the turn ended, when the state is idle.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub stop_reason: Option<StopReason>,
+
+	/// When the newest turn started and ended. A client keeps them with the
+	/// times of the earlier turns, under the turn's prompt.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub times: Option<TurnTimes>,
+}
+
+/// When one turn ran. The person's message that started the turn identifies
+/// it, so a client finds the times of a turn of the transcript from the
+/// turn's first message.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TurnTimes {
+	/// The person's message that started the turn.
+	pub prompt: MessageIdentifier,
+
+	pub started_at: Timestamp,
+
+	/// When the turn ended. A turn that runs has no end, and neither has a
+	/// turn that the host did not see end, as when it crashed.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub ended_at: Option<Timestamp>,
 }

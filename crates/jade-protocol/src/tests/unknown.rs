@@ -1,12 +1,15 @@
-//! A receiver ignores what a later version adds (D-0071).
+//! A receiver ignores what a later version adds, and reads what an earlier
+//! one leaves out (D-0071).
 
 use super::TestResult;
+use super::samples;
 use crate::ContentBlock;
 use crate::Message;
 use crate::MessageRole;
 use crate::PromptContent;
 use crate::SessionIdentifier;
 use crate::SessionPromptParameters;
+use crate::SessionSnapshot;
 use crate::StopReason;
 use crate::SubscriptionIdentifier;
 use crate::SubscriptionUpdate;
@@ -118,9 +121,37 @@ fn a_string_this_version_does_not_know_decodes_to_unknown() -> TestResult {
 		session: SessionIdentifier::new("s1"),
 		state: TurnState::Unknown("paused".to_owned()),
 		stop_reason: Some(StopReason::Unknown("budgetExhausted".to_owned())),
+		times: None,
 	});
 
 	assert_eq!(update, expected);
+
+	return Ok(());
+}
+
+#[test]
+fn a_turn_and_a_snapshot_of_a_host_without_turn_times_decode() -> TestResult {
+	let update: Update =
+		serde_json::from_value(json!({ "kind": "session/turn", "session": "s1", "state": "running" }))?;
+
+	let expected = Update::SessionTurn(TurnUpdate {
+		session: SessionIdentifier::new("s1"),
+		state: TurnState::Running,
+		stop_reason: None,
+		times: None,
+	});
+
+	let mut snapshot = serde_json::to_value(samples::session_snapshot())?;
+	snapshot
+		.as_object_mut()
+		.ok_or("a snapshot is an object")?
+		.remove("turnTimes")
+		.ok_or("the sample has turn times")?;
+
+	let snapshot: SessionSnapshot = serde_json::from_value(snapshot)?;
+
+	assert_eq!(update, expected);
+	assert_eq!(snapshot.turn_times, []);
 
 	return Ok(());
 }

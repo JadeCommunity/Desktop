@@ -149,6 +149,7 @@ pub use self::model::TranscriptEntry;
 pub use self::model::TranscriptMessage;
 pub use self::model::Turn;
 pub use self::model::TurnState;
+pub use self::model::TurnTimes;
 pub use self::model::TurnUpdate;
 pub use self::model::Usage;
 pub use self::model::UsageUpdate;

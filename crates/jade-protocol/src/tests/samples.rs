@@ -83,6 +83,7 @@ use crate::TranscriptEntry;
 use crate::TranscriptMessage;
 use crate::Turn;
 use crate::TurnState;
+use crate::TurnTimes;
 use crate::TurnUpdate;
 use crate::UnknownVariant;
 use crate::Update;
@@ -326,6 +327,22 @@ pub fn usage() -> Usage {
 	};
 }
 
+/// The times of a turn that worked for 72 seconds, and of the turn that runs.
+pub fn turn_times() -> Vec<TurnTimes> {
+	return vec![
+		TurnTimes {
+			prompt: MessageIdentifier::new("message-0"),
+			started_at: Timestamp(1_797_552_000_000),
+			ended_at: Some(Timestamp(1_797_552_072_000)),
+		},
+		TurnTimes {
+			prompt: MessageIdentifier::new("message-2"),
+			started_at: Timestamp(1_797_552_080_000),
+			ended_at: None,
+		},
+	];
+}
+
 pub fn stop_reasons() -> Vec<StopReason> {
 	return vec![
 		StopReason::TurnEnded,
@@ -508,6 +525,7 @@ pub fn session_snapshot() -> SessionSnapshot {
 		slash_commands: slash_commands(),
 		usage: usage(),
 		turn: Turn { state: TurnState::WaitingForAnswer, stop_reason: None },
+		turn_times: turn_times(),
 		permission_requests: permission_requests(),
 		questions: questions(),
 	};
@@ -604,11 +622,17 @@ fn session_part_updates() -> Vec<Update> {
 		Update::SessionSlashCommands(SlashCommandsUpdate { session: session(), slash_commands: slash_commands() }),
 		Update::SessionUsage(UsageUpdate { session: session(), usage: usage() }),
 		Update::SessionUsage(UsageUpdate { session: session(), usage: Usage::default() }),
-		Update::SessionTurn(TurnUpdate { session: session(), state: TurnState::Running, stop_reason: None }),
+		Update::SessionTurn(TurnUpdate {
+			session: session(),
+			state: TurnState::Running,
+			stop_reason: None,
+			times: turn_times().pop(),
+		}),
 		Update::SessionTurn(TurnUpdate {
 			session: session(),
 			state: TurnState::Unknown("paused".to_owned()),
 			stop_reason: None,
+			times: None,
 		}),
 	];
 }
@@ -623,6 +647,7 @@ pub fn updates() -> Vec<Update> {
 			session: session(),
 			state: TurnState::Idle,
 			stop_reason: Some(stop_reason),
+			times: turn_times().into_iter().next(),
 		});
 	}));
 
