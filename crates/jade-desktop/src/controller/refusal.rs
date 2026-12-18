@@ -2,8 +2,10 @@
 
 use jade_client::RequestError;
 use jade_protocol::PermissionRequestStatus;
+use jade_protocol::QuestionStatus;
 use jade_protocol::method::PermissionAnswerError;
 use jade_protocol::method::ProjectAddError;
+use jade_protocol::method::QuestionAnswerError;
 use jade_protocol::method::SessionCancelError;
 use jade_protocol::method::SessionCreateError;
 use jade_protocol::method::SessionDeleteError;
@@ -13,6 +15,7 @@ use jade_protocol::method::SessionSetConfigurationOptionError;
 use jade_protocol::method::SessionSettleError;
 use jade_protocol::method::reason::AgentNotFound;
 use jade_protocol::method::reason::AgentNotReady;
+use jade_protocol::method::reason::AnswerInvalid;
 use jade_protocol::method::reason::ConfigurationOptionNotFound;
 use jade_protocol::method::reason::ConfigurationOptionValueInvalid;
 use jade_protocol::method::reason::FolderNotFound;
@@ -22,6 +25,8 @@ use jade_protocol::method::reason::PermissionRequestNotFound;
 use jade_protocol::method::reason::PermissionRequestNotPending;
 use jade_protocol::method::reason::ProjectFolderMissing;
 use jade_protocol::method::reason::ProjectNotFound;
+use jade_protocol::method::reason::QuestionNotFound;
+use jade_protocol::method::reason::QuestionNotPending;
 use jade_protocol::method::reason::SessionNotFound;
 use jade_protocol::method::reason::SessionNotOpen;
 use jade_protocol::method::reason::TurnRunning;
@@ -124,6 +129,28 @@ impl Reason for PermissionOptionNotFound {
 	}
 }
 
+impl Reason for QuestionNotFound {
+	fn words(&self) -> String {
+		return "The agent no longer asks this".to_owned();
+	}
+}
+
+impl Reason for QuestionNotPending {
+	fn words(&self) -> String {
+		if self.status == QuestionStatus::Answered {
+			return "Someone answered this first".to_owned();
+		}
+
+		return "The turn ended before this was answered".to_owned();
+	}
+}
+
+impl Reason for AnswerInvalid {
+	fn words(&self) -> String {
+		return "The agent does not take this answer".to_owned();
+	}
+}
+
 /// Gives each error of a method the words of its reasons.
 macro_rules! reasons {
 	($($error:ident { $($reason:ident),+ $(,)? })+) => {
@@ -148,6 +175,7 @@ reasons! {
 	SessionSettleError { SessionNotFound }
 	SessionDeleteError { SessionNotFound }
 	PermissionAnswerError { SessionNotFound, PermissionRequestNotFound, PermissionRequestNotPending, PermissionOptionNotFound }
+	QuestionAnswerError { SessionNotFound, QuestionNotFound, QuestionNotPending, AnswerInvalid }
 	SessionSetConfigurationOptionError {
 		SessionNotFound,
 		SessionNotOpen,

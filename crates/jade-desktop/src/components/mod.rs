@@ -6,6 +6,7 @@
 //! interface, as the group of the sidebar has.
 
 mod button;
+mod checkbox;
 mod choice_group;
 mod completion_list;
 mod confirmation;
@@ -22,6 +23,7 @@ mod sidebar_group;
 mod spinner;
 
 pub use button::Button;
+pub use checkbox::Checkbox;
 pub use choice_group::Choice;
 pub use choice_group::ChoiceGroup;
 pub use completion_list::Completion;

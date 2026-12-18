@@ -36,7 +36,7 @@ const COMPONENT_STORIES: [&str; 13] = [
 
 const JADE_COMPONENT_STORIES: [&str; 1] = ["Components/Side by side"];
 
-const SHELL_STORIES: [&str; 22] = [
+const SHELL_STORIES: [&str; 28] = [
 	"Shell/First open",
 	"Shell/Groups by state",
 	"Shell/A turn starts and ends",
@@ -54,6 +54,12 @@ const SHELL_STORIES: [&str; 22] = [
 	"Session/Slash commands",
 	"Session/Delete",
 	"Session/Permission request",
+	"Session/Question with options",
+	"Session/Question yes or no",
+	"Session/Question with text",
+	"Session/Question with several lines",
+	"Session/Claude Code question",
+	"Session/Question with several answers",
 	"Shell/Waiting for the person",
 	"Shell/Connecting",
 	"Shell/Reconnecting",
@@ -149,6 +155,12 @@ fn playground_shell_stories_show_what_their_scenario_says() {
 		("Session/Slash commands", "/compact"),
 		("Session/Delete", "Delete this session?"),
 		("Session/Permission request", "Run touch marker.txt"),
+		("Session/Question with options", "Which colour?"),
+		("Session/Question yes or no", "Keep going?"),
+		("Session/Question with text", "type a name"),
+		("Session/Question with several lines", "Second line"),
+		("Session/Claude Code question", "Choose red as your preferred color."),
+		("Session/Question with several answers", "Which color do you prefer?"),
 		("Shell/Waiting for the person", "Delete the build directory"),
 		("Shell/Connecting", "Connecting to the host"),
 		("Shell/Reconnecting", "Reconnecting to the host"),

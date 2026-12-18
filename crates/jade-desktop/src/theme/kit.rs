@@ -1,6 +1,7 @@
 //! The mapping from Jade's tokens to the tokens that `rune-kit` components read.
 
 use rune::TextStyle;
+use rune_kit::CheckboxColors;
 use rune_kit::Kit;
 use rune_kit::PaletteFocus;
 use rune_kit::PaletteSeed;
@@ -27,6 +28,15 @@ impl Theme {
 		let mut kit = Kit::from_palette_focus(seed, PaletteFocus::Custom(colors.focus_ring));
 
 		apply_colors(&mut kit, colors);
+
+		// A ticked box takes the accent, as the primary button does, and an empty one a border that shows on a card.
+		kit.metrics.checkbox = Some(CheckboxColors {
+			fill: colors.accent,
+			border: colors.accent,
+			mark: colors.text_on_accent,
+			unchecked_border: Some(colors.border_strong),
+			..CheckboxColors::kit(&kit)
+		});
 
 		kit.radius = Radius {
 			xs: self.radii.extra_small,

@@ -206,6 +206,7 @@ impl ShellState {
 		}
 
 		open.reading = reading;
+		self.track_questions();
 	}
 
 	/// Unfolds the tool calls and the thinking of the turn that answers `prompt`, or folds them again.

@@ -31,6 +31,8 @@ use jade_protocol::PermissionRequestUpdate;
 use jade_protocol::Plan;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
+use jade_protocol::QuestionStatus;
+use jade_protocol::QuestionUpdate;
 use jade_protocol::SESSION_TOPIC_PREFIX;
 use jade_protocol::Session;
 use jade_protocol::SessionIdentifier;
@@ -51,6 +53,9 @@ use jade_protocol::method::ProjectAdd;
 use jade_protocol::method::ProjectAddError;
 use jade_protocol::method::ProjectList;
 use jade_protocol::method::ProjectListResult;
+use jade_protocol::method::QuestionAnswer;
+use jade_protocol::method::QuestionAnswerError;
+use jade_protocol::method::QuestionAnswerParameters;
 use jade_protocol::method::SessionCreate;
 use jade_protocol::method::SessionCreateError;
 use jade_protocol::method::SessionList;
@@ -66,6 +71,7 @@ use jade_protocol::method::reason::ConfigurationOptionNotFound;
 use jade_protocol::method::reason::FolderNotFound;
 use jade_protocol::method::reason::PermissionOptionNotFound;
 use jade_protocol::method::reason::PermissionRequestNotFound;
+use jade_protocol::method::reason::QuestionNotFound;
 use jade_protocol::method::reason::SessionNotFound;
 use rune::Env;
 use rune::Runtime;
@@ -306,14 +312,14 @@ impl Host {
 	}
 
 	/// Answers a permission request that waits, as the host does: the first answer wins and is stamped with the name of
-	/// the client (D-0097). The clients get the answered request, then the state without it, and the index stops
-	/// marking the session once nothing else waits.
+	/// the client (D-0097).
 	fn answer_permission(
 		&self,
 		parameters: PermissionAnswerParameters,
 		caller: &Caller,
 	) -> Result<(), PermissionAnswerError> {
 		let PermissionAnswerParameters { session, request, option } = parameters;
+		let by = caller.name().map(str::to_owned);
 		let not_found = || {
 			return PermissionAnswerError::PermissionRequestNotFound(PermissionRequestNotFound {
 				session: session.clone(),
@@ -321,58 +327,109 @@ impl Host {
 			});
 		};
 
-		let mut states = lock(&self.held.states);
-		let (topic, state) = states.get_mut(&session).ok_or_else(not_found)?;
-		let position = state
-			.permission_requests
-			.iter()
-			.position(|held| return held.identifier == request)
-			.ok_or_else(not_found)?;
+		self.close_ask(&session, not_found, |state| {
+			let position = state
+				.permission_requests
+				.iter()
+				.position(|held| return held.identifier == request)
+				.ok_or_else(not_found)?;
 
-		if !state.permission_requests[position]
-			.options
-			.iter()
-			.any(|held| return held.identifier == option)
-		{
-			return Err(PermissionAnswerError::PermissionOptionNotFound(PermissionOptionNotFound {
+			if !state.permission_requests[position]
+				.options
+				.iter()
+				.any(|held| return held.identifier == option)
+			{
+				return Err(PermissionAnswerError::PermissionOptionNotFound(PermissionOptionNotFound {
+					session: session.clone(),
+					request: request.clone(),
+					option: option.clone(),
+				}));
+			}
+
+			let answered = state.permission_requests.remove(position);
+
+			return Ok(Update::SessionPermissionRequest(PermissionRequestUpdate {
 				session: session.clone(),
-				request: request.clone(),
-				option,
+				request: answered.identifier,
+				tool_call: answered.tool_call,
+				title: answered.title,
+				options: answered.options,
+				status: PermissionRequestStatus::Answered,
+				selected_option: Some(option.clone()),
+				answered_by: Some(Answerer { name: by.clone() }),
 			}));
-		}
+		})?;
 
-		let mut answered = state.permission_requests.remove(position);
+		lock(&self.held.answers).push(Answered { session, answer: Answer::Permission { request, option }, by });
+
+		return Ok(());
+	}
+
+	/// Answers a question that waits, as [`Host::answer_permission`] does a permission request.
+	fn answer_question(
+		&self,
+		parameters: QuestionAnswerParameters,
+		caller: &Caller,
+	) -> Result<(), QuestionAnswerError> {
+		let QuestionAnswerParameters { session, question, answer } = parameters;
 		let by = caller.name().map(str::to_owned);
+		let not_found = || {
+			return QuestionAnswerError::QuestionNotFound(QuestionNotFound {
+				session: session.clone(),
+				question: question.clone(),
+			});
+		};
 
-		answered.status = PermissionRequestStatus::Answered;
-		answered.selected_option = Some(option.clone());
-		answered.answered_by = Some(Answerer { name: by.clone() });
+		self.close_ask(&session, not_found, |state| {
+			let position = state
+				.questions
+				.iter()
+				.position(|held| return held.identifier == question)
+				.ok_or_else(not_found)?;
 
-		let update = Update::SessionPermissionRequest(PermissionRequestUpdate {
-			session: session.clone(),
-			request: answered.identifier,
-			tool_call: answered.tool_call,
-			title: answered.title,
-			options: answered.options,
-			status: answered.status,
-			selected_option: answered.selected_option,
-			answered_by: answered.answered_by,
-		});
+			let answered = state.questions.remove(position);
+
+			return Ok(Update::SessionQuestion(QuestionUpdate {
+				session: session.clone(),
+				question: answered.identifier,
+				title: answered.title,
+				detail: answered.detail,
+				input: answered.input,
+				status: QuestionStatus::Answered,
+				answer: Some(answer.clone()),
+				answered_by: Some(Answerer { name: by.clone() }),
+			}));
+		})?;
+
+		lock(&self.held.answers).push(Answered { session, answer: Answer::Question { question, answer }, by });
+
+		return Ok(());
+	}
+
+	/// Takes an ask of `session` out of its state with `take`, which returns the update that closes it, as the host
+	/// does: the clients get that update, then the state without the ask, and the index stops marking the session once
+	/// nothing else waits. `failed` is the error when the session is gone or an update cannot be written.
+	fn close_ask<E>(
+		&self,
+		session: &SessionIdentifier,
+		failed: impl Fn() -> E,
+		take: impl FnOnce(&mut SessionSnapshot) -> Result<Update, E>,
+	) -> Result<(), E> {
+		let mut states = lock(&self.held.states);
+		let (topic, state) = states.get_mut(session).ok_or_else(&failed)?;
+		let update = take(state)?;
 
 		stop_waiting(state);
 
 		for update in [update, Update::SessionSnapshot(Box::new(state.clone()))] {
-			topic.publish(serde_json::to_value(update).map_err(|_| return not_found())?);
+			topic.publish(serde_json::to_value(update).map_err(|_| return failed())?);
 		}
 
 		let details = state.details.clone();
 
 		drop(states);
-		self.upsert_session(details).map_err(|_| return not_found())?;
 
-		lock(&self.held.answers).push(Answered { session, answer: Answer::Permission { request, option }, by });
-
-		return Ok(());
+		return self.upsert_session(details).map_err(|_| return failed());
 	}
 
 	fn router(&self) -> Router {
@@ -424,6 +481,12 @@ impl Host {
 			router,
 			self,
 			|host, parameters, caller: Caller| async move { return host.answer_permission(parameters, &caller) },
+		);
+
+		let router = add_method_with_caller::<QuestionAnswer, _, _, _, _>(
+			router,
+			self,
+			|host, parameters, caller: Caller| async move { return host.answer_question(parameters, &caller) },
 		);
 
 		let router = add_method::<SessionOpen, _, _, _, _>(router, self, |host, parameters| async move {
