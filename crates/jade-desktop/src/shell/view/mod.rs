@@ -3,6 +3,7 @@
 
 use rune::Cx;
 use rune::El;
+use rune::Tx;
 use rune::el;
 use rune::row;
 
@@ -42,5 +43,9 @@ pub fn view(state: &ShellState, context: &mut Cx<ShellState>) -> El {
 		)
 		.child(main_area::main_area(state, theme, &mut layer));
 
-	return with_overlays(shell, layer);
+	return with_overlays(shell, layer).on_window_focus(|state: &mut ShellState, focused, _: &mut Tx| {
+		if !focused {
+			state.window_unfocused();
+		}
+	});
 }
