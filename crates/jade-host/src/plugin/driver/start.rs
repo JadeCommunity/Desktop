@@ -7,6 +7,7 @@ use crate::plugin::bindings::exports::jade::host::driver;
 use crate::plugin::bindings::jade::host::settings::Setting;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentSessionIdentifier;
+use jade_protocol::ModelChoice;
 use jade_protocol::Plan;
 use jade_protocol::SessionIdentifier;
 use std::collections::BTreeMap;
@@ -33,6 +34,10 @@ pub struct SessionStart {
 	/// The plan that the session showed last, with no entries for a new
 	/// session (D-0098).
 	pub plan: Plan,
+
+	/// The model that the person picked for a new session (T-0078). Nothing
+	/// for a session that resumes.
+	pub model: Option<ModelChoice>,
 }
 
 impl SessionStart {
@@ -46,6 +51,9 @@ impl SessionStart {
 				.as_ref()
 				.map(|identifier| return identifier.as_str().to_owned()),
 			plan: json(&self.plan),
+			model: self.model.as_ref().map(|choice| {
+				return driver::ModelChoice { model: choice.model.clone(), effort: choice.effort.clone() };
+			}),
 			settings,
 		};
 	}

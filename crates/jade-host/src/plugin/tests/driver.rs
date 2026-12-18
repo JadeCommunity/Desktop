@@ -90,6 +90,7 @@ fn start(agent: &str, agent_session: Option<&str>) -> SessionStart {
 		folder: "/projects/jade".to_owned(),
 		agent_session: agent_session.map(AgentSessionIdentifier::new),
 		plan: Plan::default(),
+		model: None,
 	};
 }
 
@@ -376,6 +377,7 @@ async fn agent_models_come_from_the_line_that_holds_them() {
 	let before = within(plugin.on_listing_output("test", "starting"))
 		.await
 		.expect("the call works");
+
 	let listed = within(plugin.on_listing_output("test", &format!("models {models}")))
 		.await
 		.expect("the call works")

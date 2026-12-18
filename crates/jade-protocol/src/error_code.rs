@@ -103,3 +103,6 @@ pub const SETTING_SET_IN_FILE: i64 = -32029;
 
 /// The value does not fit the setting.
 pub const SETTING_VALUE_INVALID: i64 = -32030;
+
+/// The agent does not offer the model, or the model does not have the effort.
+pub const MODEL_NOT_OFFERED: i64 = -32031;

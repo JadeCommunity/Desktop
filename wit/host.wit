@@ -151,6 +151,15 @@ interface agents {
 interface driver {
     use settings.{setting};
 
+    /// A model that the person picked for a new session (T-0078).
+    record model-choice {
+        /// The value of one of the models that the driver listed.
+        model: string,
+        /// The value of one of the efforts of that model, or nothing for the
+        /// agent's default.
+        effort: option<string>,
+    }
+
     /// A session that starts or resumes.
     record session-start {
         /// Jade's identifier of the session. It stays the same when the
@@ -170,6 +179,11 @@ interface driver {
         /// steps apply after a restart. An entry that a host stored before
         /// this version has no identifier.
         plan: string,
+        /// The model that the person picked, from the models that the driver
+        /// listed, for a new session. Nothing for a session that resumes, or
+        /// when the person picked none, and the agent then starts on its own
+        /// default.
+        model: option<model-choice>,
         /// Every setting that the manifest declares, with its value.
         settings: list<setting>,
     }

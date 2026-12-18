@@ -13,6 +13,7 @@ use bindings::exports::jade::host::driver;
 use bindings::jade::host::programs;
 use bindings::jade::host::settings::Setting;
 use jade_protocol::ConfigurationOptionValue;
+use jade_protocol::ModelChoice;
 use jade_protocol::Plan;
 use jade_protocol::PromptContent;
 use jade_protocol::QuestionAnswer;
@@ -88,8 +89,12 @@ impl driver::Guest for Plugin {
 		// starts without one rather than not at all.
 		let plan = serde_json::from_str::<Plan>(&session.plan).unwrap_or_default();
 
+		let model = session
+			.model
+			.map(|choice| return ModelChoice { model: choice.model, effort: choice.effort });
+
 		let mut state = Session::new(&session.session);
-		let launch = state.start(session.agent_session.as_deref(), plan.entries);
+		let launch = state.start(session.agent_session.as_deref(), plan.entries, model.as_ref());
 
 		SESSIONS.with_borrow_mut(|sessions| return sessions.insert(session.session, state));
 

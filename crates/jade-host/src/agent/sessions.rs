@@ -21,9 +21,11 @@ use crate::session_store::SessionStore;
 use crate::session_store::StoreError;
 use crate::socket::Topic;
 use jade_protocol::AgentIdentifier;
+use jade_protocol::AgentModel;
 use jade_protocol::AgentSessionIdentifier;
 use jade_protocol::AgentState;
 use jade_protocol::Answerer;
+use jade_protocol::ModelChoice;
 use jade_protocol::PermissionAnswerError;
 use jade_protocol::PermissionAnswerParameters;
 use jade_protocol::ProjectIdentifier;
@@ -50,6 +52,7 @@ use jade_protocol::SessionSettleError;
 use jade_protocol::SessionState;
 use jade_protocol::method::reason::AgentNotFound;
 use jade_protocol::method::reason::AgentNotReady;
+use jade_protocol::method::reason::ModelNotOffered;
 use jade_protocol::method::reason::ProjectFolderMissing;
 use jade_protocol::method::reason::ProjectNotFound;
 use jade_protocol::method::reason::SessionNotFound;
@@ -161,7 +164,8 @@ impl Sessions {
 	}
 
 	/// Starts a session of `parameters.agent` in the folder of
-	/// `parameters.project`, and returns it once its agent's process runs.
+	/// `parameters.project`, on the model of `parameters.model` when it names
+	/// one, and returns it once its agent's process runs.
 	///
 	/// A failure after the checks, such as a plugin that fails or a program
 	/// that does not start, does not fail the call: the session shows the
@@ -171,7 +175,9 @@ impl Sessions {
 	///
 	/// Fails when no project has the identifier, when its folder is gone, when
 	/// no loaded plugin drives the agent, when the agent's program is not on the
-	/// host's PATH, and when its plugin does not support the installed version.
+	/// host's PATH, when its plugin does not support the installed version, and
+	/// when the agent's list of models does not offer the model and the effort
+	/// (T-0078).
 	pub async fn create(&self, parameters: &SessionCreateParameters) -> Result<Session, SessionCreateError> {
 		let folder = self
 			.inner
@@ -189,6 +195,10 @@ impl Sessions {
 			.ok_or_else(|| return AgentNotFound { agent: parameters.agent.clone() })?;
 
 		self.inner.check_ready(&agent, &parameters.agent).await?;
+
+		if let Some(choice) = &parameters.model {
+			check_offered(&self.inner.statuses.models(&parameters.agent), &parameters.agent, choice)?;
+		}
 
 		let created_at = now();
 		let details = Session {
@@ -213,7 +223,7 @@ impl Sessions {
 		self.inner.lock_records().insert(identifier, Arc::clone(&record));
 
 		let guard = record.starting.lock().await;
-		self.start(&record, None).await;
+		self.start(&record, None, parameters.model.clone()).await;
 		drop(guard);
 
 		return Ok(record.details());
@@ -533,7 +543,7 @@ impl Sessions {
 
 		self.inner.check_ready(&agent, &details.agent).await?;
 
-		self.start(&record, details.agent_session).await;
+		self.start(&record, details.agent_session, None).await;
 		drop(guard);
 
 		// A start that failed shows its error on the session.
@@ -550,9 +560,15 @@ impl Sessions {
 		return self.inner.run(session).ok_or_else(|| return not_open(session).into());
 	}
 
-	/// Starts the agent of `record`, with the agent's own session to resume.
-	/// The caller holds the record's `starting` lock.
-	async fn start(&self, record: &Arc<SessionRecord>, agent_session: Option<AgentSessionIdentifier>) {
+	/// Starts the agent of `record`, with the agent's own session to resume,
+	/// or the model that the person picked for a new session. The caller holds
+	/// the record's `starting` lock.
+	async fn start(
+		&self,
+		record: &Arc<SessionRecord>,
+		agent_session: Option<AgentSessionIdentifier>,
+		model: Option<ModelChoice>,
+	) {
 		let inner = &self.inner;
 		let session = record.identifier();
 		let details = record.details();
@@ -571,6 +587,7 @@ impl Sessions {
 			folder: record.folder().display().to_string(),
 			agent_session,
 			plan: record.plan(),
+			model,
 		};
 
 		let launch = match plugin.start_session(&start).await {
@@ -665,6 +682,7 @@ impl Inner {
 			.iter()
 			.filter_map(|identifier| return known.remove(identifier))
 			.collect();
+
 		drop(known);
 
 		return taken;
@@ -734,6 +752,26 @@ fn not_open(session: &SessionIdentifier) -> SessionNotOpen {
 
 fn not_ready(agent: &AgentIdentifier, state: AgentState, hint: Option<String>) -> AgentNotReady {
 	return AgentNotReady { agent: agent.clone(), state, hint };
+}
+
+/// Checks that `models`, the list of `agent`, has the model of `choice`, and
+/// that the model has its effort.
+fn check_offered(models: &[AgentModel], agent: &AgentIdentifier, choice: &ModelChoice) -> Result<(), ModelNotOffered> {
+	let offered = models
+		.iter()
+		.find(|model| return model.value == choice.model)
+		.is_some_and(|model| {
+			return choice
+				.effort
+				.as_ref()
+				.is_none_or(|effort| return model.efforts.iter().any(|offered| return offered.value == *effort));
+		});
+
+	if offered {
+		return Ok(());
+	}
+
+	return Err(ModelNotOffered { agent: agent.clone(), model: choice.model.clone(), effort: choice.effort.clone() });
 }
 
 fn missing_folder(project: &ProjectIdentifier, folder: &Path) -> ProjectFolderMissing {
