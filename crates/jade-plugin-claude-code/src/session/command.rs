@@ -67,7 +67,12 @@ impl Session {
 			actions.push(Action::Write(request::deny(request, request::REFUSED_MESSAGE)));
 		}
 
-		let Some(tool_use_identifier) = pending.tool_use_identifier else {
+		// A tool call that the plugin never showed, as the call of a subagent, gets no status, because a
+		// status alone would add an entry without a title.
+		let Some(tool_use_identifier) = pending
+			.tool_use_identifier
+			.filter(|identifier| return self.tools.contains_key(identifier))
+		else {
 			return actions;
 		};
 

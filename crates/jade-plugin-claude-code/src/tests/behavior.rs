@@ -393,6 +393,38 @@ fn an_option_that_the_request_did_not_offer_leaves_the_request_waiting() {
 }
 
 #[test]
+fn refusing_a_request_for_an_unseen_tool_call_adds_no_tool_call() {
+	let mut session = started();
+	prompt(&mut session);
+	session.on_output(&can_use_tool("request-1", "Bash", &json!({ "command": "ls" })));
+
+	let refuse = Command::AnswerPermission { request: "request-1".to_owned(), option: "reject".to_owned() };
+	let actions = session.on_command(refuse);
+
+	let [Action::Write(frame)] = actions.as_slice() else {
+		panic!("only the refusal goes to Claude Code: {actions:?}");
+	};
+
+	assert_eq!(frame.pointer("/response/response/behavior"), Some(&json!("deny")));
+}
+
+#[test]
+fn allowing_a_request_for_an_unseen_tool_call_adds_no_tool_call() {
+	let mut session = started();
+	prompt(&mut session);
+	session.on_output(&can_use_tool("request-1", "Bash", &json!({ "command": "ls" })));
+
+	let allow = Command::AnswerPermission { request: "request-1".to_owned(), option: "allow".to_owned() };
+	let actions = session.on_command(allow);
+
+	let [Action::Write(frame)] = actions.as_slice() else {
+		panic!("only the permission goes to Claude Code: {actions:?}");
+	};
+
+	assert_eq!(frame.pointer("/response/response/behavior"), Some(&json!("allow")));
+}
+
+#[test]
 fn a_change_that_claude_code_refuses_sends_the_options_again_with_the_value_that_holds() {
 	let mut session = started();
 	let initialize = json!({
