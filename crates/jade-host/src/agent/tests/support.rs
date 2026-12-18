@@ -108,6 +108,7 @@ pub struct Fixture {
 	directory: TempDir,
 	options: SessionOptions,
 	listing: ListingOptions,
+	limits: PluginLimits,
 	socket: PathBuf,
 	pub sessions: Sessions,
 	pub statuses: AgentStatuses,
@@ -120,12 +121,21 @@ impl Fixture {
 	}
 
 	pub fn with_options(script: &Value, options: SessionOptions) -> Self {
-		return build_fixture(script, options, DEFAULT_LISTING_LIMIT);
+		return build_fixture(script, options, DEFAULT_LISTING_LIMIT, PluginLimits::default(), None);
 	}
 
 	/// A fixture whose listings of the models stop after `limit`.
 	pub fn with_listing_limit(script: &Value, limit: Duration) -> Self {
-		return build_fixture(script, SessionOptions::default(), limit);
+		return build_fixture(script, SessionOptions::default(), limit, PluginLimits::default(), None);
+	}
+
+	/// A fixture whose plugin also declares the agent `agent`, such as
+	/// `slow-detection` (see `test-plugins/scripted`), and whose calls into
+	/// the plugin stop after `call_duration`.
+	pub fn with_extra_agent(script: &Value, agent: &str, call_duration: Duration) -> Self {
+		let limits = PluginLimits { call_duration, ..PluginLimits::default() };
+
+		return build_fixture(script, SessionOptions::default(), DEFAULT_LISTING_LIMIT, limits, Some(agent));
 	}
 
 	/// Gives the scripted agent `script` from its next start on.
@@ -156,7 +166,8 @@ impl Fixture {
 		self.server.abort();
 		let _ = (&mut self.server).await;
 
-		let (sessions, statuses, socket, server) = serve(self.directory.path(), self.options, self.listing.clone());
+		let (sessions, statuses, socket, server) =
+			serve(self.directory.path(), self.options, self.listing.clone(), self.limits);
 
 		self.sessions = sessions;
 		self.statuses = statuses;
@@ -172,7 +183,8 @@ impl Fixture {
 		self.server.abort();
 		let _ = (&mut self.server).await;
 
-		let (sessions, statuses, socket, server) = serve(self.directory.path(), self.options, self.listing.clone());
+		let (sessions, statuses, socket, server) =
+			serve(self.directory.path(), self.options, self.listing.clone(), self.limits);
 
 		self.statuses = statuses;
 		self.socket = socket;
@@ -210,8 +222,15 @@ impl Drop for Fixture {
 }
 
 /// A fixture whose scripted agent follows `script`, with the time limits of
-/// `options` and listings that stop after `listing_limit`.
-fn build_fixture(script: &Value, options: SessionOptions, listing_limit: Duration) -> Fixture {
+/// `options`, listings that stop after `listing_limit`, the plugin's
+/// `limits`, and `extra_agent` declared after the usual agents.
+fn build_fixture(
+	script: &Value,
+	options: SessionOptions,
+	listing_limit: Duration,
+	limits: PluginLimits,
+	extra_agent: Option<&str>,
+) -> Fixture {
 	// The socket path stays under the 104 bytes of macOS.
 	let directory = tempfile::Builder::new()
 		.prefix("ja")
@@ -226,7 +245,7 @@ fn build_fixture(script: &Value, options: SessionOptions, listing_limit: Duratio
 	let plugin = root.join("plugins/scripted");
 	fs::create_dir_all(&plugin).expect("the plugin folder");
 	fs::copy(scripted_component(), plugin.join("plugin.wasm")).expect("the component");
-	fs::write(plugin.join("plugin.toml"), manifest(scripted_agent(), &script_path)).expect("the manifest");
+	fs::write(plugin.join("plugin.toml"), manifest(scripted_agent(), &script_path, extra_agent)).expect("the manifest");
 
 	for project in PROJECTS {
 		fs::create_dir_all(root.join(project)).expect("the project folder");
@@ -235,9 +254,9 @@ fn build_fixture(script: &Value, options: SessionOptions, listing_limit: Duratio
 	fs::create_dir_all(root.join(BIN)).expect("the folder of programs");
 
 	let listing = ListingOptions { folder: root.join("listing"), limit: listing_limit };
-	let (sessions, statuses, socket, server) = serve(root, options, listing.clone());
+	let (sessions, statuses, socket, server) = serve(root, options, listing.clone(), limits);
 
-	return Fixture { directory, options, listing, socket, sessions, statuses, server };
+	return Fixture { directory, options, listing, limits, socket, sessions, statuses, server };
 }
 
 /// The projects of a fixture, each with a folder of its name.
@@ -249,11 +268,11 @@ fn serve(
 	root: &Path,
 	options: SessionOptions,
 	listing: ListingOptions,
+	limits: PluginLimits,
 ) -> (Sessions, AgentStatuses, PathBuf, JoinHandle<()>) {
 	let environment = environment_with_folder(&root.join(BIN));
 
-	let plugins = PluginHost::load(&root.join("plugins"), PluginLimits::default(), environment.clone())
-		.expect("the plugin host loads");
+	let plugins = PluginHost::load(&root.join("plugins"), limits, environment.clone()).expect("the plugin host loads");
 
 	assert!(plugins.failures().is_empty(), "{:?}", plugins.failures());
 
@@ -306,8 +325,22 @@ fn serve(
 	return (sessions, statuses, socket, server);
 }
 
-fn manifest(agent: &Path, script: &Path) -> String {
-	return format!(
+fn manifest(agent: &Path, script: &Path, extra_agent: Option<&str>) -> String {
+	let extra = extra_agent.map_or_default(|identifier| {
+		return format!(
+			r#"
+[[agents]]
+identifier = "{identifier}"
+name = "{identifier}"
+program = "{program}"
+arguments = ["--script", "{script}"]
+"#,
+			program = agent.display(),
+			script = script.display(),
+		);
+	});
+
+	let usual = format!(
 		r#"
 identifier = "scripted"
 name = "Scripted"
@@ -343,6 +376,8 @@ install_hint = "Install the absent agent with `install-absent`."
 		program = agent.display(),
 		script = script.display(),
 	);
+
+	return usual + &extra;
 }
 
 /// A client of the socket. It keeps the updates that arrive while it waits for

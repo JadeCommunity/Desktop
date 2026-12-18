@@ -5,6 +5,7 @@ mod models;
 mod output;
 mod permission;
 mod plan;
+mod plugin_limit;
 pub mod script;
 pub mod support;
 mod turn_time;
