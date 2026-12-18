@@ -28,11 +28,17 @@ let
     cargo gc clippy --manifest-path test-plugins/scripted-agent/Cargo.toml -- -D warnings
   '';
   # All features, so that the tests of the code behind a feature run. They include the tests that run without it.
-  testChecks = "cargo gc test --workspace --all-features";
+  # nextest runs each test in its own process and the test binaries side by side (.config/nextest.toml). It does not run
+  # doc-tests, so Cargo runs them after it.
+  nextestRun = [ "cargo" "gc" "nextest" "run" "--workspace" "--all-features" ];
+  docTests = [ "cargo" "gc" "test" "--workspace" "--all-features" "--doc" ];
 in
 {
   # The default plugins are WebAssembly components, and they build for this target (D-0032).
   languages.rust.targets = [ "wasm32-wasip2" ];
+
+  # desktop:test and desktop:commit run the tests through cargo-nextest (T-0086).
+  packages = with pkgs; [ cargo-nextest ];
 
   # toString keeps the path of this checkout, so the tasks also run when the Jade workspace imports this file.
   tasks."desktop:format".exec = formatChecks;
@@ -43,15 +49,101 @@ in
   # Clippy runs the build script of jade, which embeds the components (D-0084).
   tasks."desktop:lint".after = [ "desktop:plugins" ];
 
-  tasks."desktop:test".exec = testChecks;
+  tasks."desktop:test".exec = ''
+    ${pkgs.lib.escapeShellArgs nextestRun}
+    ${pkgs.lib.escapeShellArgs docTests}
+  '';
   tasks."desktop:test".cwd = toString ./.;
   tasks."desktop:test".after = [ "desktop:plugins" ];
 
-  # The checks an agent runs before each commit (D-0106). For now they are those of desktop:format, desktop:lint,
-  # desktop:test and desktop:headless, one after another.
-  tasks."desktop:commit".exec = formatChecks + lintChecks + testChecks + "\n" + pkgs.lib.escapeShellArgs headlessChecks;
+  # The checks an agent runs before each commit (D-0106): those of desktop:format and desktop:lint, then the tests of the
+  # crates that changed since the last run that passed in this checkout, and of the crates that depend on them, which
+  # nextest's rdeps() selects. With no record of a passing run, as in a new worktree, every test runs. The record is the
+  # Git tree of the checkout, tracked and untracked files alike, in target/desktop-commit.
+  tasks."desktop:commit".package = pkgs.bun;
   tasks."desktop:commit".cwd = toString ./.;
   tasks."desktop:commit".after = [ "desktop:plugins" ];
+  tasks."desktop:commit".exec = ''
+    import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+    import { basename, dirname, relative } from "node:path";
+
+    const record = process.cwd() + "/target/desktop-commit";
+
+    function run(command: string[]): void {
+      const result = Bun.spawnSync(command, { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+      if (result.exitCode !== 0) process.exit(result.exitCode ?? 1);
+    }
+
+    function read(command: string[], environment: Record<string, string | undefined> = process.env): string | undefined {
+      const result = Bun.spawnSync(command, { env: environment, stdout: "pipe", stderr: "pipe" });
+      return result.exitCode === 0 ? result.stdout.toString().trim() : undefined;
+    }
+
+    // The tree of the checkout as it is now, written through a copy of the index so that the real one does not change.
+    // Undefined outside a Git repository.
+    function currentTree(): string | undefined {
+      const index = read(["git", "rev-parse", "--path-format=absolute", "--git-path", "index"]);
+      if (index === undefined) return undefined;
+
+      mkdirSync(record, { recursive: true });
+      const copy = record + "/index";
+      if (existsSync(index)) copyFileSync(index, copy);
+
+      const environment = { ...process.env, GIT_INDEX_FILE: copy };
+      if (read(["git", "add", "--all"], environment) === undefined) return undefined;
+
+      return read(["git", "write-tree"], environment);
+    }
+
+    // The packages that changed since the last passing run, or "all" when that is unknown or a change reaches outside
+    // the crates.
+    function changedPackages(tree: string | undefined): string[] | "all" {
+      const passed = existsSync(record + "/passed") ? readFileSync(record + "/passed", "utf8").trim() : undefined;
+      if (tree === undefined || passed === undefined) return "all";
+
+      const difference = read(["git", "diff", "--name-only", "--no-renames", passed, tree]);
+      if (difference === undefined) return "all";
+
+      const metadata = JSON.parse(read(["cargo", "metadata", "--no-deps", "--format-version", "1"]) ?? "{}");
+      const packages: { name: string; manifest_path: string }[] = metadata.packages ?? [];
+      const folders = new Map(packages.map((entry) => [relative(process.cwd(), dirname(entry.manifest_path)), entry.name]));
+
+      const changed = new Set<string>();
+      for (const file of difference.split("\n").filter((line) => line !== "")) {
+        // Documentation, CI and Finder's files do not change what a test sees.
+        if (basename(file) === ".DS_Store" || /^[^/]+\.md$/.test(file) || file.startsWith(".github/")) continue;
+
+        // Anything else outside a crate, such as Cargo.lock, wit, test-plugins or devenv.nix, can change every test. So
+        // can a plugin: jade embeds the components, and the tests of other crates read its icons and recordings, which
+        // Cargo's graph does not show.
+        const name = folders.get(file.match(/^crates\/[^/]+/)?.[0] ?? "");
+        if (name === undefined || name.startsWith("jade-plugin-")) return "all";
+
+        changed.add(name);
+      }
+
+      return [...changed];
+    }
+
+    const tree = currentTree();
+    const packages = changedPackages(tree);
+
+    run(["bash", "-e", "-c", ${builtins.toJSON (formatChecks + lintChecks)}]);
+
+    if (packages === "all") {
+      console.error("desktop:commit: running every test");
+      run(${builtins.toJSON nextestRun});
+      run(${builtins.toJSON docTests});
+    } else if (packages.length > 0) {
+      console.error("desktop:commit: running the tests of " + packages.join(", ") + " and of the crates that depend on them");
+      run([...${builtins.toJSON nextestRun}, "--no-tests=warn", "--filterset", packages.map((name) => "rdeps(=" + name + ")").join(" | ")]);
+      run(${builtins.toJSON docTests});
+    } else {
+      console.error("desktop:commit: no crate changed since the last passing run, so no test runs");
+    }
+
+    if (tree !== undefined) writeFileSync(record + "/passed", tree + "\n");
+  '';
 
   # Compares the shell, the session view, a permission request and the session view with the sidebar hidden with the
   # snapshots in crates/jade-desktop/tests/snapshots, without a display or a GPU (T-0020). desktop:test runs the same
