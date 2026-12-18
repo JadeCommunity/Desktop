@@ -1,7 +1,12 @@
-//! The sidebar's edge and its button: the person drags the edge between its limits, a double press puts it back, and the
-//! button hides and shows the sidebar (T-0077).
+//! The sidebar's edge and its button: the person drags the edge between its limits, a double press puts it back, the
+//! button hides and shows the sidebar, and the window keeps both across launches (T-0077).
+
+use std::fs;
+use std::path::Path;
+use std::path::PathBuf;
 
 use rune::Runtime;
+use tempfile::TempDir;
 
 use super::element;
 use super::rect;
@@ -9,8 +14,11 @@ use super::right;
 use super::runtime_with;
 use super::same;
 use super::window_chrome;
+use crate::shell::PreferenceFile;
+use crate::shell::Preferences;
 use crate::shell::ShellState;
 use crate::shell::fixtures;
+use crate::shell::preference_path_in;
 use crate::theme::Theme;
 
 /// How many moves a drag takes, as a pointer reports them.
@@ -49,6 +57,28 @@ fn drag_edge(runtime: &mut Runtime<ShellState>, distance: f32) {
 
 	runtime.pointer_up(horizontal + distance, vertical);
 	rest(runtime);
+}
+
+/// A window that reads its preferences from the file at `path`, as a launch does.
+fn launch(path: &Path) -> Runtime<ShellState> {
+	let (file, preferences) = PreferenceFile::open(path.to_path_buf());
+
+	return runtime_with(ShellState { sidebar: preferences.sidebar(), preferences: file, ..fixtures::row() });
+}
+
+/// A temporary folder, and the path of a preference file in it.
+fn preference_file() -> (TempDir, PathBuf) {
+	let folder = tempfile::tempdir().expect("a temporary folder is created");
+	let path = folder.path().join("profiles").join("Personal.json");
+
+	return (folder, path);
+}
+
+/// What the preference file at `path` holds.
+fn saved(path: &Path) -> Preferences {
+	let contents = fs::read(path).expect("the preference file is written");
+
+	return serde_json::from_slice(&contents).expect("the preference file reads");
 }
 
 /// The width of the sidebar as the window draws it.
@@ -138,4 +168,114 @@ fn sidebar_button_hides_the_sidebar_and_shows_it_again_from_the_top_row() {
 	assert!(same(width(&runtime), sizes.sidebar_width), "the sidebar is {} points wide", width(&runtime));
 	assert!(same(rect(&runtime, "main")[0], sizes.sidebar_width), "the panel starts at {}", rect(&runtime, "main")[0]);
 	assert!(right(rect(&runtime, "sidebar-toggle")) <= sizes.sidebar_width, "the button left the first row");
+}
+
+#[test]
+fn sidebar_drag_writes_the_width_once_when_it_ends() {
+	let (_folder, path) = preference_file();
+	let mut runtime = launch(&path);
+	let (horizontal, vertical) = edge(&runtime);
+
+	runtime.pointer_move(horizontal, vertical);
+	runtime.pointer_down(horizontal, vertical);
+	runtime.frame(FRAME);
+
+	let mut pointer = horizontal;
+
+	for _ in 0..DRAG_STEPS {
+		pointer += 7.0;
+		runtime.pointer_move(pointer, vertical);
+		runtime.frame(FRAME);
+	}
+
+	assert!(runtime.state.sidebar.is_resizing(), "the drag ended before the pointer was released");
+	assert!(!path.exists(), "the drag wrote the file before it ended");
+
+	runtime.pointer_up(pointer, vertical);
+	rest(&mut runtime);
+
+	assert_eq!(saved(&path), Preferences { sidebar_width: 316.0, sidebar_open: true });
+}
+
+#[test]
+fn sidebar_width_is_kept_for_the_next_launch() {
+	let (_folder, path) = preference_file();
+	let mut runtime = launch(&path);
+
+	drag_edge(&mut runtime, 70.0);
+	drop(runtime);
+
+	let runtime = launch(&path);
+
+	assert!(same(width(&runtime), 330.0), "the next launch draws the sidebar {} points wide", width(&runtime));
+}
+
+#[test]
+fn sidebar_hidden_stays_hidden_at_the_next_launch() {
+	let (_folder, path) = preference_file();
+	let mut runtime = launch(&path);
+
+	runtime.click("sidebar-toggle");
+	rest(&mut runtime);
+	drop(runtime);
+
+	let runtime = launch(&path);
+
+	assert!(!runtime.state.sidebar.is_open(), "the sidebar shows again");
+	assert!(same(width(&runtime), 0.0), "the next launch draws the sidebar {} points wide", width(&runtime));
+	assert!(same(saved(&path).sidebar_width, Theme::dark().sizes.sidebar_width), "the hidden sidebar lost its width");
+}
+
+#[test]
+fn sidebar_starts_as_on_a_first_launch_when_the_file_does_not_read() {
+	let (_folder, path) = preference_file();
+
+	fs::create_dir_all(path.parent().expect("the file has a folder")).expect("the folder is created");
+	fs::write(&path, "{ the sidebar was").expect("the file is written");
+
+	let runtime = launch(&path);
+
+	assert!(same(width(&runtime), Theme::dark().sizes.sidebar_width), "the sidebar is {} points wide", width(&runtime));
+	assert!(runtime.state.sidebar.is_open(), "the sidebar hides");
+}
+
+#[test]
+fn sidebar_width_from_the_file_stays_within_the_limits() {
+	let (_folder, path) = preference_file();
+
+	fs::create_dir_all(path.parent().expect("the file has a folder")).expect("the folder is created");
+	fs::write(&path, r#"{ "sidebarWidth": 5000, "sidebarOpen": true }"#).expect("the file is written");
+
+	let runtime = launch(&path);
+
+	assert!(
+		same(width(&runtime), Theme::dark().sizes.sidebar_maximum_width),
+		"the sidebar is {} points wide",
+		width(&runtime)
+	);
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn sidebar_preferences_sit_in_the_application_support_folder_on_macos() {
+	let path = preference_path_in(Some("/Users/person".into()), Some("/config".into()), "Default");
+
+	assert_eq!(path, Some(PathBuf::from("/Users/person/Library/Application Support/Jade/profiles/Default.json")));
+}
+
+#[test]
+#[cfg(not(target_os = "macos"))]
+fn sidebar_preferences_sit_in_the_configuration_folder_of_xdg_elsewhere() {
+	let path = preference_path_in(Some("/home/person".into()), Some("/config".into()), "Default");
+
+	assert_eq!(path, Some(PathBuf::from("/config/jade/desktop/profiles/Default.json")));
+}
+
+#[test]
+fn sidebar_preferences_need_a_home_and_a_profile_that_can_be_a_file_name() {
+	let home = Some("/Users/person".into());
+
+	assert_eq!(preference_path_in(home.clone(), None, "../Default"), None);
+	assert_eq!(preference_path_in(home, None, ""), None);
+	assert_eq!(preference_path_in(None, None, "Default"), None);
 }
