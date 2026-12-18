@@ -364,7 +364,7 @@ fn shell_group_header_has_24_points_above_and_8_below() {
 		.collect();
 
 	let working = headers[1];
-	let line = theme.typography.label.line_px();
+	let line = theme.typography.caption.line_px();
 	let text_top = working[1] + (working[3] - line) / 2.0;
 	let text_bottom = text_top + line;
 

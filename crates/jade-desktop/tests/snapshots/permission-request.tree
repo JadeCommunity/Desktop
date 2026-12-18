@@ -31,15 +31,15 @@ kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scrol
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/chevron icon [232.0 122.0 12.0 12.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1 listitem [8.0 144.0 244.0 68.0] "New session, jade, Local, Claude Code"
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line group [16.0 152.0 228.0 16.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fproject-mark group [16.0 152.0 16.0 16.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fproject-mark/#0 text [20.55 152.0 6.91 16.0] "J"
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#1 text [40.0 152.0 180.0 16.0] "jade"
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fwaiting icon [228.0 152.0 16.0 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fproject-mark group [16.0 153.0 14.0 14.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fproject-mark/#0 text [19.55 152.0 6.91 16.0] "J"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#1 text [38.0 152.0 184.0 16.0] "jade"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fwaiting icon [230.0 153.0 14.0 14.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ftitle text [16.0 168.0 228.0 20.0] "New session"
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line group [16.0 188.0 228.0 16.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fhost-icon icon [16.0 188.0 16.0 16.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#1 text [40.0 188.0 180.0 16.0] "Local"
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fagent icon [228.0 188.0 16.0 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fhost-icon icon [16.0 189.0 14.0 14.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#1 text [38.0 188.0 184.0 16.0] "Local"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fagent icon [230.0 189.0 14.0 14.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer group [0.0 712.0 260.0 48.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/connection status [8.0 720.0 244.0 32.0] "Connected"
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/connection/#0 group [16.0 732.0 8.0 8.0]
@@ -52,18 +52,18 @@ kit-root/shell/split/main-column/titlebar-strip group [260.0 0.0 860.0 8.0]
 kit-root/shell/split/main-column/main-row group [260.0 8.0 860.0 752.0]
 kit-root/shell/split/main-column/main-row/main main [260.0 8.0 852.0 744.0]
 kit-root/shell/split/main-column/main-row/main/toolbar toolbar [260.0 8.0 852.0 48.0]
-kit-root/shell/split/main-column/main-row/main/toolbar/#0 group [272.0 18.0 181.77 28.0]
-kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading group [272.0 18.0 181.77 28.0]
-kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath group [272.0 22.0 149.77 20.0]
-kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath/#!session%2Fproject-mark group [272.0 24.0 16.0 16.0]
-kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath/#!session%2Fproject-mark/#0 text [276.55 24.0 6.91 16.0] "J"
-kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath/#1 text [296.0 22.0 25.99 20.0] "jade"
-kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath/#2 text [329.99 22.0 4.69 20.0] "/"
-kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath/#!session%2Ftitle text [342.68 22.0 79.09 20.0] "New session"
-kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Factions-trigger group [425.77 18.0 28.0 28.0]
-kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Factions-trigger/#!session%2Fmenu button [425.77 18.0 28.0 28.0] "Session actions"
-kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Factions-trigger/#!session%2Fmenu/icon icon [431.77 24.0 16.0 16.0]
-kit-root/shell/split/main-column/main-row/main/toolbar/spacer group [461.77 32.0 477.23 0.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/#0 group [272.0 18.0 179.77 28.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading group [272.0 18.0 179.77 28.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath group [272.0 22.0 147.77 20.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath/#!session%2Fproject-mark group [272.0 25.0 14.0 14.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath/#!session%2Fproject-mark/#0 text [275.55 24.0 6.91 16.0] "J"
+kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath/#1 text [294.0 22.0 25.99 20.0] "jade"
+kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath/#2 text [327.99 22.0 4.69 20.0] "/"
+kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Fpath/#!session%2Ftitle text [340.68 22.0 79.09 20.0] "New session"
+kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Factions-trigger group [423.77 18.0 28.0 28.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Factions-trigger/#!session%2Fmenu button [423.77 18.0 28.0 28.0] "Session actions"
+kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading/#!session%2Factions-trigger/#!session%2Fmenu/icon icon [429.77 24.0 16.0 16.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/spacer group [459.77 32.0 479.23 0.0]
 kit-root/shell/split/main-column/main-row/main/toolbar/#2 group [930.99 8.0 173.01 48.0]
 kit-root/shell/split/main-column/main-row/main/toolbar/#2/trailing group [930.99 8.0 173.01 48.0]
 kit-root/shell/split/main-column/main-row/main/toolbar/#2/trailing/#!session%2Fusage text [946.99 24.0 153.01 16.0] "21.7K of 1M tokens, $0.01"

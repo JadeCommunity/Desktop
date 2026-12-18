@@ -38,9 +38,13 @@ pub struct Sizes {
 	/// The height of a session row: three lines of text and the padding around them. Every row shares it.
 	pub session_row_height: f32,
 
-	/// The side of the icons and marks of a row: the letter of the project, the host, the agent and the mark that a
-	/// session waits for the person.
+	/// The side of an icon on a line of text in the session view, such as the marks of the plan and of a question.
 	pub row_icon: f32,
+
+	/// The side of the marks of a session row (D-0100): the letter of the project, the host, the agent and the mark that
+	/// a session waits for the person. They sit in the middle of a line of meta text, a point clear of its top and
+	/// bottom.
+	pub row_mark: f32,
 
 	/// The dot that says how the application stands with the host.
 	pub status_mark: f32,
@@ -68,6 +72,7 @@ impl Sizes {
 			minimum_target: 24.0,
 			session_row_height: 68.0,
 			row_icon: 16.0,
+			row_mark: 14.0,
 			status_mark: 8.0,
 			spinner: 12.0,
 			divider: 1.0,
