@@ -5,6 +5,7 @@
 use super::script::done;
 use super::script::ends_turn;
 use super::script::print;
+use super::script::sets_message;
 use super::script::texts_of;
 use super::script::turns;
 use super::support::Client;
@@ -157,6 +158,48 @@ async fn of_two_answers_at_once_one_wins() {
 
 	assert_eq!(refused.code, error_code::PERMISSION_REQUEST_NOT_PENDING);
 	assert_eq!(answered.answered_by, Some(named(winner)));
+}
+
+#[tokio::test]
+async fn cancelling_the_turn_cancels_the_request_for_every_client_before_the_agent_stops() {
+	// The agent takes a moment to stop, as a real one does.
+	let fixture = Fixture::new(&json!({
+		"prompt": [print(&json!({ "type": "ask" }))],
+		"cancel": ["echo", { "sleep": 200 }, done("cancelled")],
+	}));
+
+	let mut first = fixture.client_named("A").await;
+	let mut second = fixture.client_named("B").await;
+	let session = first.create("first").await;
+
+	second.subscribe(&session.identifier).await;
+	first.prompt(&session.identifier, "Run it").await.expect("the prompt is sent");
+	permission_request(&mut second, PermissionRequestStatus::Pending).await;
+
+	second
+		.call("session/cancel", &json!({ "session": session.identifier }))
+		.await
+		.expect("the turn is cancelled");
+
+	let late = first
+		.call("permission/answer", &permission_answer(&session.identifier, "allow"))
+		.await
+		.expect_err("the request was cancelled");
+
+	let cancelled = permission_request(&mut second, PermissionRequestStatus::Cancelled).await;
+	let updates = first.updates_until(ends_turn).await;
+
+	let cancelled_at = updates.iter().position(|update| {
+		return matches!(update, Update::SessionPermissionRequest(request) if request.status == PermissionRequestStatus::Cancelled);
+	});
+
+	let echoed_at = updates.iter().position(|update| return sets_message(update, "reply-0"));
+
+	assert_eq!(cancelled.answered_by, None);
+	assert_eq!(late.data.as_ref().map(|data| return &data["status"]), Some(&json!("cancelled")));
+	assert!(matches!((cancelled_at, echoed_at), (Some(cancelled), Some(echoed)) if cancelled < echoed), "{updates:?}");
+	assert_eq!(received(&updates), Some(json!({ "type": "cancel" })));
+	assert_eq!(turns(&updates).last(), Some(&(TurnState::Idle, Some(StopReason::Cancelled))));
 }
 
 #[tokio::test]

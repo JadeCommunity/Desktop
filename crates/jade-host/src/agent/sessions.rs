@@ -275,8 +275,10 @@ impl Sessions {
 		return Ok(SessionPromptResult { message });
 	}
 
-	/// Asks the agent to cancel the running turn. The turn ends when the driver
-	/// says the agent stopped (D-0080). With no turn running, it does nothing.
+	/// Asks the agent to cancel the running turn. The permission requests and
+	/// questions that wait are cancelled at once, for every client, and the
+	/// turn ends when the driver says the agent stopped (D-0080). With no turn
+	/// running, it does nothing.
 	///
 	/// # Errors
 	///
