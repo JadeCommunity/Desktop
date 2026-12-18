@@ -7,6 +7,7 @@
 
 use serde::Deserialize;
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// One line of Pi's standard output.
 #[derive(Debug, Deserialize)]
@@ -241,9 +242,41 @@ pub struct Model {
 	pub name: String,
 
 	pub context_window: Option<u64>,
+
+	/// Whether the model reasons, so that it has thinking levels beyond `off`.
+	#[serde(default)]
+	pub reasoning: bool,
+
+	/// The value that Pi sends the provider for each thinking level. A level
+	/// mapped to null is hidden, and `xhigh` and `max` exist only when mapped
+	/// to a value.
+	#[serde(default)]
+	pub thinking_level_map: BTreeMap<String, Option<String>>,
 }
 
+/// Every thinking level of Pi, in its order.
+const THINKING_LEVELS: [&str; 7] = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
+
 impl Model {
+	/// The thinking levels that Pi offers for the model, worked out as Pi
+	/// 1.8.0 does in `getSupportedThinkingLevels`: only `off` for a model that
+	/// does not reason, and otherwise every level that the map does not hide,
+	/// where `xhigh` and `max` need a value of their own.
+	pub fn thinking_levels(&self) -> Vec<&'static str> {
+		if !self.reasoning {
+			return vec!["off"];
+		}
+
+		return THINKING_LEVELS
+			.into_iter()
+			.filter(|level| {
+				let needs_a_value = matches!(*level, "xhigh" | "max");
+
+				return self.thinking_level_map.get(*level).map_or(!needs_a_value, Option::is_some);
+			})
+			.collect();
+	}
+
 	/// The value of the model as a configuration choice. Model identifiers
 	/// can hold slashes, so it is the provider and the identifier joined by one.
 	pub fn choice_value(&self) -> String {
