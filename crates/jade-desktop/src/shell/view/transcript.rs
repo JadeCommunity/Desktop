@@ -164,6 +164,7 @@ fn fold_line(
 		.role("button")
 		.label(label)
 		.expanded(unfolded)
+		.min_h(theme.sizes.minimum_target)
 		.gap(theme.spacing.small)
 		.items_center()
 		.on_press(move |state: &mut ShellState, _: &mut Tx| state.toggle_turn(prompt.clone()))
