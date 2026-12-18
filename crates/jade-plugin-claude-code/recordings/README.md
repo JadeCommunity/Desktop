@@ -1,6 +1,6 @@
 # Recordings of Claude Code
 
-Each file is a session of Claude Code 2.1.332 in stream-json (`claude -p --output-format stream-json --input-format stream-json`), recorded on 2026-12-17 with `--model haiku`, the cheapest model that Claude Code offers, and short prompts. `cancelled-while-asking.jsonl`, `cancelled-while-running.jsonl` and `two-step-plan.jsonl` are sessions of Claude Code 2.1.339, recorded the same way on 2026-12-18. The tests in `src/tests/` replay them through the driver and compare the actions it returns with the `actions` member of each line. The test in `crates/jade/src/default_plugins/claude_code.rs` replays them again through the built component and the plugin host.
+Each file is a session of Claude Code 2.1.332 in stream-json (`claude -p --output-format stream-json --input-format stream-json`), recorded on 2026-12-17 with `--model haiku`, the cheapest model that Claude Code offers, and short prompts. `cancelled-while-asking.jsonl`, `cancelled-while-running.jsonl`, `two-step-plan.jsonl` and `resumed-plan.jsonl` are sessions of Claude Code 2.1.339, recorded the same way on 2026-12-18. The tests in `src/tests/` replay them through the driver and compare the actions it returns with the `actions` member of each line. The test in `crates/jade/src/default_plugins/claude_code.rs` replays them again through the built component and the plugin host.
 
 | File | What it holds |
 |---|---|
@@ -16,14 +16,15 @@ Each file is a session of Claude Code 2.1.332 in stream-json (`claude -p --outpu
 | `settings-and-title.jsonl` | A change of the permission mode, a change of the model, and a session renamed with `/rename`. |
 | `resumed.jsonl` | A session started with `--resume`. |
 | `two-step-plan.jsonl` | A task of two steps. Claude Code loads its task tools with `ToolSearch`, then adds both tasks with `TaskCreate` and marks each one in progress and then completed with `TaskUpdate`. The plan ends with both steps completed. |
+| `resumed-plan.jsonl` | A session resumed with `--resume` whose plan has two tasks, the first one completed. Claude Code marks task 2 completed with `TaskUpdate`, without listing its tasks first. The plan ends with both steps completed. |
 
 ## Format
 
-One event for each line. `start` starts the session, or resumes it when it holds the identifier of Claude Code's session. `arguments` and `environment` are the arguments and the variables that the driver asks the host to start `claude` with. `line` is a line that Claude Code printed. `command` is what the person asked of the session, and `sent` is the frame that a working client wrote to Claude Code for it, as the recording harness wrote it. A test checks that the driver still writes exactly that. `actions` is what the driver returns for the event.
+One event for each line. `start` starts the session, or resumes it when it holds the identifier of Claude Code's session. Its `plan`, when it has one, is the plan that the host stored for the session and gives the driver when the session starts. `arguments` and `environment` are the arguments and the variables that the driver asks the host to start `claude` with. `line` is a line that Claude Code printed. `command` is what the person asked of the session, and `sent` is the frame that a working client wrote to Claude Code for it, as the recording harness wrote it. A test checks that the driver still writes exactly that. `actions` is what the driver returns for the event.
 
 ## How they were made
 
-A script started `claude` with the arguments and the variables that the `start` event names, plus `--model haiku` and `--permission-mode default`, in an empty folder. It wrote the user messages and the control requests, answered each permission request as a person would, and logged both sides in order. The recordings made before the driver set `CLAUDE_CODE_ENABLE_TODO_TOOLS` ran without it, and `edits-and-plan.jsonl` passed `--tools` instead to get `TaskCreate` and `TaskUpdate`, which Claude Code leaves out in `-p` mode without one or the other. `not-signed-in.jsonl` runs with `CLAUDE_CONFIG_DIR` pointing at an empty folder.
+A script started `claude` with the arguments and the variables that the `start` event names, plus `--model haiku` and `--permission-mode default`, in an empty folder. It wrote the user messages and the control requests, answered each permission request as a person would, and logged both sides in order. The recordings made before the driver set `CLAUDE_CODE_ENABLE_TODO_TOOLS` ran without it, and `edits-and-plan.jsonl` passed `--tools` instead to get `TaskCreate` and `TaskUpdate`, which Claude Code leaves out in `-p` mode without one or the other. `not-signed-in.jsonl` runs with `CLAUDE_CONFIG_DIR` pointing at an empty folder. `resumed-plan.jsonl` holds the second of two runs in the same folder. The first run, not recorded, asked for a plan of two steps with only the first one completed, and the second resumed its session. The `plan` of its `start` event is the plan that the driver showed at the end of the first run, written by hand.
 
 ## What was replaced
 
@@ -33,7 +34,7 @@ A script started `claude` with the arguments and the variables that the `start` 
 - Costs above zero became `0.01`.
 - The `init` frame lost the lists of plugins, skills and agents, the list of MCP servers and the path of its socket. Its lists of slash commands hold only the built-in ones.
 - The answer to `initialize` lost `account`, `pid`, `agents`, the folder of output styles and the custom model of the owner's provider. It keeps three built-in commands, the models of Claude Code, and the permission mode.
-- In `cancelled-while-asking.jsonl`, `cancelled-while-running.jsonl` and `two-step-plan.jsonl`, the `init` frames also lost `served_by_anthropic`, which says who served the session, `memory_paths` and `written_at`. Their answers to `initialize` lost four custom models of the owner's provider.
+- In `cancelled-while-asking.jsonl`, `cancelled-while-running.jsonl`, `two-step-plan.jsonl` and `resumed-plan.jsonl`, the `init` frames also lost `served_by_anthropic`, which says who served the session, `memory_paths` and `written_at`. Their answers to `initialize` lost four custom models of the owner's provider.
 - In `cancelled-while-running.jsonl`, the `task_id` and `run_id` of the task that runs the command became `task_01` and `run_01`.
 
 ## Recording again
