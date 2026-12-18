@@ -301,6 +301,43 @@ fn cancel_writes_the_interrupt_ends_the_turn_as_cancelled_and_drops_the_rest_of_
 	assert!(rest.iter().all(|step| return step.actions.is_empty()), "the result of the cancelled turn closes nothing");
 }
 
+/// Claude Code withdraws a permission request that waits when the turn is
+/// cancelled, so it needs no answer to it, and takes the next prompt (T-0012).
+#[test]
+fn cancel_while_claude_code_asks_for_permission_needs_no_answer_and_the_next_prompt_runs() {
+	let steps = play("cancelled-while-asking");
+
+	let asked = line_step(&steps, "control_request");
+	let is_command = |step: &Step| return step.event.get("command").is_some();
+	let cancel = steps
+		.iter()
+		.position(|step| return step.event.get("command") == Some(&json!("cancel")))
+		.expect("the person cancels");
+
+	let next_prompt = cancel + 1 + steps[cancel + 1..].iter().position(is_command).expect("another prompt");
+
+	let [Action::Write(frame), Action::EndTurn(Some(StopReason::Cancelled))] = steps[cancel].actions.as_slice() else {
+		panic!("the interrupt and the end of the turn: {:?}", steps[cancel].actions);
+	};
+
+	let withdrawn = steps[cancel + 1..next_prompt]
+		.iter()
+		.any(|step| return step.event.pointer("/line/type") == Some(&json!("control_cancel_request")));
+
+	let next_turn = actions(&steps[next_prompt..]);
+
+	assert!(
+		asked
+			.actions
+			.iter()
+			.any(|action| return matches!(action, Action::AskPermission(_)))
+	);
+	assert_eq!(frame.pointer("/request/subtype"), Some(&json!("interrupt")));
+	assert!(withdrawn, "Claude Code withdraws the request that waited");
+	assert!(steps[cancel + 1..next_prompt].iter().all(|step| return step.actions.is_empty()));
+	assert!(matches!(next_turn.last(), Some(Action::EndTurn(Some(StopReason::TurnEnded)))), "{next_turn:?}");
+}
+
 #[test]
 fn a_session_that_is_not_signed_in_tells_the_host_and_leaves_the_end_of_the_turn_to_it() {
 	let steps = play("not-signed-in");
