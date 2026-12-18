@@ -3,7 +3,8 @@
 //! permission, which one client answers while another watches (T-0012). A
 //! third changes the model of a session whose agent ended (T-0061). A fourth
 //! keeps the permission mode of a session across a restart of the host
-//! (T-0067), and a fifth asks for a plan of two steps (T-0066).
+//! (T-0067), a fifth asks for a plan of two steps (T-0066), and a sixth keeps
+//! that plan across a restart of the host (T-0068).
 //!
 //! The tests are ignored: they need Claude Code installed and signed in, and
 //! they spend the tokens of the person who runs them. Each test serves the
@@ -43,6 +44,8 @@ use jade_protocol::MessageRole;
 use jade_protocol::PermissionOptionKind;
 use jade_protocol::PermissionRequestStatus;
 use jade_protocol::PermissionRequestUpdate;
+use jade_protocol::PlanEntry;
+use jade_protocol::PlanEntryStatus;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::Request;
 use jade_protocol::RequestIdentifier;
@@ -90,6 +93,13 @@ const EDIT_PROMPT: &str = "Create the file edited.txt containing the word one. K
 /// A task of two steps that Claude Code tracks with its task tools.
 const PLAN_PROMPT: &str = "Plan a task with two steps: first write the word one, then write the word two. Track both steps with your task tools, mark each one completed. Use no other tool.";
 
+/// A task of two steps whose first step Claude Code marks completed.
+const FIRST_STEP_PROMPT: &str = "Plan a task with two steps: first write the word one, then write the word two. Track both steps with your task tools, and mark only the first one completed. Use no other tool.";
+
+/// What the person asks after the restart: Claude Code updates the second task
+/// by its number, without listing its tasks first.
+const SECOND_STEP_PROMPT: &str = "mark task 2 completed";
+
 /// How long the whole exchange with Claude Code may take.
 const LIMIT: Duration = Duration::from_mins(5);
 
@@ -131,6 +141,14 @@ async fn real_agent_claude_code_keeps_the_permission_mode_of_a_session_across_a_
 #[ignore = "runs Claude Code, signed in, with the tokens of the person who runs it"]
 async fn real_agent_claude_code_reports_a_plan() {
 	timeout(LIMIT, plan()).await.expect("Claude Code answered within the limit");
+}
+
+#[tokio::test]
+#[ignore = "runs Claude Code, signed in, with the tokens of the person who runs it"]
+async fn real_agent_claude_code_keeps_its_plan_across_a_restart() {
+	timeout(LIMIT, plan_after_restart())
+		.await
+		.expect("Claude Code answered within the limit");
 }
 
 async fn exchange() {
@@ -180,20 +198,46 @@ async fn plan() {
 
 	client.prompt(&session, PLAN_PROMPT).await;
 
-	let mut entries = Vec::new();
-
-	let stop_reason = loop {
-		match client.next_update().await {
-			Update::SessionPlan(plan) => entries = plan.entries,
-			Update::SessionTurn(turn) if turn.state == TurnState::Idle => break turn.stop_reason,
-			_ => {}
-		}
-	};
+	let (stop_reason, entries) = client.plan_of_turn().await;
 
 	host.stop().await;
 
 	assert_eq!(stop_reason, Some(StopReason::TurnEnded));
 	assert_eq!(entries.len(), 2, "the last plan of the session: {entries:?}");
+}
+
+/// Claude Code makes a plan of two tasks and completes the first one. The host
+/// restarts, and Claude Code marks the second task completed by its number,
+/// which the driver applies to the plan that the session showed.
+async fn plan_after_restart() {
+	let host = Host::start().await;
+	let mut client = Client::connect(&host, "A").await;
+	let session = client.create().await;
+
+	client.prompt(&session, FIRST_STEP_PROMPT).await;
+
+	let (stop_reason, before) = client.plan_of_turn().await;
+
+	assert_eq!(stop_reason, Some(StopReason::TurnEnded));
+	assert_eq!(statuses(&before), [PlanEntryStatus::Completed, PlanEntryStatus::Pending], "{before:?}");
+
+	drop(client);
+	let host = host.restart().await;
+
+	let mut client = Client::connect(&host, "A").await;
+	client.watch(&session).await;
+	client.prompt(&session, SECOND_STEP_PROMPT).await;
+
+	let (stop_reason, after) = client.plan_of_turn().await;
+
+	host.stop().await;
+
+	assert_eq!(stop_reason, Some(StopReason::TurnEnded));
+	assert_eq!(statuses(&after), [PlanEntryStatus::Completed, PlanEntryStatus::Completed], "{after:?}");
+}
+
+fn statuses(entries: &[PlanEntry]) -> Vec<PlanEntryStatus> {
+	return entries.iter().map(|entry| return entry.status.clone()).collect();
 }
 
 /// Claude Code asks before it runs a command. Client A allows it, client B
@@ -562,6 +606,20 @@ impl Client {
 				&& request.status == *status
 			{
 				return request;
+			}
+		}
+	}
+
+	/// Reads updates until the turn ends, and returns its stop reason and the
+	/// last plan that the turn showed, which has no entries when it showed none.
+	async fn plan_of_turn(&mut self) -> (Option<StopReason>, Vec<PlanEntry>) {
+		let mut entries = Vec::new();
+
+		loop {
+			match self.next_update().await {
+				Update::SessionPlan(plan) => entries = plan.entries,
+				Update::SessionTurn(turn) if turn.state == TurnState::Idle => return (turn.stop_reason, entries),
+				_ => {}
 			}
 		}
 	}
