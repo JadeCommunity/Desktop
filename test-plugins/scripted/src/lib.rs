@@ -1,0 +1,271 @@
+//! A plugin for the tests of the driver runtime in `jade-host`. It drives the
+//! scripted agent of `test-plugins/scripted-agent`, and both speak a protocol
+//! made for the tests: one JSON object on each line, whose `type` says what it
+//! is.
+//!
+//! The plugin writes to the agent:
+//!
+//! - `{"type":"start"}` when the session starts;
+//! - `{"type":"prompt","text":…}` for a prompt, with the texts of its blocks;
+//! - `{"type":"cancel"}` to cancel the turn;
+//! - `{"type":"configure","option":…,"value":…}` to change an option.
+//!
+//! `start` adds the arguments `--resume` and the agent's session when the
+//! session resumes. The agent's lines become actions:
+//!
+//! - `{"type":"session","identifier":…}` gives the agent's session;
+//! - `{"type":"resumed","identifier":…}` adds the message `resumed`;
+//! - `{"type":"text","text":…}` adds the text to the reply of the turn, a
+//!   message that grows under the same identifier;
+//! - `{"type":"done","reason":…}` ends the turn, with the reason when there is one;
+//! - `{"type":"options","model":…}` gives the option `model`, `small` or `large`;
+//! - `{"type":"ask"}` asks for permission;
+//! - `{"type":"stop"}` stops the agent;
+//! - `{"type":"trap"}` panics.
+//!
+//! When the agent ends, the plugin adds the message `exit`, which says how.
+
+use bindings::exports::jade::host::agents;
+use bindings::exports::jade::host::driver::Action;
+use bindings::exports::jade::host::driver::Command;
+use bindings::exports::jade::host::driver::Guest;
+use bindings::exports::jade::host::driver::Launch;
+use bindings::exports::jade::host::driver::SessionStart;
+use bindings::jade::host::settings::Setting;
+use jade_protocol::AgentSessionIdentifier;
+use jade_protocol::ConfigurationOption;
+use jade_protocol::ConfigurationOptionCategory;
+use jade_protocol::ConfigurationOptionChoice;
+use jade_protocol::ConfigurationOptionControl;
+use jade_protocol::ConfigurationOptionIdentifier;
+use jade_protocol::ConfigurationOptionsUpdate;
+use jade_protocol::ContentBlock;
+use jade_protocol::MessageIdentifier;
+use jade_protocol::MessageRole;
+use jade_protocol::MessageUpdate;
+use jade_protocol::PermissionOption;
+use jade_protocol::PermissionOptionIdentifier;
+use jade_protocol::PermissionOptionKind;
+use jade_protocol::PermissionRequest;
+use jade_protocol::PermissionRequestIdentifier;
+use jade_protocol::PermissionRequestStatus;
+use jade_protocol::PromptContent;
+use jade_protocol::SelectControl;
+use jade_protocol::SessionDetailsUpdate;
+use jade_protocol::SessionIdentifier;
+use jade_protocol::StopReason;
+use jade_protocol::TextContent;
+use jade_protocol::Update;
+use serde::Deserialize;
+use serde_json::json;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
+/// Bindings generated from `wit/host.wit`, for the `driver-entry` world.
+// wit-bindgen generates `unsafe` glue that the component model needs, and a
+// `Vec::from_raw_parts` call that clippy flags. Both stay inside this module.
+#[allow(unsafe_code, clippy::same_length_and_capacity)]
+pub mod bindings {
+	wit_bindgen::generate!({
+		path: "../../wit",
+		world: "driver-entry",
+		pub_export_macro: true,
+	});
+}
+
+/// A line of the agent.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+enum Output {
+	Session { identifier: String },
+	Resumed { identifier: String },
+	Text { text: String },
+	Done { reason: Option<StopReason> },
+	Options { model: String },
+	Ask,
+	Stop,
+	Trap,
+}
+
+/// What the plugin keeps for a session between calls.
+#[derive(Default)]
+struct State {
+	/// How many turns ended, which names the reply of the next one.
+	turns: u32,
+
+	/// The text of the reply of the running turn.
+	reply: String,
+}
+
+thread_local! {
+	/// The sessions that run. The instance keeps them between calls.
+	static SESSIONS: RefCell<BTreeMap<String, State>> = const { RefCell::new(BTreeMap::new()) };
+}
+
+struct Plugin;
+
+impl agents::Guest for Plugin {
+	fn detect(_agent: String, _settings: Vec<Setting>) -> agents::Status {
+		return agents::Status { version: None, signed_in: None, support: agents::Support::Supported };
+	}
+}
+
+impl Guest for Plugin {
+	fn start(session: SessionStart) -> Launch {
+		SESSIONS.with_borrow_mut(|sessions| return sessions.insert(session.session.clone(), State::default()));
+
+		let arguments = session
+			.agent_session
+			.map_or_default(|agent_session| return vec!["--resume".to_owned(), agent_session]);
+
+		return Launch { arguments, environment: Vec::new(), actions: vec![write(&json!({ "type": "start" }))] };
+	}
+
+	fn on_output(session: String, line: String) -> Vec<Action> {
+		let Ok(output) = serde_json::from_str::<Output>(&line) else {
+			return Vec::new();
+		};
+
+		return SESSIONS.with_borrow_mut(|sessions| {
+			let Some(state) = sessions.get_mut(&session) else {
+				return Vec::new();
+			};
+
+			return translate(&session, state, output);
+		});
+	}
+
+	fn on_command(_session: String, command: Command) -> Vec<Action> {
+		return match command {
+			Command::Prompt(prompt) => {
+				let prompt: Vec<PromptContent> = serde_json::from_str(&prompt).unwrap_or_default();
+				let text: Vec<&str> = prompt
+					.iter()
+					.filter_map(|block| {
+						return match block {
+							PromptContent::Text(text) => Some(text.text.as_str()),
+							PromptContent::Unknown(_) => None,
+						};
+					})
+					.collect();
+
+				vec![write(&json!({ "type": "prompt", "text": text.join("\n") }))]
+			}
+			Command::Cancel => vec![write(&json!({ "type": "cancel" }))],
+			Command::ChangeConfiguration(change) => {
+				let value: serde_json::Value = serde_json::from_str(&change.value).unwrap_or_default();
+
+				vec![write(&json!({ "type": "configure", "option": change.option, "value": value }))]
+			}
+			Command::AnswerPermission(_) | Command::AnswerQuestion(_) => Vec::new(),
+		};
+	}
+
+	fn on_exit(session: String, code: Option<i32>) -> Vec<Action> {
+		SESSIONS.with_borrow_mut(|sessions| return sessions.remove(&session));
+
+		let how = code.map_or_else(|| return "a signal".to_owned(), |code| return format!("the code {code}"));
+
+		return vec![message(&session, "exit", &format!("the agent exited with {how}"))];
+	}
+}
+
+fn translate(session: &str, state: &mut State, output: Output) -> Vec<Action> {
+	let identifier = || return SessionIdentifier::new(session);
+
+	return match output {
+		Output::Session { identifier: agent_session } => {
+			vec![emit(&Update::SessionDetails(SessionDetailsUpdate {
+				session: identifier(),
+				agent_session: Some(AgentSessionIdentifier::new(agent_session)),
+				title: None,
+				state: None,
+				waiting_for_person: None,
+				error: None,
+				updated_at: None,
+			}))]
+		}
+		Output::Resumed { identifier: agent_session } => {
+			vec![message(session, "resumed", &format!("resumed {agent_session}"))]
+		}
+		Output::Text { text } => {
+			state.reply.push_str(&text);
+
+			vec![message(session, &format!("reply-{}", state.turns), &state.reply)]
+		}
+		Output::Done { reason } => {
+			state.turns += 1;
+			state.reply.clear();
+
+			vec![Action::EndTurn(reason.as_ref().map(to_json))]
+		}
+		Output::Options { model } => vec![emit(&Update::SessionConfigurationOptions(ConfigurationOptionsUpdate {
+			session: identifier(),
+			configuration_options: vec![model_option(model)],
+		}))],
+		Output::Ask => vec![Action::AskPermission(to_json(&permission_request()))],
+		Output::Stop => vec![Action::Stop],
+		Output::Trap => panic!("the agent asked for a trap"),
+	};
+}
+
+fn message(session: &str, message: &str, text: &str) -> Action {
+	return emit(&Update::SessionMessage(MessageUpdate {
+		session: SessionIdentifier::new(session),
+		message: MessageIdentifier::new(message),
+		role: MessageRole::Assistant,
+		content: Some(vec![ContentBlock::Text(TextContent::new(text))]),
+	}));
+}
+
+fn model_option(current: String) -> ConfigurationOption {
+	let choice = |value: &str| {
+		return ConfigurationOptionChoice { value: value.to_owned(), name: value.to_owned(), description: None };
+	};
+
+	return ConfigurationOption {
+		identifier: ConfigurationOptionIdentifier::new("model"),
+		name: "Model".to_owned(),
+		description: None,
+		category: ConfigurationOptionCategory::Model,
+		control: ConfigurationOptionControl::Select(SelectControl {
+			current_value: current,
+			choices: vec![choice("small"), choice("large")],
+		}),
+	};
+}
+
+fn permission_request() -> PermissionRequest {
+	return PermissionRequest {
+		identifier: PermissionRequestIdentifier::new("request"),
+		tool_call: None,
+		title: "Run a command".to_owned(),
+		options: vec![PermissionOption {
+			identifier: PermissionOptionIdentifier::new("allow"),
+			name: "Allow".to_owned(),
+			kind: PermissionOptionKind::AllowOnce,
+		}],
+		status: PermissionRequestStatus::Pending,
+		selected_option: None,
+	};
+}
+
+fn emit(update: &Update) -> Action {
+	return Action::Emit(to_json(update));
+}
+
+fn write(value: &serde_json::Value) -> Action {
+	return Action::Write(format!("{value}\n").into_bytes());
+}
+
+fn to_json(value: &impl serde::Serialize) -> String {
+	return serde_json::to_string(value).expect("a value of the session model encodes as JSON");
+}
+
+// The export macro expands to `unsafe` exported functions.
+#[allow(unsafe_code)]
+mod export {
+	use super::Plugin;
+
+	super::bindings::export!(Plugin with_types_in super::bindings);
+}

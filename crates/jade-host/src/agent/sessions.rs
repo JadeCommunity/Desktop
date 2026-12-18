@@ -1,0 +1,481 @@
+use super::identifier::now;
+use super::identifier::random_identifier;
+use super::options::SessionOptions;
+use super::process::AgentProcess;
+use super::projects::ProjectFolders;
+use super::record::SessionRecord;
+use super::run::Request;
+use super::run::Run;
+use super::run::RunHandle;
+use crate::environment::HostEnvironment;
+use crate::plugin::AgentDeclaration;
+use crate::plugin::Availability;
+use crate::plugin::Plugin;
+use crate::plugin::PluginHost;
+use crate::plugin::SessionStart;
+use crate::socket::Topic;
+use jade_protocol::AgentIdentifier;
+use jade_protocol::AgentSessionIdentifier;
+use jade_protocol::AgentState;
+use jade_protocol::PromptContent;
+use jade_protocol::Session;
+use jade_protocol::SessionCancelError;
+use jade_protocol::SessionCloseError;
+use jade_protocol::SessionCreateError;
+use jade_protocol::SessionCreateParameters;
+use jade_protocol::SessionError;
+use jade_protocol::SessionIdentifier;
+use jade_protocol::SessionOpenError;
+use jade_protocol::SessionPromptError;
+use jade_protocol::SessionPromptResult;
+use jade_protocol::SessionSetConfigurationOptionError;
+use jade_protocol::SessionSetConfigurationOptionParameters;
+use jade_protocol::SessionState;
+use jade_protocol::method::reason::AgentNotFound;
+use jade_protocol::method::reason::AgentNotReady;
+use jade_protocol::method::reason::ProjectFolderMissing;
+use jade_protocol::method::reason::ProjectNotFound;
+use jade_protocol::method::reason::SessionNotFound;
+use jade_protocol::method::reason::SessionNotOpen;
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::MutexGuard;
+use std::sync::PoisonError;
+use std::time::Duration;
+use tokio::sync::oneshot;
+use tokio::time::timeout;
+
+/// How long [`Sessions::shutdown`] waits, beyond the grace of the agents, for
+/// their tasks to end.
+const SHUTDOWN_MARGIN: Duration = Duration::from_secs(2);
+
+/// The sessions of a host and the agents that run them (D-0080).
+///
+/// The sessions live in memory: the host forgets them when it stops, until
+/// T-0011 stores them. Clones share the sessions.
+///
+/// Dropping the last clone ends every agent, and so does
+/// [`shutdown`](Self::shutdown), which also ends the running turns as the
+/// host stopping (D-0042).
+#[derive(Clone)]
+pub struct Sessions {
+	inner: Arc<Inner>,
+}
+
+pub(super) struct Inner {
+	plugins: Arc<PluginHost>,
+	environment: Arc<HostEnvironment>,
+	projects: Arc<dyn ProjectFolders>,
+	options: SessionOptions,
+	records: Mutex<HashMap<SessionIdentifier, Arc<SessionRecord>>>,
+	runs: Mutex<HashMap<SessionIdentifier, RunHandle>>,
+
+	/// How many times each plugin lost its instance in a call of a session.
+	plugin_failures: Mutex<HashMap<String, u64>>,
+}
+
+/// An agent that a loaded plugin declares and drives.
+struct FoundAgent<'a> {
+	plugin: &'a Plugin,
+	declaration: &'a AgentDeclaration,
+}
+
+impl Sessions {
+	/// Sessions whose agents come from `plugins` and run with `environment`
+	/// (D-0043), in the folders that `projects` gives.
+	#[must_use]
+	pub fn new(
+		plugins: Arc<PluginHost>,
+		environment: Arc<HostEnvironment>,
+		projects: Arc<dyn ProjectFolders>,
+		options: SessionOptions,
+	) -> Self {
+		let inner = Inner {
+			plugins,
+			environment,
+			projects,
+			options,
+			records: Mutex::new(HashMap::new()),
+			runs: Mutex::new(HashMap::new()),
+			plugin_failures: Mutex::new(HashMap::new()),
+		};
+
+		return Self { inner: Arc::new(inner) };
+	}
+
+	/// Starts a session of `parameters.agent` in the folder of
+	/// `parameters.project`, and returns it once its agent's process runs.
+	///
+	/// A failure after the checks, such as a plugin that fails or a program
+	/// that does not start, does not fail the call: the session shows the
+	/// error, and a client can open it again.
+	///
+	/// # Errors
+	///
+	/// Fails when no project has the identifier, when its folder is gone, when
+	/// no loaded plugin drives the agent, and when the agent's program is not
+	/// on the host's PATH.
+	pub async fn create(&self, parameters: &SessionCreateParameters) -> Result<Session, SessionCreateError> {
+		let folder = self
+			.inner
+			.projects
+			.folder(&parameters.project)
+			.ok_or_else(|| return ProjectNotFound { project: parameters.project.clone() })?;
+
+		if !folder.is_dir() {
+			return Err(missing_folder(&parameters.project, &folder).into());
+		}
+
+		let agent = self
+			.inner
+			.find_agent(&parameters.agent)
+			.ok_or_else(|| return AgentNotFound { agent: parameters.agent.clone() })?;
+
+		self.inner.check_ready(&agent, &parameters.agent)?;
+
+		let created_at = now();
+		let details = Session {
+			identifier: SessionIdentifier::new(random_identifier()),
+			agent: parameters.agent.clone(),
+			agent_session: None,
+			project: parameters.project.clone(),
+			title: None,
+			state: SessionState::Active,
+			waiting_for_person: false,
+			error: None,
+			created_at,
+			updated_at: created_at,
+		};
+
+		let identifier = details.identifier.clone();
+		let plugin = agent.plugin.manifest().identifier.clone();
+		let record = Arc::new(SessionRecord::new(details, plugin, folder));
+
+		self.inner.lock_records().insert(identifier, Arc::clone(&record));
+
+		let guard = record.starting.lock().await;
+		self.start(&record, None).await;
+		drop(guard);
+
+		return Ok(record.details());
+	}
+
+	/// Makes a session ready for prompts, and returns it. When no agent runs
+	/// it, as after the agent ended, the agent starts again and resumes the
+	/// agent's own session, when the agent gave one.
+	///
+	/// # Errors
+	///
+	/// Fails when no session has the identifier, when the folder of its project
+	/// is gone, and when its agent cannot start.
+	pub async fn open(&self, session: &SessionIdentifier) -> Result<Session, SessionOpenError> {
+		let record = self.inner.record(session).ok_or_else(|| return not_found(session))?;
+
+		let guard = record.starting.lock().await;
+
+		if self.inner.run(session).is_some() {
+			return Ok(record.details());
+		}
+
+		let details = record.details();
+
+		if !record.folder().is_dir() {
+			return Err(missing_folder(&details.project, record.folder()).into());
+		}
+
+		let agent = self
+			.inner
+			.find_agent(&details.agent)
+			.ok_or_else(|| return not_ready(&details.agent, AgentState::Missing, None))?;
+
+		self.inner.check_ready(&agent, &details.agent)?;
+
+		self.start(&record, details.agent_session).await;
+		drop(guard);
+
+		return Ok(record.details());
+	}
+
+	/// Ends the agent of a session, and returns once its process ended. The
+	/// session stays, and a client can open it again.
+	///
+	/// # Errors
+	///
+	/// Fails when no session has the identifier.
+	pub async fn close(&self, session: &SessionIdentifier) -> Result<(), SessionCloseError> {
+		self.inner.record(session).ok_or_else(|| return not_found(session))?;
+
+		if let Some(mut run) = self.inner.run(session) {
+			let _ = run.send(Request::Close);
+			run.wait().await;
+		}
+
+		return Ok(());
+	}
+
+	/// Adds a prompt to the transcript and sends it to the agent. The turn runs
+	/// after the call returns.
+	///
+	/// # Errors
+	///
+	/// Fails when no session has the identifier, when no agent runs it, and
+	/// when a turn runs, since M-0001 has no prompt queue (D-0086).
+	pub async fn prompt(
+		&self,
+		session: &SessionIdentifier,
+		prompt: Vec<PromptContent>,
+	) -> Result<SessionPromptResult, SessionPromptError> {
+		let run = self.running::<SessionPromptError>(session)?;
+		let (reply, answer) = oneshot::channel();
+
+		run.send(Request::Prompt { prompt, reply })
+			.map_err(|_| return not_open(session))?;
+
+		let message = answer.await.map_err(|_| return not_open(session))??;
+
+		return Ok(SessionPromptResult { message });
+	}
+
+	/// Asks the agent to cancel the running turn. The turn ends when the driver
+	/// says the agent stopped (D-0080). With no turn running, it does nothing.
+	///
+	/// # Errors
+	///
+	/// Fails when no session has the identifier, and when no agent runs it.
+	pub async fn cancel(&self, session: &SessionIdentifier) -> Result<(), SessionCancelError> {
+		let run = self.running::<SessionCancelError>(session)?;
+		let (reply, answer) = oneshot::channel();
+
+		run.send(Request::Cancel { reply }).map_err(|_| return not_open(session))?;
+		answer.await.map_err(|_| return not_open(session))?;
+
+		return Ok(());
+	}
+
+	/// Changes a configuration option of a session. The new options come
+	/// through the topic of the session, when the driver gives them.
+	///
+	/// # Errors
+	///
+	/// Fails when no session has the identifier, when no agent runs it, when
+	/// the driver gave no option with the identifier, and when the value does
+	/// not fit the option.
+	pub async fn set_configuration_option(
+		&self,
+		parameters: SessionSetConfigurationOptionParameters,
+	) -> Result<(), SessionSetConfigurationOptionError> {
+		let session = &parameters.session;
+		let run = self.running::<SessionSetConfigurationOptionError>(session)?;
+		let (reply, answer) = oneshot::channel();
+
+		run.send(Request::Configure { option: parameters.option, value: parameters.value, reply })
+			.map_err(|_| return not_open(session))?;
+
+		return answer.await.map_err(|_| return not_open(session))?;
+	}
+
+	/// The session with this identifier, as the index has it.
+	#[must_use]
+	pub fn session(&self, session: &SessionIdentifier) -> Option<Session> {
+		return self.inner.record(session).map(|record| return record.details());
+	}
+
+	/// The topic of a session, which a client subscribes to as
+	/// `session/<identifier>`.
+	#[must_use]
+	pub fn topic(&self, session: &SessionIdentifier) -> Option<Topic> {
+		return self.inner.record(session).map(|record| return record.topic().clone());
+	}
+
+	/// Ends every agent, because the host stops (D-0042): a running turn ends
+	/// with the stop reason that says so. Returns once the agents ended, or
+	/// after the grace of the options and a margin.
+	pub async fn shutdown(&self) {
+		let runs: Vec<RunHandle> = self.inner.lock_runs().values().cloned().collect();
+
+		for run in &runs {
+			let _ = run.send(Request::HostStopping);
+		}
+
+		let waiting = async {
+			for mut run in runs {
+				run.wait().await;
+			}
+		};
+
+		let _ = timeout(self.inner.options.stop_grace + SHUTDOWN_MARGIN, waiting).await;
+	}
+
+	/// The agent that runs a session.
+	fn running<E>(&self, session: &SessionIdentifier) -> Result<RunHandle, E>
+	where
+		E: From<SessionNotFound> + From<SessionNotOpen>,
+	{
+		self.inner.record(session).ok_or_else(|| return not_found(session))?;
+
+		return self.inner.run(session).ok_or_else(|| return not_open(session).into());
+	}
+
+	/// Starts the agent of `record`, with the agent's own session to resume.
+	/// The caller holds the record's `starting` lock.
+	async fn start(&self, record: &Arc<SessionRecord>, agent_session: Option<AgentSessionIdentifier>) {
+		let inner = &self.inner;
+		let session = record.identifier();
+		let details = record.details();
+
+		let Some(plugin) = inner.plugins.plugin(record.plugin()) else {
+			return;
+		};
+
+		let plugin_failures = inner.plugin_failures(record.plugin());
+
+		record.set_error(None);
+
+		let start = SessionStart {
+			session: session.clone(),
+			agent: details.agent.clone(),
+			folder: record.folder().display().to_string(),
+			agent_session,
+		};
+
+		let launch = match plugin.start_session(&start).await {
+			Ok(launch) => launch,
+			Err(error) => {
+				let message = format!("the plugin {} failed: {error}", record.plugin());
+
+				if error.discards_instance() {
+					inner.end_plugin_sessions(record.plugin(), session, &message);
+				}
+
+				record.set_error(Some(SessionError { message, standard_error: Vec::new() }));
+
+				return;
+			}
+		};
+
+		let Some(agent_launch) = plugin.session_launch(details.agent.as_str(), &launch) else {
+			return;
+		};
+
+		let process = match AgentProcess::spawn(&agent_launch, record.folder(), &inner.environment) {
+			Ok(process) => process,
+			Err(error) => {
+				record.set_error(Some(SessionError {
+					message: format!("the agent could not start: {error}"),
+					standard_error: Vec::new(),
+				}));
+
+				// The driver keeps the session since `start`, and forgets it now.
+				let _ = plugin.on_exit(session, None).await;
+
+				return;
+			}
+		};
+
+		let (run, handle) = Run::new(
+			Arc::clone(record),
+			Arc::clone(&inner.plugins),
+			Arc::downgrade(inner),
+			inner.options,
+			process,
+			plugin_failures,
+		);
+
+		inner.lock_runs().insert(session.clone(), handle);
+		tokio::spawn(run.run(launch.actions));
+	}
+}
+
+impl Inner {
+	/// Ends the agent of every other session of `plugin` that started before
+	/// the plugin lost its instance, since the plugin lost their state with it.
+	/// `message` says what failed.
+	pub(super) fn end_plugin_sessions(&self, plugin: &str, failed: &SessionIdentifier, message: &str) {
+		let mut counts = lock(&self.plugin_failures);
+		let count = counts.entry(plugin.to_owned()).or_default();
+		*count += 1;
+		let failures = *count;
+		drop(counts);
+
+		let error = SessionError {
+			message: format!("{message}, in the session {failed}, and lost the state of this session"),
+			standard_error: Vec::new(),
+		};
+
+		for (session, run) in self.lock_runs().iter() {
+			if session != failed && run.plugin == plugin && run.plugin_failures < failures && run.is_running() {
+				let _ = run.send(Request::PluginFailed { error: error.clone() });
+			}
+		}
+	}
+
+	fn record(&self, session: &SessionIdentifier) -> Option<Arc<SessionRecord>> {
+		return self.lock_records().get(session).cloned();
+	}
+
+	/// The agent that runs a session, when one still runs.
+	fn run(&self, session: &SessionIdentifier) -> Option<RunHandle> {
+		return self.lock_runs().get(session).filter(|run| return run.is_running()).cloned();
+	}
+
+	fn find_agent(&self, agent: &AgentIdentifier) -> Option<FoundAgent<'_>> {
+		let (plugin, declaration) = self
+			.plugins
+			.agents()
+			.find(|(_, declaration)| return declaration.identifier == agent.as_str())?;
+
+		let plugin = self.plugins.plugin(plugin).filter(|plugin| return plugin.has_driver())?;
+
+		return Some(FoundAgent { plugin, declaration });
+	}
+
+	/// Checks that the agent's program is on the host's PATH (D-0043).
+	fn check_ready(&self, found: &FoundAgent<'_>, agent: &AgentIdentifier) -> Result<(), AgentNotReady> {
+		let launch = found
+			.plugin
+			.launch(agent.as_str())
+			.ok_or_else(|| return not_ready(agent, AgentState::Missing, None))?;
+
+		if let Availability::Missing { .. } = launch.availability(&self.environment) {
+			return Err(not_ready(agent, AgentState::Missing, found.declaration.install_hint.clone()));
+		}
+
+		return Ok(());
+	}
+
+	fn plugin_failures(&self, plugin: &str) -> u64 {
+		return lock(&self.plugin_failures).get(plugin).copied().unwrap_or_default();
+	}
+
+	fn lock_records(&self) -> MutexGuard<'_, HashMap<SessionIdentifier, Arc<SessionRecord>>> {
+		return lock(&self.records);
+	}
+
+	fn lock_runs(&self) -> MutexGuard<'_, HashMap<SessionIdentifier, RunHandle>> {
+		return lock(&self.runs);
+	}
+}
+
+/// Locks a map whose changes are single inserts, so a panic cannot leave it
+/// half changed.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+	return mutex.lock().unwrap_or_else(PoisonError::into_inner);
+}
+
+fn not_found(session: &SessionIdentifier) -> SessionNotFound {
+	return SessionNotFound { session: session.clone() };
+}
+
+fn not_open(session: &SessionIdentifier) -> SessionNotOpen {
+	return SessionNotOpen { session: session.clone() };
+}
+
+fn not_ready(agent: &AgentIdentifier, state: AgentState, hint: Option<String>) -> AgentNotReady {
+	return AgentNotReady { agent: agent.clone(), state, hint };
+}
+
+fn missing_folder(project: &jade_protocol::ProjectIdentifier, folder: &Path) -> ProjectFolderMissing {
+	return ProjectFolderMissing { project: project.clone(), folder: folder.display().to_string() };
+}

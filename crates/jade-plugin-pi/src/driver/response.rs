@@ -66,6 +66,7 @@ impl Session {
 			title: state.session_name,
 			state: None,
 			waiting_for_person: None,
+			error: None,
 			updated_at: None,
 		}))];
 

@@ -32,15 +32,30 @@ impl Group {
 	pub const fn release(&mut self) {
 		self.leader = None;
 	}
-}
 
-impl Drop for Group {
-	fn drop(&mut self) {
+	/// Asks every process of the group to end, with `SIGTERM`. The group is
+	/// still killed when this value is dropped.
+	pub fn terminate(&self) {
+		self.signal(Signal::TERM);
+	}
+
+	/// Kills every process of the group now.
+	pub fn kill(&self) {
+		self.signal(Signal::KILL);
+	}
+
+	fn signal(&self, signal: Signal) {
 		let Some(leader) = self.leader else {
 			return;
 		};
 
 		// The group may be empty already, which is what the caller wants.
-		let _ = kill_process_group(leader, Signal::KILL);
+		let _ = kill_process_group(leader, signal);
+	}
+}
+
+impl Drop for Group {
+	fn drop(&mut self) {
+		self.kill();
 	}
 }

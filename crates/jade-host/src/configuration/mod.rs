@@ -11,6 +11,8 @@ pub use self::environment::EnvironmentChanges;
 pub use self::error::ConfigurationError;
 pub use self::paths::default_configuration_path;
 pub use self::plugin::PluginConfiguration;
+pub use self::sessions::DEFAULT_START_LIMIT;
+pub use self::sessions::SessionsConfiguration;
 
 pub(crate) use self::environment::is_valid_variable_name;
 
@@ -18,6 +20,7 @@ mod environment;
 mod error;
 mod paths;
 mod plugin;
+mod sessions;
 
 #[cfg(test)]
 mod tests;
@@ -37,6 +40,10 @@ pub struct Configuration {
 	/// host checks the settings against the manifest of the plugin (D-0085).
 	#[serde(default)]
 	pub plugins: BTreeMap<String, PluginConfiguration>,
+
+	/// How the host runs sessions.
+	#[serde(default)]
+	pub sessions: SessionsConfiguration,
 }
 
 impl Configuration {
@@ -101,6 +108,8 @@ impl Configuration {
 	}
 
 	fn validate(&self) -> Result<(), ConfigurationError> {
-		return self.environment.validate();
+		self.environment.validate()?;
+
+		return self.sessions.validate();
 	}
 }

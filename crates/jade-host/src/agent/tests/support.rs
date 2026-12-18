@@ -1,0 +1,330 @@
+use crate::agent::SessionOptions;
+use crate::agent::Sessions;
+use crate::agent::add_session_methods;
+use crate::plugin::PluginHost;
+use crate::plugin::PluginLimits;
+use crate::socket::Router;
+use crate::socket::Server;
+use crate::socket::UnixSocketListener;
+use crate::state::StateDirectory;
+use crate::test_support::build_test_component;
+use crate::test_support::build_test_program;
+use crate::test_support::environment;
+use crate::test_support::within;
+use jade_protocol::Capabilities;
+use jade_protocol::ErrorObject;
+use jade_protocol::Frame;
+use jade_protocol::INITIALIZE_METHOD;
+use jade_protocol::InitializeParameters;
+use jade_protocol::Message;
+use jade_protocol::ProjectIdentifier;
+use jade_protocol::PromptContent;
+use jade_protocol::Request;
+use jade_protocol::RequestIdentifier;
+use jade_protocol::ResponsePayload;
+use jade_protocol::SUBSCRIBE_METHOD;
+use jade_protocol::SUBSCRIPTION_UPDATE_METHOD;
+use jade_protocol::SUPPORTED_VERSIONS;
+use jade_protocol::Session;
+use jade_protocol::SessionIdentifier;
+use jade_protocol::SubscribeParameters;
+use jade_protocol::SubscriptionUpdate;
+use jade_protocol::TextContent;
+use jade_protocol::Update;
+use jade_protocol::read_frame;
+use jade_protocol::write_frame;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+use serde_json::json;
+use std::collections::BTreeMap;
+use std::collections::VecDeque;
+use std::fs;
+use std::path::Path;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::OnceLock;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+use tempfile::TempDir;
+use tokio::net::UnixStream;
+use tokio::net::unix::OwnedReadHalf;
+use tokio::net::unix::OwnedWriteHalf;
+use tokio::task::JoinHandle;
+
+/// The next idempotency key. The host keeps the keys of every client, so the
+/// clients of a test share the count.
+static NEXT_KEY: AtomicU64 = AtomicU64::new(1);
+
+/// The identifier of the agent of the scripted plugin.
+pub const AGENT: &str = "scripted";
+
+/// The component of `test-plugins/scripted`, built once for all the tests.
+fn scripted_component() -> &'static Path {
+	static COMPONENT: OnceLock<PathBuf> = OnceLock::new();
+
+	return COMPONENT.get_or_init(|| return build_test_component("scripted"));
+}
+
+/// The program of `test-plugins/scripted-agent`, built once for all the tests.
+fn scripted_agent() -> &'static Path {
+	static PROGRAM: OnceLock<PathBuf> = OnceLock::new();
+
+	return PROGRAM.get_or_init(|| return build_test_program("scripted-agent", "jade-scripted-agent"));
+}
+
+/// A host that serves the sessions of the scripted plugin on a socket, with
+/// two projects. The scripted agent follows `script` (see
+/// `test-plugins/scripted-agent`).
+pub struct Fixture {
+	directory: TempDir,
+	socket: PathBuf,
+	pub sessions: Sessions,
+	server: JoinHandle<()>,
+}
+
+impl Fixture {
+	pub fn new(script: &Value) -> Self {
+		return Self::with_options(script, SessionOptions::default());
+	}
+
+	pub fn with_options(script: &Value, options: SessionOptions) -> Self {
+		// The socket path stays under the 104 bytes of macOS.
+		let directory = tempfile::Builder::new()
+			.prefix("ja")
+			.tempdir_in("/tmp")
+			.expect("a temporary folder");
+		let root = directory.path();
+
+		let script_path = root.join("script.json");
+		fs::write(&script_path, script.to_string()).expect("the script");
+
+		let plugin = root.join("plugins/scripted");
+		fs::create_dir_all(&plugin).expect("the plugin folder");
+		fs::copy(scripted_component(), plugin.join("plugin.wasm")).expect("the component");
+		fs::write(plugin.join("plugin.toml"), manifest(scripted_agent(), &script_path)).expect("the manifest");
+
+		let mut projects = BTreeMap::new();
+
+		for project in ["first", "second"] {
+			let folder = root.join(project);
+			fs::create_dir_all(&folder).expect("the project folder");
+			projects.insert(ProjectIdentifier::new(project), folder);
+		}
+
+		let plugins = PluginHost::load(&root.join("plugins"), PluginLimits::default(), environment())
+			.expect("the plugin host loads");
+
+		assert!(plugins.failures().is_empty(), "{:?}", plugins.failures());
+
+		let sessions = Sessions::new(Arc::new(plugins), Arc::new(environment()), Arc::new(projects), options);
+
+		let state = StateDirectory::open(root.join("s")).expect("the state directory");
+		let listener = UnixSocketListener::bind_in(&state).expect("the socket");
+		let socket = listener.path().to_path_buf();
+		let server = Server::new(add_session_methods(Router::new(), &sessions));
+
+		let server = tokio::spawn(async move {
+			let _ = server.serve(listener).await;
+		});
+
+		return Self { directory, socket, sessions, server };
+	}
+
+	/// The folder of a project, where its agents run.
+	pub fn folder(&self, project: &str) -> PathBuf {
+		return self.directory.path().join(project);
+	}
+
+	/// A client that connected and initialized.
+	pub async fn client(&self) -> Client {
+		let stream = within(UnixStream::connect(&self.socket)).await.expect("the client connects");
+		let (reader, writer) = stream.into_split();
+
+		let mut client = Client { reader, writer, next_identifier: 1, pending: VecDeque::new() };
+
+		let parameters =
+			InitializeParameters { versions: SUPPORTED_VERSIONS, capabilities: Capabilities { streams: false } };
+		client
+			.call(INITIALIZE_METHOD, &parameters)
+			.await
+			.expect("the host initializes the client");
+
+		return client;
+	}
+
+	/// Stops serving, and drops the sessions without shutting them down.
+	pub fn drop_host(self) {
+		self.server.abort();
+	}
+}
+
+impl Drop for Fixture {
+	fn drop(&mut self) {
+		self.server.abort();
+	}
+}
+
+fn manifest(agent: &Path, script: &Path) -> String {
+	return format!(
+		r#"
+identifier = "scripted"
+name = "Scripted"
+version = "0.1.0"
+host_api_version = "0.2.0"
+exports = ["driver"]
+component = "plugin.wasm"
+
+[[agents]]
+identifier = "{AGENT}"
+name = "Scripted agent"
+program = "{}"
+arguments = ["--script", "{}"]
+"#,
+		agent.display(),
+		script.display(),
+	);
+}
+
+/// A client of the socket. It keeps the updates that arrive while it waits for
+/// a response.
+pub struct Client {
+	reader: OwnedReadHalf,
+	writer: OwnedWriteHalf,
+	next_identifier: i64,
+	pending: VecDeque<Update>,
+}
+
+impl Client {
+	/// Calls a method. Methods that change state get an idempotency key.
+	pub async fn call<P>(&mut self, method: &str, parameters: &P) -> Result<Value, ErrorObject>
+	where
+		P: serde::Serialize + Sync,
+	{
+		let identifier = RequestIdentifier::Number(self.next_identifier);
+		self.next_identifier += 1;
+
+		let parameters = serde_json::to_value(parameters).expect("the parameters encode");
+		let key = format!("key-{}", NEXT_KEY.fetch_add(1, Ordering::Relaxed));
+		let request = Request::new(identifier.clone(), method, Some(parameters)).with_idempotency_key(key);
+
+		let frame = Frame::from_json(&request).expect("the request encodes");
+		within(write_frame(&mut self.writer, &frame))
+			.await
+			.expect("the request is sent");
+
+		loop {
+			match self.receive().await {
+				Message::Response(response) if response.identifier.as_ref() == Some(&identifier) => {
+					return match response.payload {
+						ResponsePayload::Success { result } => Ok(result),
+						ResponsePayload::Failure { error } => Err(error),
+					};
+				}
+				Message::Notification(notification) if notification.method == SUBSCRIPTION_UPDATE_METHOD => {
+					self.pending.push_back(decode_update(notification.parameters));
+				}
+				other => panic!("unexpected message {other:?}"),
+			}
+		}
+	}
+
+	/// Calls a method and decodes its result.
+	pub async fn call_ok<P, R>(&mut self, method: &str, parameters: &P) -> R
+	where
+		P: serde::Serialize + Sync,
+		R: DeserializeOwned,
+	{
+		let result = self
+			.call(method, parameters)
+			.await
+			.unwrap_or_else(|error| panic!("{method} failed: {error:?}"));
+
+		return serde_json::from_value(result).expect("the result decodes");
+	}
+
+	/// Creates a session of the scripted agent in `project`, and subscribes to
+	/// its topic from its first update.
+	pub async fn create(&mut self, project: &str) -> Session {
+		let session: Session = self
+			.call_ok("session/create", &json!({ "project": project, "agent": AGENT }))
+			.await;
+
+		self.subscribe(&session.identifier).await;
+
+		return session;
+	}
+
+	/// Subscribes to the topic of a session, from its first update.
+	pub async fn subscribe(&mut self, session: &SessionIdentifier) {
+		let parameters = SubscribeParameters { topic: format!("session/{session}"), last_sequence: Some(0) };
+
+		let _: Value = self.call_ok(SUBSCRIBE_METHOD, &parameters).await;
+	}
+
+	/// Sends a prompt with one text block.
+	pub async fn prompt(&mut self, session: &SessionIdentifier, text: &str) -> Result<Value, ErrorObject> {
+		let prompt = vec![PromptContent::Text(TextContent::new(text))];
+
+		return self
+			.call("session/prompt", &json!({ "session": session, "prompt": prompt }))
+			.await;
+	}
+
+	/// The next update of the subscriptions.
+	pub async fn next_update(&mut self) -> Update {
+		if let Some(update) = self.pending.pop_front() {
+			return update;
+		}
+
+		return match self.receive().await {
+			Message::Notification(notification) if notification.method == SUBSCRIPTION_UPDATE_METHOD => {
+				decode_update(notification.parameters)
+			}
+			other => panic!("unexpected message {other:?}"),
+		};
+	}
+
+	/// Reads updates until one matches, and returns every update read, the
+	/// matching one last.
+	pub async fn updates_until(&mut self, mut matches: impl FnMut(&Update) -> bool) -> Vec<Update> {
+		let mut updates = Vec::new();
+
+		loop {
+			let update = self.next_update().await;
+			let found = matches(&update);
+
+			updates.push(update);
+
+			if found {
+				return updates;
+			}
+		}
+	}
+
+	async fn receive(&mut self) -> Message {
+		let frame = within(read_frame(&mut self.reader))
+			.await
+			.expect("the frame reads")
+			.expect("the host keeps the connection open");
+
+		let Frame::Text(text) = frame else {
+			panic!("the host sent a binary frame");
+		};
+
+		return Message::parse(&text).expect("the message parses");
+	}
+}
+
+fn decode_update(parameters: Option<Value>) -> Update {
+	let update: SubscriptionUpdate<Update> =
+		serde_json::from_value(parameters.expect("an update has parameters")).expect("the update decodes");
+
+	return update.payload;
+}
+
+/// A short limit for the start of a session, so that a test does not wait 120
+/// seconds.
+pub fn short_start_limit() -> SessionOptions {
+	return SessionOptions { start_limit: Duration::from_millis(500), ..SessionOptions::default() };
+}

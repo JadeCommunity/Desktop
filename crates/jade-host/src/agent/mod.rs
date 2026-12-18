@@ -1,0 +1,33 @@
+//! The driver runtime (D-0080): the host starts the program of an agent,
+//! passes each line that the program prints to the driver of the agent's
+//! plugin, and carries out the actions that the driver returns.
+//!
+//! Each session that runs an agent has a task of its own. The task owns the
+//! agent's process and handles one event at a time, in the order the events
+//! come: a line of output, a command of a client, the end of the process, a
+//! time limit. So the driver gets the lines of a session in order, and never
+//! two calls at once (D-0055).
+//!
+//! [`Sessions`] keeps the sessions of the host in memory, and
+//! [`add_session_methods`] serves them on the socket. Storing them comes with
+//! T-0011, and projects with T-0024.
+
+pub use self::methods::add_session_methods;
+pub use self::options::SessionOptions;
+pub use self::projects::NoProjects;
+pub use self::projects::ProjectFolders;
+pub use self::sessions::Sessions;
+
+mod identifier;
+mod methods;
+mod options;
+mod output;
+mod process;
+mod projects;
+mod record;
+mod run;
+mod sessions;
+mod standard_error;
+
+#[cfg(test)]
+mod tests;

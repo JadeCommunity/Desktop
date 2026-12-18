@@ -1,0 +1,79 @@
+use super::script::print;
+use super::support::Fixture;
+use jade_protocol::ConfigurationOptionControl;
+use jade_protocol::Update;
+use jade_protocol::error_code;
+use serde_json::Value;
+use serde_json::json;
+
+fn options(model: &str) -> Value {
+	return print(&json!({ "type": "options", "model": model }));
+}
+
+/// The current model in `update`, when it gives the options.
+fn model_of(update: &Update) -> Option<String> {
+	let Update::SessionConfigurationOptions(options) = update else {
+		return None;
+	};
+
+	return options.configuration_options.iter().find_map(|option| {
+		return match &option.control {
+			ConfigurationOptionControl::Select(select) => Some(select.current_value.clone()),
+			_ => None,
+		};
+	});
+}
+
+#[tokio::test]
+async fn a_configuration_change_reaches_the_agent() {
+	let fixture = Fixture::new(&json!({ "start": [options("small")], "configure": [options("large")] }));
+	let mut client = fixture.client().await;
+	let session = client.create("first").await;
+
+	client.updates_until(|update| return model_of(update).is_some()).await;
+
+	let change =
+		json!({ "session": session.identifier, "option": "model", "value": { "type": "select", "value": "large" } });
+	client
+		.call("session/set_config_option", &change)
+		.await
+		.expect("the option changes");
+
+	let updates = client.updates_until(|update| return model_of(update).is_some()).await;
+
+	assert_eq!(updates.last().and_then(model_of), Some("large".to_owned()));
+}
+
+#[tokio::test]
+async fn a_configuration_value_that_the_agent_does_not_offer_is_refused() {
+	let fixture = Fixture::new(&json!({ "start": [options("small")] }));
+	let mut client = fixture.client().await;
+	let session = client.create("first").await;
+
+	client.updates_until(|update| return model_of(update).is_some()).await;
+
+	let change =
+		json!({ "session": session.identifier, "option": "model", "value": { "type": "select", "value": "huge" } });
+	let error = client
+		.call("session/set_config_option", &change)
+		.await
+		.expect_err("the value is not a choice");
+
+	assert_eq!(error.code, error_code::CONFIGURATION_OPTION_VALUE_INVALID);
+}
+
+#[tokio::test]
+async fn a_configuration_option_that_the_agent_does_not_have_is_refused() {
+	let fixture = Fixture::new(&json!({}));
+	let mut client = fixture.client().await;
+	let session = client.create("first").await;
+
+	let change =
+		json!({ "session": session.identifier, "option": "speed", "value": { "type": "boolean", "value": true } });
+	let error = client
+		.call("session/set_config_option", &change)
+		.await
+		.expect_err("the option is unknown");
+
+	assert_eq!(error.code, error_code::CONFIGURATION_OPTION_NOT_FOUND);
+}

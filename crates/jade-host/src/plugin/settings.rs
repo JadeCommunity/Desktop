@@ -1,4 +1,5 @@
 use super::agent::AgentDeclaration;
+use super::driver::SessionLaunch;
 use super::manifest::Manifest;
 use super::setting::RESERVED_SETTING_KEYS;
 use super::setting::Setting;
@@ -251,6 +252,30 @@ impl AgentLaunch {
 				.iter()
 				.map(|(name, value)| return (name.clone(), value.clone())),
 		);
+
+		return Self {
+			program: standard.program.clone().unwrap_or_else(|| return agent.program.clone()),
+			arguments,
+			environment,
+		};
+	}
+
+	/// Works out what starts `agent` for one session. The arguments and the
+	/// variables that the driver returned in `session` go between those of the
+	/// manifest and those of the person (D-0085).
+	#[must_use]
+	pub fn for_session(agent: &AgentDeclaration, standard: &StandardSettings, session: &SessionLaunch) -> Self {
+		let mut arguments =
+			Vec::with_capacity(agent.arguments.len() + session.arguments.len() + standard.arguments.len());
+		arguments.extend(agent.arguments.iter().cloned());
+		arguments.extend(session.arguments.iter().cloned());
+		arguments.extend(standard.arguments.iter().cloned());
+
+		let mut environment = agent.environment.clone();
+
+		for variables in [&session.environment, &standard.environment] {
+			environment.extend(variables.iter().map(|(name, value)| return (name.clone(), value.clone())));
+		}
 
 		return Self {
 			program: standard.program.clone().unwrap_or_else(|| return agent.program.clone()),

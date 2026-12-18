@@ -110,7 +110,7 @@ open_union! {
 		SessionQuestion(QuestionUpdate) = "session/question",
 
 		/// The whole state of the session.
-		SessionSnapshot(SessionSnapshot) = "session/snapshot",
+		SessionSnapshot(Box<SessionSnapshot>) = "session/snapshot",
 
 		/// A session entered the index, or changed, as when its state changed.
 		/// It replaces the session with the same identifier whole.

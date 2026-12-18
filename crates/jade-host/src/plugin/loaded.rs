@@ -150,6 +150,27 @@ impl Plugin {
 		return Some(AgentLaunch::new(declaration, self.settings.standard()));
 	}
 
+	/// What starts the agent with this identifier for one session, with what
+	/// the driver returned for it in `session` (see [`AgentLaunch::for_session`]).
+	/// Nothing when the plugin does not declare the agent.
+	#[must_use]
+	pub fn session_launch(&self, agent: &str, session: &SessionLaunch) -> Option<AgentLaunch> {
+		let declaration = self
+			.manifest
+			.agents
+			.iter()
+			.find(|declaration| return declaration.identifier == agent)?;
+
+		return Some(AgentLaunch::for_session(declaration, self.settings.standard(), session));
+	}
+
+	/// Whether the plugin can drive the sessions of its agents: it has a
+	/// component and its manifest declares the driver (D-0080).
+	#[must_use]
+	pub fn has_driver(&self) -> bool {
+		return self.runtime.is_some() && self.manifest.has_export(Export::Driver);
+	}
+
 	/// Where the plugin was loaded from.
 	#[must_use]
 	pub const fn origin(&self) -> &PluginOrigin {

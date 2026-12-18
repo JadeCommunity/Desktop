@@ -1,0 +1,32 @@
+[package]
+name = "jade-scripted-agent"
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+# This package is its own workspace, so the normal build and `cargo test
+# --workspace` skip it. The tests of the driver runtime in jade-host build it
+# for the host, and start it as the agent of the plugin in
+# `test-plugins/scripted`. The lints repeat those of the Desktop workspace.
+[workspace]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[workspace.lints.clippy]
+needless_return = "allow"
+
+nursery = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[lints]
+workspace = true

@@ -57,3 +57,19 @@ pub fn assert_gone(process: Pid) {
 		thread::sleep(INTERVAL);
 	}
 }
+
+/// Waits until `process` has ended, and lets the other tasks of the test run
+/// meanwhile.
+///
+/// # Panics
+///
+/// Panics when it still runs after [`LIMIT`].
+pub async fn wait_until_gone(process: Pid) {
+	let started = Instant::now();
+
+	while test_kill_process(process).is_ok() {
+		assert!(started.elapsed() < LIMIT, "the process {} still runs", process.as_raw_nonzero());
+
+		tokio::time::sleep(INTERVAL).await;
+	}
+}

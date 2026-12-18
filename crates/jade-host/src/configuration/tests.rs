@@ -3,6 +3,7 @@ use super::ConfigurationError;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fs;
+use std::time::Duration;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -147,4 +148,36 @@ fn rejects_a_variable_name_with_an_equals_sign() {
 	let error = Configuration::parse("[environment]\nadd = { \"A=B\" = \"1\" }\n").unwrap_err();
 
 	assert!(error.to_string().contains("environment.add"), "{error}");
+}
+
+#[test]
+fn the_agent_start_limit_is_120_seconds_without_a_value() -> TestResult {
+	assert_eq!(Configuration::parse("")?.sessions.start_limit(), Duration::from_secs(120));
+
+	return Ok(());
+}
+
+#[test]
+fn the_agent_start_limit_comes_from_the_file() -> TestResult {
+	let configuration = Configuration::parse(
+		"[sessions]
+start_limit_seconds = 30
+",
+	)?;
+
+	assert_eq!(configuration.sessions.start_limit(), Duration::from_secs(30));
+
+	return Ok(());
+}
+
+#[test]
+fn an_agent_start_limit_of_zero_is_an_error() {
+	let error = Configuration::parse(
+		"[sessions]
+start_limit_seconds = 0
+",
+	)
+	.unwrap_err();
+
+	assert!(error.to_string().contains("sessions.start_limit_seconds"), "{error}");
 }

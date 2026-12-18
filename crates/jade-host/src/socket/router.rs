@@ -12,6 +12,10 @@ pub type MethodFuture = Pin<Box<dyn Future<Output = Result<Value, ErrorObject>> 
 
 pub(super) type Handler = Arc<dyn Fn(Option<Value>) -> MethodFuture + Send + Sync>;
 
+/// Finds the topic that a name names, from the part of the name after the
+/// prefix of its family.
+type TopicFinder = Arc<dyn Fn(&str) -> Option<Topic> + Send + Sync>;
+
 /// Whether a method changes state. A command needs an idempotency key, and
 /// the host runs it once per key (D-0041).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,6 +38,7 @@ pub(super) struct Method {
 pub struct Router {
 	methods: HashMap<String, Method>,
 	topics: HashMap<String, Topic>,
+	families: Vec<(String, TopicFinder)>,
 }
 
 impl Router {
@@ -73,12 +78,34 @@ impl Router {
 		return self;
 	}
 
+	/// Adds the topics whose names start with `prefix`, such as the topic of
+	/// each session, which come and go while the host runs. `find` gets the
+	/// rest of the name and returns the topic, or nothing when there is none.
+	/// A topic added with [`topic`](Self::topic) wins over a family.
+	#[must_use]
+	pub fn topic_family<F>(mut self, prefix: impl Into<String>, find: F) -> Self
+	where
+		F: Fn(&str) -> Option<Topic> + Send + Sync + 'static,
+	{
+		self.families.push((prefix.into(), Arc::new(find)));
+
+		return self;
+	}
+
 	pub(super) fn find_method(&self, name: &str) -> Option<&Method> {
 		return self.methods.get(name);
 	}
 
-	pub(super) fn find_topic(&self, name: &str) -> Option<&Topic> {
-		return self.topics.get(name);
+	pub(super) fn find_topic(&self, name: &str) -> Option<Topic> {
+		if let Some(topic) = self.topics.get(name) {
+			return Some(topic.clone());
+		}
+
+		return self.families.iter().find_map(|(prefix, find)| {
+			let rest = name.strip_prefix(prefix.as_str()).filter(|rest| return !rest.is_empty())?;
+
+			return find(rest);
+		});
 	}
 
 	fn method<F, Fut>(mut self, name: String, kind: MethodKind, handler: F) -> Self

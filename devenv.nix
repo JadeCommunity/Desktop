@@ -6,7 +6,9 @@
   tasks."desktop:format".exec = ''
     cargo fmt --check \
       && cargo fmt --check --manifest-path test-plugins/behavior/Cargo.toml \
-      && cargo fmt --check --manifest-path test-plugins/driver/Cargo.toml
+      && cargo fmt --check --manifest-path test-plugins/driver/Cargo.toml \
+      && cargo fmt --check --manifest-path test-plugins/scripted/Cargo.toml \
+      && cargo fmt --check --manifest-path test-plugins/scripted-agent/Cargo.toml
   '';
   tasks."desktop:format".cwd = toString ./.;
 
@@ -17,6 +19,8 @@
     cargo gc clippy --workspace --all-targets --all-features -- -D warnings
     cargo gc clippy --manifest-path test-plugins/behavior/Cargo.toml --target wasm32-wasip2 -- -D warnings
     cargo gc clippy --manifest-path test-plugins/driver/Cargo.toml --target wasm32-wasip2 -- -D warnings
+    cargo gc clippy --manifest-path test-plugins/scripted/Cargo.toml --target wasm32-wasip2 -- -D warnings
+    cargo gc clippy --manifest-path test-plugins/scripted-agent/Cargo.toml -- -D warnings
   '';
   tasks."desktop:lint".cwd = toString ./.;
   # Clippy runs the build script of jade, which embeds the components (D-0084).

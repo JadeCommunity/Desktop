@@ -64,6 +64,7 @@ pub use self::question::TextAnswer;
 pub use self::question::TextInput;
 pub use self::session::Session;
 pub use self::session::SessionDetailsUpdate;
+pub use self::session::SessionError;
 pub use self::session::SessionState;
 pub use self::slash_command::SlashCommand;
 pub use self::slash_command::SlashCommandsUpdate;
