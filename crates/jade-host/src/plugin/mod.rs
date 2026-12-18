@@ -33,6 +33,8 @@ pub use self::setting::SettingValue;
 pub use self::settings::AgentLaunch;
 pub use self::settings::Availability;
 pub use self::settings::PluginSettings;
+pub use self::settings::SettingEntry;
+pub use self::settings::SettingSource;
 pub use self::settings::SettingsProblem;
 pub use self::settings::StandardSettings;
 pub use self::source::EmbeddedFile;
