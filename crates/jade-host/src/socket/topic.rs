@@ -1,5 +1,6 @@
 use serde_json::Value;
 use std::collections::VecDeque;
+use std::fmt;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
@@ -25,6 +26,9 @@ pub(super) enum StartFailure {
 	/// The client saw a sequence number that the topic never reached, as
 	/// after the host lost its state.
 	AheadOfTopic { latest: u64 },
+
+	/// What the topic publishes is gone, so no snapshot can be taken.
+	Dropped,
 }
 
 /// Why a subscription stopped getting updates.
@@ -37,6 +41,21 @@ pub(super) enum EndReason {
 	Dropped,
 }
 
+/// The whole state behind a topic, as one update, and the sequence number of
+/// the newest update that it reflects (D-0083).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Snapshot {
+	pub sequence: u64,
+	pub payload: Value,
+}
+
+/// Takes a snapshot of what a topic publishes, or nothing when that is gone.
+///
+/// The owner of the topic publishes under a lock of its own, and takes the
+/// snapshot and the topic's newest sequence number under that lock too, so no
+/// update falls between the snapshot and its sequence number.
+type SnapshotSource = Box<dyn Fn() -> Option<Snapshot> + Send + Sync>;
+
 /// A stream of updates that the host publishes to every subscriber
 /// (D-0041).
 ///
@@ -44,15 +63,30 @@ pub(super) enum EndReason {
 /// topic keeps the most recent updates, so a client that reconnects with the
 /// last sequence number it saw gets what it missed. It is cheap to clone, and
 /// every clone is the same topic.
+///
+/// A topic with snapshots (D-0083) starts a subscription that gives no
+/// sequence number with a snapshot, and sends one in place of the updates
+/// that a subscriber missed and the topic no longer keeps. A topic without
+/// them refuses such a subscriber, or closes its subscription.
 #[derive(Debug, Clone)]
 pub struct Topic {
 	shared: Arc<Shared>,
 }
 
-#[derive(Debug)]
 struct Shared {
 	state: Mutex<State>,
 	latest: watch::Sender<u64>,
+	snapshots: Option<SnapshotSource>,
+}
+
+impl fmt::Debug for Shared {
+	fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+		return formatter
+			.debug_struct("Shared")
+			.field("state", &self.state)
+			.field("snapshots", &self.snapshots.is_some())
+			.finish_non_exhaustive();
+	}
 }
 
 #[derive(Debug)]
@@ -68,6 +102,10 @@ impl State {
 		let mut updates = self.updates.iter().skip_while(|update| update.sequence <= delivered).peekable();
 
 		if updates.peek().is_some_and(|first| first.sequence > delivered + 1) {
+			return None;
+		}
+
+		if updates.peek().is_none() && delivered < self.latest {
 			return None;
 		}
 
@@ -95,10 +133,17 @@ impl Topic {
 	/// A topic that keeps the last `retention` updates, and at least one.
 	#[must_use]
 	pub fn with_retention(retention: usize) -> Self {
-		let retention = retention.max(1);
-		let state = State { updates: VecDeque::with_capacity(retention), retention, latest: 0 };
+		return Self::build(retention, 0, None);
+	}
 
-		return Self { shared: Arc::new(Shared { state: Mutex::new(state), latest: watch::channel(0).0 }) };
+	/// A topic with snapshots that `source` takes, whose next update gets the
+	/// sequence number after `latest`, as for a session that the host kept
+	/// across a restart. Its log starts empty.
+	pub(crate) fn with_snapshots<F>(retention: usize, latest: u64, source: F) -> Self
+	where
+		F: Fn() -> Option<Snapshot> + Send + Sync + 'static,
+	{
+		return Self::build(retention, latest, Some(Box::new(source)));
 	}
 
 	/// Publishes an update to the subscribers, and returns its sequence number.
@@ -131,34 +176,97 @@ impl Topic {
 	}
 
 	/// Starts a subscription, and returns the topic's newest sequence number
-	/// at that moment. With `last_sequence`, the subscription begins with the
-	/// updates after it. Without, it begins with the next update.
+	/// at that moment, which is that of the snapshot it begins with when it
+	/// begins with one.
+	///
+	/// With `last_sequence`, the subscription begins with the updates after
+	/// it, or with a snapshot when the topic no longer keeps them. Without, it
+	/// begins with a snapshot, or with the next update when the topic has no
+	/// snapshots.
 	///
 	/// Nothing falls between the log and the live updates, because the
 	/// subscription is registered under the same lock as publishing.
 	pub(super) fn subscribe(&self, last_sequence: Option<u64>) -> Result<(Subscription, u64), StartFailure> {
 		let state = self.lock();
 
-		let delivered = last_sequence.unwrap_or(state.latest);
+		if let Some(delivered) = last_sequence {
+			if delivered > state.latest {
+				return Err(StartFailure::AheadOfTopic { latest: state.latest });
+			}
 
-		if delivered > state.latest {
-			return Err(StartFailure::AheadOfTopic { latest: state.latest });
+			if state.after(delivered).is_some() {
+				let latest = state.latest;
+				let subscription = self.subscription(delivered, None);
+				drop(state);
+
+				return Ok((subscription, latest));
+			}
 		}
 
-		if state.after(delivered).is_none() {
-			return Err(StartFailure::BehindRetention { oldest: state.oldest() });
+		if self.shared.snapshots.is_none() {
+			if last_sequence.is_some() {
+				return Err(StartFailure::BehindRetention { oldest: state.oldest() });
+			}
+
+			let latest = state.latest;
+			let subscription = self.subscription(latest, None);
+			drop(state);
+
+			return Ok((subscription, latest));
 		}
 
-		let subscription =
-			Subscription { shared: Arc::clone(&self.shared), delivered, receiver: self.shared.latest.subscribe() };
+		drop(state);
 
-		return Ok((subscription, state.latest));
+		let snapshot = self.shared.take_snapshot().ok_or(StartFailure::Dropped)?;
+		let sequence = snapshot.sequence;
+
+		let update = Update { sequence, payload: snapshot.payload };
+
+		return Ok((self.subscription(sequence, Some(update)), sequence));
+	}
+
+	fn subscription(&self, delivered: u64, snapshot: Option<Update>) -> Subscription {
+		return Subscription {
+			shared: Arc::clone(&self.shared),
+			delivered,
+			snapshot,
+			receiver: self.shared.latest.subscribe(),
+		};
+	}
+
+	fn lock(&self) -> MutexGuard<'_, State> {
+		return self.shared.lock();
+	}
+
+	fn build(retention: usize, latest: u64, snapshots: Option<SnapshotSource>) -> Self {
+		let retention = retention.max(1);
+		let state = State { updates: VecDeque::with_capacity(retention), retention, latest };
+		let shared = Shared { state: Mutex::new(state), latest: watch::channel(latest).0, snapshots };
+
+		return Self { shared: Arc::new(shared) };
+	}
+}
+
+impl Shared {
+	/// A snapshot whose sequence number the log still reaches, so that the
+	/// updates after it follow.
+	fn take_snapshot(&self) -> Option<Snapshot> {
+		loop {
+			let snapshot = (self.snapshots.as_ref()?)()?;
+
+			// Taken outside the topic's lock, so the source can take its own
+			// lock first, as it does when it publishes. More updates than the
+			// topic keeps can come in between, and then the next one is newer.
+			if self.lock().after(snapshot.sequence).is_some() {
+				return Some(snapshot);
+			}
+		}
 	}
 
 	fn lock(&self) -> MutexGuard<'_, State> {
 		// A panic while the lock was held cannot leave the log half written:
 		// every change under it is a single push or pop.
-		return self.shared.state.lock().unwrap_or_else(PoisonError::into_inner);
+		return self.state.lock().unwrap_or_else(PoisonError::into_inner);
 	}
 }
 
@@ -167,16 +275,33 @@ impl Topic {
 pub(super) struct Subscription {
 	shared: Arc<Shared>,
 	delivered: u64,
+
+	/// The snapshot that the subscription starts with.
+	snapshot: Option<Update>,
+
 	receiver: watch::Receiver<u64>,
 }
 
 impl Subscription {
 	/// Waits for updates after the last ones returned, and returns all that
-	/// are ready.
+	/// are ready. When the subscriber fell behind what the topic keeps, a topic
+	/// with snapshots returns one in their place.
 	pub(super) async fn next(&mut self) -> Result<Vec<Update>, EndReason> {
+		if let Some(snapshot) = self.snapshot.take() {
+			return Ok(vec![snapshot]);
+		}
+
 		loop {
-			if let Some(ready) = self.take_ready() {
-				return ready;
+			match self.take_ready() {
+				Some(Ok(updates)) => return Ok(updates),
+				Some(Err(EndReason::Behind)) if self.shared.snapshots.is_some() => {
+					let snapshot = self.shared.take_snapshot().ok_or(EndReason::Dropped)?;
+					self.delivered = snapshot.sequence;
+
+					return Ok(vec![Update { sequence: snapshot.sequence, payload: snapshot.payload }]);
+				}
+				Some(Err(reason)) => return Err(reason),
+				None => {}
 			}
 
 			self.receiver.changed().await.map_err(|_| EndReason::Dropped)?;
@@ -185,7 +310,7 @@ impl Subscription {
 
 	fn take_ready(&mut self) -> Option<Result<Vec<Update>, EndReason>> {
 		let (latest, updates) = {
-			let state = self.shared.state.lock().unwrap_or_else(PoisonError::into_inner);
+			let state = self.shared.lock();
 
 			(state.latest, state.after(self.delivered))
 		};

@@ -26,7 +26,7 @@ fn record_processes() -> [Value; 2] {
 }
 
 #[tokio::test]
-async fn an_agent_that_exits_in_a_turn_ends_it_and_the_session_opens_again() {
+async fn an_agent_that_exits_in_a_turn_ends_it_and_the_next_prompt_resumes_the_session() {
 	let script = json!({
 		"start": [print(&json!({ "type": "session", "identifier": "agent-1" }))],
 		"prompt": [text("partial"), json!({ "standardError": "the model went away" }), json!({ "exit": 3 })],
@@ -47,9 +47,20 @@ async fn an_agent_that_exits_in_a_turn_ends_it_and_the_session_opens_again() {
 	assert_eq!(error.standard_error, ["the model went away"]);
 
 	let opened: Session = client.call_ok("session/open", &json!({ "session": session.identifier })).await;
-	let updates = client.updates_until(|update| return sets_message(update, "resumed")).await;
 
-	assert_eq!(opened.error, None);
+	assert_eq!(opened.error.as_ref(), Some(error), "opening starts no agent, so the error stays");
+
+	client
+		.prompt(&session.identifier, "Again")
+		.await
+		.expect("the prompt starts the agent");
+
+	let updates = client.updates_until(|update| return sets_message(update, "resumed")).await;
+	let cleared = updates.iter().any(|update| {
+		return matches!(update, Update::SessionDetails(details) if details.error == Some(None));
+	});
+
+	assert!(cleared, "the error clears when the agent starts again");
 	assert_eq!(texts_of(&updates, "resumed"), ["resumed agent-1"]);
 }
 
@@ -95,7 +106,7 @@ async fn an_agent_that_the_plugin_stops_ends_without_an_error() {
 }
 
 #[tokio::test]
-async fn a_closed_session_ends_its_agent_and_takes_no_prompt() {
+async fn a_closed_session_ends_its_agent_and_the_next_prompt_starts_another() {
 	let fixture = Fixture::new(&json!({ "start": record_processes() }));
 	let mut client = fixture.client().await;
 	let session = client.create("first").await;
@@ -108,13 +119,14 @@ async fn a_closed_session_ends_its_agent_and_takes_no_prompt() {
 		.expect("the session closes");
 
 	assert_gone(agent);
+	assert!(!fixture.sessions.has_agent(&session.identifier));
 
-	let error = client
+	client
 		.prompt(&session.identifier, "Hi")
 		.await
-		.expect_err("no agent runs the session");
+		.expect("the prompt starts the agent again");
 
-	assert_eq!(error.code, jade_protocol::error_code::SESSION_NOT_OPEN);
+	assert!(fixture.sessions.has_agent(&session.identifier));
 }
 
 #[tokio::test]

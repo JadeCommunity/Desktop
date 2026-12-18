@@ -9,9 +9,12 @@ use jade_host::environment::CaptureOptions;
 use jade_host::environment::HostEnvironment;
 use jade_host::plugin::PluginHost;
 use jade_host::plugin::PluginLimits;
+use jade_host::session_store::DATABASE_FILE_NAME;
+use jade_host::session_store::SessionStore;
 use jade_host::socket::Router;
 use jade_host::socket::Server;
 use jade_host::socket::UnixSocketListener;
+use jade_host::state::DEFAULT_PROFILE;
 use jade_host::state::HostLock;
 use jade_host::state::StateDirectory;
 use jade_host::state::StateError;
@@ -77,6 +80,7 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 	let state = StateDirectory::open(path)?;
 	let listener = UnixSocketListener::bind_in(&state)?;
 	let session_options = SessionOptions::from(&configuration.sessions);
+	let store = SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME))?;
 
 	let loading = tokio::task::spawn_blocking(move || return load(&configuration));
 
@@ -95,8 +99,13 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 
 	// Projects come with T-0024. Until then no project exists, and creating a
 	// session fails with an error that says so.
-	let sessions =
-		Sessions::new(Arc::new(loaded.plugins), Arc::new(loaded.environment), Arc::new(NoProjects), session_options);
+	let sessions = Sessions::new(
+		Arc::new(loaded.plugins),
+		Arc::new(loaded.environment),
+		Arc::new(NoProjects),
+		session_options,
+		store,
+	)?;
 
 	let server = Server::new(add_session_methods(add_host_status(Router::new(), status), &sessions));
 

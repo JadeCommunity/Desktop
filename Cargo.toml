@@ -24,6 +24,7 @@ jade-protocol = { path = "crates/jade-protocol" }
 nix = { version = "0.32", default-features = false }
 rune = { git = "https://github.com/anomalyco/rune", rev = "1ad9eb0b29dea049174c870cd2b8cb42d62abb24" }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "1ad9eb0b29dea049174c870cd2b8cb42d62abb24" }
+rusqlite = { version = "0.44", default-features = false }
 rustix = { version = "1.1", default-features = false }
 schemars = { version = "1.2", default-features = false }
 semver = "1"

@@ -19,9 +19,12 @@ use jade_host::environment::CaptureOptions;
 use jade_host::environment::HostEnvironment;
 use jade_host::plugin::PluginHost;
 use jade_host::plugin::PluginLimits;
+use jade_host::session_store::DATABASE_FILE_NAME;
+use jade_host::session_store::SessionStore;
 use jade_host::socket::Router;
 use jade_host::socket::Server;
 use jade_host::socket::UnixSocketListener;
+use jade_host::state::DEFAULT_PROFILE;
 use jade_host::state::StateDirectory;
 use jade_protocol::Capabilities;
 use jade_protocol::ContentBlock;
@@ -71,6 +74,7 @@ async fn exchange() {
 		.prefix("jr")
 		.tempdir_in("/tmp")
 		.expect("a temporary folder");
+
 	let project = directory.path().join("project");
 	std::fs::create_dir(&project).expect("the project folder");
 
@@ -79,10 +83,13 @@ async fn exchange() {
 		.expect("the default plugins load");
 
 	let projects = BTreeMap::from([(ProjectIdentifier::new("real"), project)]);
-	let sessions =
-		Sessions::new(Arc::new(plugins), Arc::new(environment), Arc::new(projects), SessionOptions::default());
-
 	let state = StateDirectory::open(directory.path().join("state")).expect("the state directory");
+	let store = SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME)).expect("the store");
+
+	let sessions =
+		Sessions::new(Arc::new(plugins), Arc::new(environment), Arc::new(projects), SessionOptions::default(), store)
+			.expect("the sessions load");
+
 	let listener = UnixSocketListener::bind_in(&state).expect("the socket");
 	let socket = listener.path().to_path_buf();
 	let server = Server::new(add_session_methods(Router::new(), &sessions));
@@ -93,6 +100,7 @@ async fn exchange() {
 
 	let initialize =
 		InitializeParameters { versions: SUPPORTED_VERSIONS, capabilities: Capabilities { streams: false } };
+
 	send(&mut writer, 1, INITIALIZE_METHOD, serde_json::to_value(initialize).expect("the parameters encode")).await;
 	receive(&mut reader).await;
 

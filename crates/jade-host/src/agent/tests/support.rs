@@ -3,9 +3,12 @@ use crate::agent::Sessions;
 use crate::agent::add_session_methods;
 use crate::plugin::PluginHost;
 use crate::plugin::PluginLimits;
+use crate::session_store::DATABASE_FILE_NAME;
+use crate::session_store::SessionStore;
 use crate::socket::Router;
 use crate::socket::Server;
 use crate::socket::UnixSocketListener;
+use crate::state::DEFAULT_PROFILE;
 use crate::state::StateDirectory;
 use crate::test_support::build_test_component;
 use crate::test_support::build_test_program;
@@ -28,6 +31,7 @@ use jade_protocol::SUPPORTED_VERSIONS;
 use jade_protocol::Session;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::SubscribeParameters;
+use jade_protocol::SubscribeResult;
 use jade_protocol::SubscriptionUpdate;
 use jade_protocol::TextContent;
 use jade_protocol::Update;
@@ -78,6 +82,7 @@ fn scripted_agent() -> &'static Path {
 /// `test-plugins/scripted-agent`).
 pub struct Fixture {
 	directory: TempDir,
+	options: SessionOptions,
 	socket: PathBuf,
 	pub sessions: Sessions,
 	server: JoinHandle<()>,
@@ -94,6 +99,7 @@ impl Fixture {
 			.prefix("ja")
 			.tempdir_in("/tmp")
 			.expect("a temporary folder");
+
 		let root = directory.path();
 
 		let script_path = root.join("script.json");
@@ -104,31 +110,27 @@ impl Fixture {
 		fs::copy(scripted_component(), plugin.join("plugin.wasm")).expect("the component");
 		fs::write(plugin.join("plugin.toml"), manifest(scripted_agent(), &script_path)).expect("the manifest");
 
-		let mut projects = BTreeMap::new();
-
-		for project in ["first", "second"] {
-			let folder = root.join(project);
-			fs::create_dir_all(&folder).expect("the project folder");
-			projects.insert(ProjectIdentifier::new(project), folder);
+		for project in PROJECTS {
+			fs::create_dir_all(root.join(project)).expect("the project folder");
 		}
 
-		let plugins = PluginHost::load(&root.join("plugins"), PluginLimits::default(), environment())
-			.expect("the plugin host loads");
+		let (sessions, socket, server) = serve(root, options);
 
-		assert!(plugins.failures().is_empty(), "{:?}", plugins.failures());
+		return Self { directory, options, socket, sessions, server };
+	}
 
-		let sessions = Sessions::new(Arc::new(plugins), Arc::new(environment()), Arc::new(projects), options);
+	/// Stops the host as `jade serve` does when a signal ends it, and starts
+	/// another one on the same state directory, with the same plugins.
+	pub async fn restart(&mut self) {
+		self.sessions.shutdown().await;
+		self.server.abort();
+		let _ = (&mut self.server).await;
 
-		let state = StateDirectory::open(root.join("s")).expect("the state directory");
-		let listener = UnixSocketListener::bind_in(&state).expect("the socket");
-		let socket = listener.path().to_path_buf();
-		let server = Server::new(add_session_methods(Router::new(), &sessions));
+		let (sessions, socket, server) = serve(self.directory.path(), self.options);
 
-		let server = tokio::spawn(async move {
-			let _ = server.serve(listener).await;
-		});
-
-		return Self { directory, socket, sessions, server };
+		self.sessions = sessions;
+		self.socket = socket;
+		self.server = server;
 	}
 
 	/// The folder of a project, where its agents run.
@@ -138,19 +140,7 @@ impl Fixture {
 
 	/// A client that connected and initialized.
 	pub async fn client(&self) -> Client {
-		let stream = within(UnixStream::connect(&self.socket)).await.expect("the client connects");
-		let (reader, writer) = stream.into_split();
-
-		let mut client = Client { reader, writer, next_identifier: 1, pending: VecDeque::new() };
-
-		let parameters =
-			InitializeParameters { versions: SUPPORTED_VERSIONS, capabilities: Capabilities { streams: false } };
-		client
-			.call(INITIALIZE_METHOD, &parameters)
-			.await
-			.expect("the host initializes the client");
-
-		return client;
+		return Client::connect(&self.socket).await;
 	}
 
 	/// Stops serving, and drops the sessions without shutting them down.
@@ -163,6 +153,39 @@ impl Drop for Fixture {
 	fn drop(&mut self) {
 		self.server.abort();
 	}
+}
+
+/// The projects of a fixture, each with a folder of its name.
+const PROJECTS: [&str; 2] = ["first", "second"];
+
+/// Loads the plugins of `root`, opens its state directory and session store,
+/// and serves the sessions on its socket.
+fn serve(root: &Path, options: SessionOptions) -> (Sessions, PathBuf, JoinHandle<()>) {
+	let projects: BTreeMap<ProjectIdentifier, PathBuf> = PROJECTS
+		.iter()
+		.map(|project| return (ProjectIdentifier::new(*project), root.join(project)))
+		.collect();
+
+	let plugins =
+		PluginHost::load(&root.join("plugins"), PluginLimits::default(), environment()).expect("the plugin host loads");
+
+	assert!(plugins.failures().is_empty(), "{:?}", plugins.failures());
+
+	let state = StateDirectory::open(root.join("s")).expect("the state directory");
+	let store = SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME)).expect("the store");
+
+	let sessions = Sessions::new(Arc::new(plugins), Arc::new(environment()), Arc::new(projects), options, store)
+		.expect("the sessions load");
+
+	let listener = UnixSocketListener::bind_in(&state).expect("the socket");
+	let socket = listener.path().to_path_buf();
+	let server = Server::new(add_session_methods(Router::new(), &sessions));
+
+	let server = tokio::spawn(async move {
+		let _ = server.serve(listener).await;
+	});
+
+	return (sessions, socket, server);
 }
 
 fn manifest(agent: &Path, script: &Path) -> String {
@@ -192,10 +215,28 @@ pub struct Client {
 	reader: OwnedReadHalf,
 	writer: OwnedWriteHalf,
 	next_identifier: i64,
-	pending: VecDeque<Update>,
+	pending: VecDeque<SubscriptionUpdate<Update>>,
 }
 
 impl Client {
+	/// A client of the socket at `socket`, connected and initialized.
+	pub async fn connect(socket: &Path) -> Self {
+		let stream = within(UnixStream::connect(socket)).await.expect("the client connects");
+		let (reader, writer) = stream.into_split();
+
+		let mut client = Self { reader, writer, next_identifier: 1, pending: VecDeque::new() };
+
+		let parameters =
+			InitializeParameters { versions: SUPPORTED_VERSIONS, capabilities: Capabilities { streams: false } };
+
+		client
+			.call(INITIALIZE_METHOD, &parameters)
+			.await
+			.expect("the host initializes the client");
+
+		return client;
+	}
+
 	/// Calls a method. Methods that change state get an idempotency key.
 	pub async fn call<P>(&mut self, method: &str, parameters: &P) -> Result<Value, ErrorObject>
 	where
@@ -271,8 +312,21 @@ impl Client {
 			.await;
 	}
 
+	/// Subscribes to `topic` from `last_sequence`.
+	pub async fn subscribe_from(&mut self, topic: &str, last_sequence: Option<u64>) -> SubscribeResult {
+		let parameters = SubscribeParameters { topic: topic.to_owned(), last_sequence };
+
+		return self.call_ok(SUBSCRIBE_METHOD, &parameters).await;
+	}
+
 	/// The next update of the subscriptions.
 	pub async fn next_update(&mut self) -> Update {
+		return self.next_numbered().await.payload;
+	}
+
+	/// The next update of the subscriptions, with its subscription and its
+	/// sequence number.
+	pub async fn next_numbered(&mut self) -> SubscriptionUpdate<Update> {
 		if let Some(update) = self.pending.pop_front() {
 			return update;
 		}
@@ -316,11 +370,8 @@ impl Client {
 	}
 }
 
-fn decode_update(parameters: Option<Value>) -> Update {
-	let update: SubscriptionUpdate<Update> =
-		serde_json::from_value(parameters.expect("an update has parameters")).expect("the update decodes");
-
-	return update.payload;
+fn decode_update(parameters: Option<Value>) -> SubscriptionUpdate<Update> {
+	return serde_json::from_value(parameters.expect("an update has parameters")).expect("the update decodes");
 }
 
 /// A short limit for the start of a session, so that a test does not wait 120

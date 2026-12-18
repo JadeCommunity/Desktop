@@ -79,9 +79,9 @@ method_error! {
 	}
 }
 
-/// `session/open`: makes a session of the index ready for prompts, starting
-/// its agent when none runs it, and returns the session. The transcript comes
-/// through the topic of the session (T-0010, T-0011).
+/// `session/open`: returns a session of the index. The transcript comes
+/// through the topic of the session, from the host's cache, and no agent
+/// starts: the first prompt starts it (T-0010, T-0011).
 #[derive(Debug, Clone, Copy)]
 pub struct SessionOpen;
 
@@ -124,7 +124,8 @@ method_error! {
 	}
 }
 
-/// `session/prompt`: sends a prompt to the agent of a session (T-0010).
+/// `session/prompt`: sends a prompt to the agent of a session, which starts
+/// first when none runs it (T-0010, T-0011).
 ///
 /// The response comes when the host has added the prompt to the transcript.
 /// The turn runs after it, and its updates come through the topic of the
@@ -165,6 +166,8 @@ method_error! {
 		SessionNotFound,
 		SessionNotOpen,
 		TurnRunning,
+		ProjectFolderMissing,
+		AgentNotReady,
 	}
 }
 

@@ -410,6 +410,7 @@ fn start_failure(reason: StartFailure) -> ErrorObject {
 			ErrorObject::new(error_code::RESYNCHRONIZATION_REQUIRED, "that sequence number is ahead of the topic")
 				.with_data(serde_json::json!({ "latestSequence": latest }))
 		}
+		StartFailure::Dropped => ErrorObject::new(error_code::UNKNOWN_TOPIC, "the topic no longer exists"),
 	};
 }
 
