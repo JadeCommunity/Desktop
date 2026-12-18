@@ -356,6 +356,50 @@ fn cancelled_while_asking_ends_the_tool_call_as_cancelled_and_the_next_prompt_ru
 }
 
 #[test]
+fn cancelled_while_running_ends_the_tool_call_as_cancelled_and_the_next_prompt_runs() {
+	let steps = play("cancelled-while-running");
+
+	let is_command = |step: &Step| return step.event.get("command").is_some();
+	let cancel = steps
+		.iter()
+		.position(|step| return step.event.get("command") == Some(&json!("cancel")))
+		.expect("the person cancels");
+
+	let next_prompt = cancel + 1 + steps[cancel + 1..].iter().position(is_command).expect("another prompt");
+
+	let [
+		Action::Write(frame),
+		Action::Emit(Update::SessionToolCall(stopped)),
+		Action::EndTurn(Some(StopReason::Cancelled)),
+	] = steps[cancel].actions.as_slice()
+	else {
+		panic!("the interrupt, the end of the tool call and the end of the turn: {:?}", steps[cancel].actions);
+	};
+
+	let started = steps[..cancel]
+		.iter()
+		.any(|step| return step.event.pointer("/line/subtype") == Some(&json!("task_started")));
+
+	let next_turn = actions(&steps[next_prompt..]);
+
+	assert!(started, "the command runs when the person cancels");
+	assert_eq!(frame.pointer("/request/subtype"), Some(&json!("interrupt")));
+	assert_eq!(stopped.tool_call.to_string(), "toolu_01");
+	assert_eq!(
+		tool_call_statuses(&actions(&steps[..next_prompt])),
+		[
+			running("toolu_01"),
+			("toolu_01".to_owned(), ToolCallStatus::Pending),
+			("toolu_01".to_owned(), ToolCallStatus::Running),
+			("toolu_01".to_owned(), ToolCallStatus::Cancelled),
+		]
+	);
+
+	assert!(steps[cancel + 1..next_prompt].iter().all(|step| return step.actions.is_empty()));
+	assert!(matches!(next_turn.last(), Some(Action::EndTurn(Some(StopReason::TurnEnded)))), "{next_turn:?}");
+}
+
+#[test]
 fn a_session_that_is_not_signed_in_tells_the_host_and_leaves_the_end_of_the_turn_to_it() {
 	let steps = play("not-signed-in");
 	let signed_out = line_step(&steps, "assistant");

@@ -217,16 +217,16 @@ impl Session {
 		}));
 	}
 
-	/// The turn ends: what it left open is closed. The host cancels the
-	/// permission requests and the questions that nobody answered, so the tool
-	/// call of each permission request that waits ends as cancelled. The
-	/// actions are those updates, which come before the end of the turn.
+	/// The turn ends: what it left open is closed. Each shown tool call without
+	/// a result ends as cancelled: one that waits for permission, because the
+	/// host cancels the permission requests and the questions that nobody
+	/// answered, and one that runs, because the cancel or the end of the
+	/// process stops it. The actions are those updates, which come before the
+	/// end of the turn.
 	fn close_turn(&mut self) -> Vec<Action> {
 		let actions = self
-			.permissions
-			.values()
-			.filter_map(|permission| return permission.tool_use_identifier.as_deref())
-			.filter(|identifier| return self.tools.contains_key(*identifier))
+			.tools
+			.keys()
 			.map(|identifier| return self.tool_call_status(identifier, ToolCallStatus::Cancelled))
 			.collect();
 
