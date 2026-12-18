@@ -1,13 +1,23 @@
-/// Fixed sizes of the shell in points: widths of regions and the marks drawn on a row.
+/// Fixed sizes of the shell in points: widths of regions, controls and the marks drawn on a row.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sizes {
-	/// The width of the sidebar.
+	/// The width of the sidebar (D-0091).
 	pub sidebar_width: f32,
 
 	/// The widest a message in the middle of an empty area gets.
 	pub message_width: f32,
 
-	/// The dot that says a session waits for the person.
+	/// The height of a field or a button in the sidebar, and the side of a square icon button.
+	pub control_height: f32,
+
+	/// The height of a session row: three lines of text and the padding around them. Every row shares it.
+	pub session_row_height: f32,
+
+	/// The side of the icons and marks of a row: the letter of the project, the host, the agent and the mark that a
+	/// session waits for the person.
+	pub row_icon: f32,
+
+	/// The dot that says how the application stands with the host.
 	pub status_mark: f32,
 
 	/// The spinner of a session whose turn is running.
@@ -19,6 +29,15 @@ pub struct Sizes {
 
 impl Sizes {
 	pub(super) const fn standard() -> Self {
-		return Self { sidebar_width: 280.0, message_width: 360.0, status_mark: 8.0, spinner: 12.0, divider: 1.0 };
+		return Self {
+			sidebar_width: 260.0,
+			message_width: 360.0,
+			control_height: 28.0,
+			session_row_height: 68.0,
+			row_icon: 16.0,
+			status_mark: 8.0,
+			spinner: 12.0,
+			divider: 1.0,
+		};
 	}
 }

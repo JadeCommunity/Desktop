@@ -1,3 +1,8 @@
+use jade_protocol::Timestamp;
+
+use super::Agent;
+use super::LineCounts;
+
 /// Whether an agent is working on a turn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TurnState {
@@ -59,8 +64,8 @@ pub struct SessionRow {
 	/// The name of the host the session runs on.
 	pub host: String,
 
-	/// The name of the agent that runs the session.
-	pub agent: String,
+	/// The agent that runs the session.
+	pub agent: Agent,
 
 	pub turn: TurnState,
 
@@ -69,6 +74,12 @@ pub struct SessionRow {
 
 	/// A permission request is pending.
 	pub waiting_for_person: bool,
+
+	/// When the session last changed, from its `updated_at` (T-0032). `None` shows no time.
+	pub last_activity: Option<Timestamp>,
+
+	/// The lines that the session added and removed.
+	pub lines: LineCounts,
 }
 
 impl SessionRow {
@@ -90,5 +101,17 @@ impl SessionRow {
 			TurnState::Running => SessionGroup::Working,
 			TurnState::Idle => SessionGroup::Active,
 		};
+	}
+
+	/// Whether the title or the project holds `query`, which is in lower case. Every row matches an empty query.
+	#[must_use]
+	pub fn matches(&self, query: &str) -> bool {
+		if query.is_empty() {
+			return true;
+		}
+
+		return [self.title.as_str(), self.project.as_str()]
+			.into_iter()
+			.any(|field| field.to_lowercase().contains(query));
 	}
 }

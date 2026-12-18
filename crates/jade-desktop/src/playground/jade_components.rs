@@ -1,0 +1,92 @@
+//! A story that shows Jade's components (D-0093) side by side, under the theme.
+
+use rune::El;
+use rune::Playground;
+use rune::Story;
+use rune::TextEdit;
+use rune::Tx;
+use rune::col;
+use rune::row;
+use rune::text;
+
+use super::context::dark;
+use super::context::frame;
+use crate::components::Button;
+use crate::components::IconButton;
+use crate::components::SearchField;
+use crate::components::Sidebar;
+use crate::components::SidebarGroup;
+use crate::components::Spinner;
+use crate::icons::generated::REICON_EDIT;
+use crate::theme::Theme;
+
+const COLUMN_WIDTH: f32 = 260.0;
+const SIDEBAR_HEIGHT: f32 = 240.0;
+
+/// What the story keeps: the text of the search field and whether the group is folded.
+#[derive(Default)]
+pub struct Components {
+	search: TextEdit,
+	folded: bool,
+}
+
+pub fn add(playground: Playground<()>) -> Playground<()> {
+	return playground.story(side_by_side());
+}
+
+/// A component with its name above it.
+fn labelled(theme: &Theme, name: &str, component: El) -> El {
+	return col()
+		.gap(theme.spacing.small)
+		.items_start()
+		.child(text(name).font(theme.typography.caption).color(theme.colors.text_tertiary))
+		.child(component);
+}
+
+fn side_by_side() -> Story<Components> {
+	return Story::new("Components/Side by side", Components::default, |state, _| {
+		let theme = &dark().theme;
+
+		let group = SidebarGroup::new("story/group", "Active", 2)
+			.folded(state.folded)
+			.on_toggle(|state: &mut Components, _: &mut Tx| state.folded = !state.folded)
+			.rows(["Review the Effect 4 upgrade", "Port the file manager to Linux"].map(|title| {
+				return text(title)
+					.font(theme.typography.body)
+					.color(theme.colors.text_primary)
+					.px(theme.spacing.small);
+			}))
+			.build();
+
+		let sidebar = col()
+			.w(COLUMN_WIDTH)
+			.h(SIDEBAR_HEIGHT)
+			.fill(theme.colors.background_sidebar)
+			.child(
+				Sidebar::new("Sessions")
+					.header(text("Personal").font(theme.typography.title).color(theme.colors.text_primary))
+					.item(group)
+					.build(),
+			);
+
+		let controls = row()
+			.gap(theme.spacing.huge)
+			.items_start()
+			.child(labelled(theme, "Button", Button::primary("Add a folder").build()))
+			.child(labelled(theme, "IconButton", IconButton::new(&REICON_EDIT, "New session").build()))
+			.child(labelled(theme, "Spinner", Spinner::build()));
+
+		let search = SearchField::new(&state.search, "⌘K")
+			.on_edit(|state: &mut Components| &mut state.search)
+			.build()
+			.key("story/search");
+
+		let body = col()
+			.gap(theme.spacing.extra_large)
+			.child(controls)
+			.child(labelled(theme, "SearchField", col().w(COLUMN_WIDTH).child(search)))
+			.child(labelled(theme, "Sidebar and SidebarGroup", sidebar));
+
+		return frame(body);
+	});
+}

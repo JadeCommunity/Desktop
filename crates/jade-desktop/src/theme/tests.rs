@@ -126,7 +126,6 @@ fn theme_scales_grow_with_the_step() {
 		[spacing.extra_small, spacing.small, spacing.medium, spacing.large, spacing.extra_large, spacing.huge];
 	let type_steps = [
 		theme.typography.caption.size,
-		theme.typography.label.size,
 		theme.typography.body.size,
 		theme.typography.title.size,
 		theme.typography.heading.size,
@@ -135,6 +134,131 @@ fn theme_scales_grow_with_the_step() {
 	assert!(radius_steps.is_sorted_by(|smaller, larger| smaller < larger));
 	assert!(spacing_steps.is_sorted_by(|smaller, larger| smaller < larger));
 	assert!(type_steps.is_sorted_by(|smaller, larger| smaller < larger));
+}
+
+#[test]
+fn theme_type_is_compact_with_body_at_13_and_meta_at_12() {
+	let typography = Theme::dark().typography;
+
+	assert!((typography.body.size - 13.0).abs() < f32::EPSILON);
+	assert!((typography.caption.size - 12.0).abs() < f32::EPSILON);
+	assert!((typography.label.size - 12.0).abs() < f32::EPSILON);
+	assert!((typography.figures.size - 12.0).abs() < f32::EPSILON);
+	assert!(typography.figures.features.contains("tnum"), "figures are not tabular");
+}
+
+#[test]
+fn theme_type_uses_the_weights_400_and_500_only() {
+	let typography = Theme::dark().typography;
+
+	for (name, style) in [
+		("caption", typography.caption),
+		("label", typography.label),
+		("figures", typography.figures),
+		("body", typography.body),
+		("body_emphasis", typography.body_emphasis),
+		("title", typography.title),
+		("heading", typography.heading),
+		("monospace", typography.monospace),
+	] {
+		let weight = style.weight;
+
+		assert!(
+			(weight - 400.0).abs() < f32::EPSILON || (weight - 500.0).abs() < f32::EPSILON,
+			"{name} has weight {weight}"
+		);
+
+		assert!(on_grid(style.line_px()), "the line height of {name} is off the 4 point grid");
+	}
+}
+
+/// Whether `points` is a whole multiple of 4.
+fn on_grid(points: f32) -> bool {
+	return (points / 4.0).fract().abs() < f32::EPSILON;
+}
+
+#[test]
+fn theme_spacing_and_the_sidebar_sit_on_the_4_point_grid() {
+	let theme = Theme::dark();
+	let spacing = theme.spacing;
+	let sizes = theme.sizes;
+
+	for (name, points) in [
+		("extra_small", spacing.extra_small),
+		("small", spacing.small),
+		("medium", spacing.medium),
+		("large", spacing.large),
+		("extra_large", spacing.extra_large),
+		("huge", spacing.huge),
+		("sidebar_width", sizes.sidebar_width),
+		("control_height", sizes.control_height),
+		("session_row_height", sizes.session_row_height),
+		("row_icon", sizes.row_icon),
+	] {
+		assert!(on_grid(points), "{name} is {points}, off the 4 point grid");
+	}
+
+	assert!((sizes.sidebar_width - 260.0).abs() < f32::EPSILON);
+}
+
+#[test]
+fn theme_session_row_holds_its_three_lines_and_their_padding() {
+	let theme = Theme::dark();
+	let typography = theme.typography;
+	let lines = typography.caption.line_px() + typography.body.line_px() + typography.caption.line_px();
+
+	assert!((theme.sizes.session_row_height - theme.spacing.small.mul_add(2.0, lines)).abs() < f32::EPSILON);
+}
+
+#[test]
+fn theme_project_marks_keep_their_colour_and_carry_the_letter() {
+	let colors = Theme::dark().colors;
+
+	assert_eq!(colors.project_mark("monodrive"), colors.project_mark("monodrive"));
+
+	for mark in colors.project_marks {
+		let ratio = contrast_ratio(colors.text_primary, mark);
+
+		assert!(ratio >= MINIMUM_TEXT_CONTRAST, "text_primary on a project mark reaches {ratio:.2}:1");
+	}
+}
+
+#[test]
+fn theme_project_marks_spread_names_over_several_colours() {
+	let colors = Theme::dark().colors;
+	let mut used = Vec::new();
+
+	for name in ["monodrive", "ade", "jade", "rune", "website", "nix", "relate", "paseo"] {
+		let mark = colors.project_mark(name);
+
+		if !used.contains(&mark) {
+			used.push(mark);
+		}
+	}
+
+	assert!(used.len() >= 4, "eight names take {} colours", used.len());
+}
+
+#[test]
+fn theme_information_callouts_take_the_secondary_text_and_not_the_accent() {
+	let theme = Theme::dark();
+	let kit = theme.kit();
+
+	assert_eq!(kit.c.info.fg, theme.colors.text_secondary);
+	assert_ne!(kit.c.info.fg, theme.colors.accent);
+	assert_ne!(kit.c.info.fg, theme.colors.success.foreground);
+}
+
+#[test]
+fn theme_surfaces_are_neutral() {
+	let colors = Theme::dark().colors;
+
+	for (name, background) in backgrounds(&colors) {
+		let [_, green_red, blue_yellow, _] = background.to_oklab();
+		let chroma = green_red.hypot(blue_yellow);
+
+		assert!(chroma < 0.01, "{name} reads as a colour, with chroma {chroma:.3}");
+	}
 }
 
 #[test]

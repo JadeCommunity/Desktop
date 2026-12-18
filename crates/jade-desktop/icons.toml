@@ -44,6 +44,11 @@ icons = [
 	"reicon:code-file",
 	"reicon:image",
 
+	# The icons of the shell: the new session button, the host of a row and the mark of a session that waits.
+	"reicon:edit",
+	"reicon:monitor",
+	"reicon:alert-circle-filled",
+
 	# The marks of the agents, which `[[agents]]` writes into their plugins.
 	"simple-icons:claude",
 	"simple-icons:pi",

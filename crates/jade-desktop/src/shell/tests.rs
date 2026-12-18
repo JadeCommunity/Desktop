@@ -1,11 +1,16 @@
+use jade_protocol::Timestamp;
+use rune::ElementInfo;
 use rune::Env;
 use rune::Runtime;
 
 use super::ConnectionState;
+use super::LineCounts;
 use super::SessionGroup;
 use super::ShellState;
+use super::age;
 use super::application;
 use super::fixtures;
+use crate::theme::Theme;
 
 const SIZE: (f32, f32) = (1120.0, 760.0);
 
@@ -25,11 +30,39 @@ fn vertical(runtime: &Runtime<ShellState>, key: &str) -> f32 {
 	return runtime.find(key).unwrap_or_else(|| panic!("{key} is not drawn")).1;
 }
 
-fn every_fixture() -> [(&'static str, ShellState); 8] {
+/// The box of the element keyed `key`, as `[x, y, width, height]` in points.
+fn rect(runtime: &Runtime<ShellState>, key: &str) -> [f32; 4] {
+	return element(runtime, key).unwrap_or_else(|| panic!("{key} is not drawn")).rect;
+}
+
+fn element(runtime: &Runtime<ShellState>, key: &str) -> Option<ElementInfo> {
+	return runtime
+		.elements()
+		.into_iter()
+		.find(|element| element.key.as_deref() == Some(key) && !element.exiting);
+}
+
+fn bottom(rect: [f32; 4]) -> f32 {
+	return rect[1] + rect[3];
+}
+
+fn right(rect: [f32; 4]) -> f32 {
+	return rect[0] + rect[2];
+}
+
+fn same(first: f32, second: f32) -> bool {
+	return (first - second).abs() < 0.01;
+}
+
+fn every_fixture() -> [(&'static str, ShellState); 12] {
 	return [
 		("first_open", fixtures::first_open()),
 		("groups_by_state", fixtures::groups_by_state()),
 		("row", fixtures::row()),
+		("quiet_row", fixtures::quiet_row()),
+		("long_list", fixtures::long_list()),
+		("searching", fixtures::searching()),
+		("idle_session", fixtures::idle_session()),
 		("waiting_for_person", fixtures::waiting_for_person()),
 		("connecting", fixtures::connecting()),
 		("reconnecting", fixtures::reconnecting()),
@@ -103,7 +136,7 @@ fn shell_folds_the_settled_group_and_shows_its_count() {
 	assert!(runtime.find("session/settled").is_none());
 	assert!(runtime.find("session/idle").is_some());
 	assert!(runtime.find("session/running").is_some());
-	assert!(tree(&runtime).contains("1 items"));
+	assert!(tree(&runtime).contains("1 row"));
 }
 
 #[test]
@@ -192,6 +225,233 @@ fn shell_row_that_waits_for_the_person_is_under_active_and_shows_the_mark() {
 }
 
 #[test]
+fn shell_row_shows_the_time_the_counts_and_the_marks() {
+	let runtime = runtime_with(fixtures::row());
+	let tree = tree(&runtime);
+
+	for key in [
+		"session/row/project-mark",
+		"session/row/time",
+		"session/row/lines",
+		"session/row/host-icon",
+		"session/row/agent",
+	] {
+		assert!(element(&runtime, key).is_some(), "the row does not draw {key}");
+	}
+
+	assert!(tree.contains("12m"), "the row does not say how long ago it changed");
+	assert!(tree.contains("86 lines added, 40 removed"), "the row does not say the lines it changed");
+}
+
+#[test]
+fn shell_row_lines_up_its_three_lines() {
+	let runtime = runtime_with(fixtures::row());
+	let first = rect(&runtime, "session/row/first-line");
+	let title = rect(&runtime, "session/row/title");
+	let third = rect(&runtime, "session/row/third-line");
+
+	assert!(first[1] < title[1] && title[1] < third[1], "the lines are not in order");
+	assert!(same(first[0], title[0]) && same(title[0], third[0]), "the lines do not start in one column");
+	assert!(same(rect(&runtime, "session/row/project-mark")[0], rect(&runtime, "session/row/host-icon")[0]));
+	assert!(same(right(rect(&runtime, "session/row/time")), right(rect(&runtime, "session/row/agent"))));
+}
+
+#[test]
+fn shell_row_without_lines_changed_shows_no_counts_and_without_time_shows_none() {
+	let runtime = runtime_with(fixtures::quiet_row());
+
+	assert!(element(&runtime, "session/quiet/title").is_some());
+	assert!(element(&runtime, "session/quiet/lines").is_none(), "a row with no line changed shows counts");
+	assert!(element(&runtime, "session/quiet/time").is_none(), "a row with no time shows one");
+	assert!(element(&runtime, "session/quiet/agent").is_some());
+}
+
+#[test]
+fn shell_row_shows_the_spinner_of_a_running_turn_in_place_of_the_time() {
+	let runtime = runtime_with(fixtures::groups_by_state());
+
+	assert!(element(&runtime, "session/running/spinner").is_some());
+	assert!(element(&runtime, "session/running/time").is_none());
+	assert!(element(&runtime, "session/idle/spinner").is_none());
+	assert!(element(&runtime, "session/idle/time").is_some());
+}
+
+#[test]
+fn shell_row_that_waits_shows_the_mark_in_place_of_the_time_and_the_spinner() {
+	let runtime = runtime_with(fixtures::waiting_for_person());
+
+	assert!(element(&runtime, "session/waiting/waiting").is_some());
+	assert!(element(&runtime, "session/waiting/spinner").is_none());
+	assert!(element(&runtime, "session/waiting/time").is_none());
+}
+
+#[test]
+fn shell_row_counts_only_the_lines_it_added_when_it_removed_none() {
+	let mut state = fixtures::row();
+
+	state.sessions[0].lines = LineCounts { added: 412, removed: 0 };
+
+	let tree = tree(&runtime_with(state));
+
+	assert!(tree.contains("412 lines added, 0 removed"));
+}
+
+#[test]
+fn shell_long_list_rows_share_one_height_and_line_up_in_columns() {
+	let state = fixtures::long_list();
+	let runtime = runtime_with(state.clone());
+	let height = Theme::dark().sizes.session_row_height;
+	let mut marks = Vec::new();
+	let mut ends = Vec::new();
+
+	for group in [SessionGroup::Active, SessionGroup::Working] {
+		for session in state.sessions_in(group) {
+			let key = |part: &str| return ["session/", session.identifier.as_str(), "/", part].concat();
+			let row = rect(&runtime, &["session/", session.identifier.as_str()].concat());
+
+			assert!(same(row[3], height), "{} is {} points high", session.identifier, row[3]);
+
+			marks.push(rect(&runtime, &key("project-mark"))[0]);
+			marks.push(rect(&runtime, &key("host-icon"))[0]);
+			ends.push(right(rect(&runtime, &key("agent"))));
+
+			for status in ["time", "spinner", "waiting"] {
+				if let Some(element) = element(&runtime, &key(status)) {
+					ends.push(right(element.rect));
+				}
+			}
+		}
+	}
+
+	assert!(marks.len() > 20, "the long list draws {} marks", marks.len());
+	assert!(marks.iter().all(|left| same(*left, marks[0])), "the marks do not line up: {marks:?}");
+	assert!(ends.iter().all(|end| same(*end, ends[0])), "the ends of the rows do not line up: {ends:?}");
+}
+
+#[test]
+fn shell_group_header_has_24_points_above_and_8_below() {
+	let runtime = runtime_with(fixtures::groups_by_state());
+	let theme = Theme::dark();
+	let headers: Vec<[f32; 4]> = runtime
+		.elements()
+		.into_iter()
+		.filter(|element| element.key.as_deref() == Some("group-header"))
+		.map(|element| element.rect)
+		.collect();
+
+	let working = headers[1];
+	let line = theme.typography.label.line_px();
+	let text_top = working[1] + (working[3] - line) / 2.0;
+	let text_bottom = text_top + line;
+
+	assert!(same(text_top - bottom(rect(&runtime, "session/idle")), theme.spacing.extra_large));
+	assert!(same(rect(&runtime, "session/running")[1] - text_bottom, theme.spacing.small));
+}
+
+#[test]
+fn shell_sidebar_is_260_points_wide() {
+	let runtime = runtime_with(fixtures::row());
+
+	assert!(same(rect(&runtime, "sidebar-region")[2], 260.0));
+}
+
+#[test]
+fn shell_sidebar_shows_the_profile_then_search_and_a_new_session_then_the_groups() {
+	let runtime = runtime_with(fixtures::row());
+	let tree = tree(&runtime);
+	let search = rect(&runtime, "search");
+	let new_session = rect(&runtime, "new-session");
+
+	assert!(tree.contains("Personal"));
+	assert!(tree.contains("New session"));
+	assert!(tree.contains("⌘K") || tree.contains("Command"), "the search field shows no shortcut");
+	assert!(vertical(&runtime, "profile") < search[1]);
+	assert!(same(search[1] + search[3] / 2.0, new_session[1] + new_session[3] / 2.0));
+	assert!(right(search) < new_session[0]);
+	assert!(bottom(search) < vertical(&runtime, "group/active"));
+}
+
+#[test]
+fn shell_search_keeps_the_rows_whose_title_or_project_holds_it() {
+	let runtime = runtime_with(fixtures::searching());
+	let shown: Vec<&str> = SessionGroup::ORDER
+		.into_iter()
+		.flat_map(|group| runtime.state.sessions_in(group))
+		.map(|session| session.title.as_str())
+		.collect();
+
+	assert_eq!(shown, ["Review the Effect 4 upgrade"]);
+	assert!(tree(&runtime).contains("Review the Effect 4 upgrade"));
+	assert!(!tree(&runtime).contains("Port the file manager to Linux"));
+}
+
+#[test]
+fn shell_search_matches_the_project_and_ignores_case() {
+	let mut state = fixtures::long_list();
+
+	state.search = rune::TextEdit::new("  RELATE ");
+
+	let shown = SessionGroup::ORDER
+		.into_iter()
+		.flat_map(|group| state.sessions_in(group))
+		.count();
+	let in_project = state.sessions.iter().filter(|session| session.project == "relate").count();
+
+	assert_eq!(shown, in_project);
+}
+
+#[test]
+fn shell_search_that_matches_nothing_says_so() {
+	let mut state = fixtures::long_list();
+
+	state.search = rune::TextEdit::new("no such session");
+
+	let runtime = runtime_with(state);
+
+	assert!(element(&runtime, "no-match").is_some());
+	assert!(tree(&runtime).contains("No session matches"));
+}
+
+#[test]
+fn shell_typing_in_the_search_field_filters_the_rows() {
+	let mut runtime = runtime_with(fixtures::long_list());
+
+	runtime.update(|state, _| state.search = rune::TextEdit::new("thumbnails"));
+	runtime.frame(0.0);
+
+	assert!(runtime.find("session/long-13").is_some());
+	assert!(runtime.find("session/long-1").is_none());
+}
+
+#[test]
+fn shell_age_reads_in_the_largest_whole_unit() {
+	let now = fixtures::NOW;
+	let before = |milliseconds: u64| return Timestamp(now.0 - milliseconds);
+	let minute = 60_000;
+
+	assert_eq!(age(before(0), now), "now");
+	assert_eq!(age(before(59_999), now), "now");
+	assert_eq!(age(before(12 * minute), now), "12m");
+	assert_eq!(age(before(112 * minute), now), "1h");
+	assert_eq!(age(before(24 * 60 * minute), now), "1d");
+	assert_eq!(age(before(15 * 24 * 60 * minute), now), "2w");
+	assert_eq!(age(Timestamp(now.0 + minute), now), "now");
+}
+
+#[test]
+fn shell_project_mark_shows_the_first_letter_in_the_colour_of_the_name() {
+	let runtime = runtime_with(fixtures::long_list());
+	let colors = Theme::dark().colors;
+
+	assert!(element(&runtime, "session/long-1/project-mark").is_some());
+	assert_eq!(colors.project_mark("monodrive"), colors.project_mark("monodrive"));
+	assert!(
+		runtime.elements().iter().any(|element| element.text.as_deref() == Some("M")),
+		"no mark shows the letter of monodrive"
+	);
+}
+
+#[test]
 fn shell_opens_connecting_until_the_host_answers() {
 	assert_eq!(ShellState::default().connection, ConnectionState::Connecting);
 }
@@ -273,6 +533,33 @@ fn shell_does_not_use_the_words_thread_extension_or_machine() {
 			assert!(!tree.contains(word), "{name} shows {word}");
 		}
 	}
+}
+
+#[test]
+fn shell_views_call_no_control_of_rune_kit() {
+	for (file, source) in view_sources() {
+		assert!(!source.contains("rune_kit"), "{file} calls rune-kit, not Jade's components");
+	}
+}
+
+#[test]
+fn shell_components_use_no_colour_literal() {
+	for (file, source) in component_sources() {
+		for constructor in ["Color::", "srgb", "oklch", "hex(\"", "rgb("] {
+			assert!(!source.contains(constructor), "{file} builds a colour with {constructor}");
+		}
+	}
+}
+
+fn component_sources() -> [(&'static str, &'static str); 6] {
+	return [
+		("components/button.rs", include_str!("../components/button.rs")),
+		("components/icon_button.rs", include_str!("../components/icon_button.rs")),
+		("components/search_field.rs", include_str!("../components/search_field.rs")),
+		("components/sidebar.rs", include_str!("../components/sidebar.rs")),
+		("components/sidebar_group.rs", include_str!("../components/sidebar_group.rs")),
+		("components/spinner.rs", include_str!("../components/spinner.rs")),
+	];
 }
 
 #[test]

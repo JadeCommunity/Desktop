@@ -1,4 +1,4 @@
-//! Stories that show the shell in each state of the scenarios of T-0016.
+//! Stories that show the shell in each state of the scenarios of T-0016, and the rows of D-0091 (T-0055).
 
 use rune::Playground;
 use rune::Stage;
@@ -22,6 +22,9 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 				}),
 		)
 		.story(story("Shell/Row", fixtures::row))
+		.story(story("Shell/Row without lines or time", fixtures::quiet_row))
+		.story(story("Shell/Long list", fixtures::long_list))
+		.story(story("Shell/Search", fixtures::searching))
 		.story(story("Shell/Waiting for the person", fixtures::waiting_for_person))
 		.story(story("Shell/Connecting", fixtures::connecting))
 		.story(story("Shell/Reconnecting", fixtures::reconnecting))

@@ -52,7 +52,8 @@ pub struct ColorTokens {
 	/// Timestamps, counts and placeholders.
 	pub text_tertiary: Color,
 
-	/// Primary actions, selection and links.
+	/// What is alive and what is selected: a running turn, the selection and the primary action. The one colour of the
+	/// chrome (D-0092).
 	pub accent: Color,
 
 	/// Text and icons drawn on top of the accent.
@@ -66,36 +67,78 @@ pub struct ColorTokens {
 	pub warning: StatusColors,
 
 	pub danger: StatusColors,
+
+	/// The squares behind the letter of a project, under text in `text_primary`. A project takes one by its name.
+	pub project_marks: [Color; PROJECT_MARK_HUES.len()],
 }
 
+/// The hues of the letter marks of the projects, in degrees around the `OKLab` circle.
+const PROJECT_MARK_HUES: [f32; 8] = [20.0, 65.0, 110.0, 155.0, 200.0, 245.0, 290.0, 335.0];
+
+/// The lightness and the chroma of the letter marks in `OKLab`, dark and muted enough for `text_primary` on top.
+const PROJECT_MARK_LIGHTNESS: f32 = 0.47;
+const PROJECT_MARK_CHROMA: f32 = 0.08;
+
 impl ColorTokens {
-	/// The dark theme: near-black greens with a mint accent.
+	/// The dark theme of D-0092: a graphite ramp tinted a hair toward green, with the jade mint as the one accent.
 	///
-	/// The state colours are mixed into `background_surface` for their wash and border.
+	/// The hairlines are `text_primary` mixed into the window, so they stay opaque. The state colours are mixed into
+	/// `background_surface` for their wash and border. Muted text and the negative colour are a step lighter than the
+	/// starting values of D-0092, which stay below 4.5 to 1 on the raised background.
 	#[must_use]
 	pub fn dark() -> Self {
-		let background_surface = rgb(0x0d, 0x22, 0x18);
+		let background_window = rgb(0x13, 0x15, 0x14);
+		let background_surface = rgb(0x19, 0x1b, 0x1a);
+		let text_primary = rgb(0xed, 0xed, 0xed);
 		let accent = rgb(0x5f, 0xe3, 0xb0);
+		let hairline = |amount| return mix(background_window, text_primary, amount);
 
 		return Self {
-			background_window: rgb(0x07, 0x16, 0x0f),
-			background_sidebar: rgb(0x04, 0x0e, 0x09),
+			background_window,
+			background_sidebar: rgb(0x0e, 0x0f, 0x0f),
 			background_surface,
-			background_raised: rgb(0x14, 0x31, 0x25),
-			border_subtle: rgb(0x16, 0x30, 0x25),
-			border_default: rgb(0x21, 0x45, 0x36),
-			border_strong: rgb(0x36, 0x64, 0x4f),
-			text_primary: rgb(0xe2, 0xf3, 0xea),
-			text_secondary: rgb(0x9f, 0xc2, 0xae),
-			text_tertiary: rgb(0x82, 0xa9, 0x95),
+			background_raised: rgb(0x23, 0x25, 0x24),
+			border_subtle: hairline(0.08),
+			border_default: hairline(0.12),
+			border_strong: hairline(0.2),
+			text_primary,
+			text_secondary: rgb(0xa3, 0xa6, 0xa4),
+			text_tertiary: rgb(0x8b, 0x8e, 0x8c),
 			accent,
-			text_on_accent: rgb(0x03, 0x13, 0x0c),
+			text_on_accent: rgb(0x0e, 0x0f, 0x0f),
 			focus_ring: accent,
-			success: StatusColors::over(rgb(0xa3, 0xe6, 0x6a), background_surface),
-			warning: StatusColors::over(rgb(0xec, 0xc2, 0x5a), background_surface),
-			danger: StatusColors::over(rgb(0xf4, 0x7f, 0x76), background_surface),
+			success: StatusColors::over(rgb(0x4c, 0xc3, 0x8a), background_surface),
+			warning: StatusColors::over(rgb(0xe2, 0xa3, 0x3a), background_surface),
+			danger: StatusColors::over(rgb(0xed, 0x62, 0x66), background_surface),
+			project_marks: PROJECT_MARK_HUES.map(project_mark),
 		};
 	}
+
+	/// The colour of the letter mark of the project named `name`. A name always takes the same colour.
+	#[must_use]
+	pub fn project_mark(&self, name: &str) -> Color {
+		// FNV-1a: small, and stable across runs and releases, unlike the hasher of the standard library.
+		let hash = name.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+			return (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+		});
+
+		let count = self.project_marks.len() as u64;
+		let index = usize::try_from(hash % count).unwrap_or_default();
+
+		return self.project_marks[index];
+	}
+}
+
+/// A letter mark at `degrees` around the `OKLab` circle, at the lightness and the chroma that every mark shares.
+fn project_mark(degrees: f32) -> Color {
+	let hue = degrees.to_radians();
+
+	return Color::from_oklab([
+		PROJECT_MARK_LIGHTNESS,
+		PROJECT_MARK_CHROMA * hue.cos(),
+		PROJECT_MARK_CHROMA * hue.sin(),
+		1.0,
+	]);
 }
 
 fn rgb(red: u8, green: u8, blue: u8) -> Color {

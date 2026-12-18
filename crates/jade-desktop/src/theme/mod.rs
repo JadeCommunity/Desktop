@@ -1,8 +1,8 @@
 //! Jade's design tokens and the dark fallback theme built from them.
 //!
 //! Token names say what a value is for, never what it is. Every client reads the same names, and
-//! plugins style only through variants and these tokens (D-0033). The values of the dark theme
-//! are Jade's own (D-0069).
+//! plugins style only through variants and these tokens (D-0033). The colours of the dark theme
+//! are Jade's own (D-0092), and its type and density follow D-0091.
 
 mod colors;
 mod contrast;

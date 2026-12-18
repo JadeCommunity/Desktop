@@ -240,6 +240,7 @@ fn typography(theme: &Theme) -> El {
 		("body", styles.body, "The agent changed three files in the project."),
 		("label", styles.label, "Permission mode"),
 		("caption", styles.caption, "Worked for 9m 40s"),
+		("figures", styles.figures, "+86 \u{2212}40 12m"),
 		("monospace", styles.monospace, "cargo gc test --workspace"),
 	] {
 		let description = col()
