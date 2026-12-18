@@ -13,6 +13,11 @@ use std::time::Instant;
 /// How long building a test component or program may take.
 const BUILD_TIMEOUT: Duration = Duration::from_mins(15);
 
+/// Set by the setup script of nextest (`.config/nextest.toml`) once it built
+/// every package of `test-plugins`, so that the process of each test does not
+/// run Cargo again.
+const PLUGINS_BUILT: &str = "JADE_TEST_PLUGINS_BUILT";
+
 /// How long a test may take before it fails. Tests that wait go through
 /// [`within`], so that one that hangs fails instead of stopping the run.
 const TEST_LIMIT: Duration = Duration::from_secs(60);
@@ -40,6 +45,10 @@ pub fn build_test_program(name: &str, binary: &str) -> PathBuf {
 fn build(name: &str, arguments: &[&str]) -> PathBuf {
 	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
 	let target = root.join("target/test-plugins");
+
+	if std::env::var_os(PLUGINS_BUILT).is_some() {
+		return target;
+	}
 
 	let mut build = Command::new(env!("CARGO"))
 		.arg("build")
