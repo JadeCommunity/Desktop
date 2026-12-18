@@ -6,6 +6,7 @@ use crate::configuration::Configuration;
 use crate::plugin::AgentLaunch;
 use crate::plugin::Availability;
 use crate::plugin::Manifest;
+use crate::plugin::PluginHost;
 use crate::plugin::PluginSettings;
 use crate::plugin::ProgramAccess;
 use crate::plugin::SettingKind;
@@ -47,6 +48,17 @@ name = "Claude Code"
 program = "claude"
 arguments = ["--acp"]
 environment = { LEVEL = "1", KEPT = "yes" }
+"#;
+
+/// An agent whose program is `sh`, for the behavior component.
+const SHELL_AGENT: &str = r#"
+interfaces = ["programs"]
+component = "plugin.wasm"
+
+[[agents]]
+identifier = "shell"
+name = "Shell"
+program = "sh"
 "#;
 
 fn manifest(body: &str) -> Manifest {
@@ -680,4 +692,30 @@ async fn changed_program_reaches_the_next_detection_of_the_same_instance() {
 	assert_eq!(changed.version.as_deref(), Some("/bin/sh"));
 	assert_eq!(reset.version, None);
 	assert_eq!(plugin.instantiation_count(), 1);
+}
+
+/// The plugin `my-plugin` with the behavior component and an agent whose
+/// program is `sh`, set up with the configuration file `file`.
+fn shell_agent_host(file: &str) -> (Plugins, PluginHost) {
+	let plugins = Plugins::new();
+	plugins.add_with_component("my-plugin", &format!("{HEADER}{SHELL_AGENT}"));
+
+	let mut host = plugins.load();
+	let configuration = Configuration::parse(file).expect("a valid file");
+	host.configure(&configuration, &BTreeMap::new());
+
+	return (plugins, host);
+}
+
+#[tokio::test]
+async fn detection_runs_the_program_of_the_agent_with_the_variables_of_the_person() {
+	let (_plugins, host) =
+		shell_agent_host("[plugins.my-plugin.settings]\nenvironment = { JADE_DETECTION = \"seen\" }\n");
+
+	// The behavior component runs `sh -c <script>` and gives its exit code as the version.
+	let status = within(host.detect("my-plugin", "run\nsh\n-c\ntest \"$JADE_DETECTION\" = seen"))
+		.await
+		.expect("the call works");
+
+	assert_eq!(status.version.as_deref(), Some("0"), "the detection run did not see JADE_DETECTION");
 }
