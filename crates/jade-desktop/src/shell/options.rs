@@ -68,6 +68,16 @@ impl ShellState {
 		}
 	}
 
+	/// The window lost focus, as when the person clicks in another application: an open list of values closes, as a
+	/// native pop-up menu does. Other overlays, such as the confirmation of a delete, stay.
+	pub fn window_unfocused(&mut self) {
+		if let MainView::Session(open) = &mut self.main
+			&& matches!(open.overlay, SessionOverlay::Choosing(_))
+		{
+			open.overlay = SessionOverlay::None;
+		}
+	}
+
 	/// Asks the host to give an option of the open session the value named `name`. The new value shows once the agent
 	/// takes it, as the options of the session come back changed.
 	pub fn choose_option(&mut self, option: &ConfigurationOptionIdentifier, name: &str) {
