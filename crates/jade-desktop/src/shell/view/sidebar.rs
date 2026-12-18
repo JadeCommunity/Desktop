@@ -12,6 +12,7 @@ use crate::components::SearchField;
 use crate::components::Sidebar;
 use crate::components::SidebarGroup;
 use crate::icons::generated::REICON_EDIT;
+use crate::icons::generated::REICON_SETTINGS;
 use crate::shell::SessionGroup;
 use crate::shell::ShellState;
 use crate::theme::Theme;
@@ -20,7 +21,7 @@ use crate::theme::Theme;
 const SEARCH_SHORTCUT: &str = "⌘K";
 
 /// The name of the profile, then the search field and the button for a new session, then the sessions grouped by
-/// state, and at the bottom the state of the connection (D-0091).
+/// state (D-0091), and at the bottom the settings button and the state of the connection (D-0100).
 ///
 /// `traffic_lights` is where the window's traffic lights end, in points from its left edge, as
 /// `Cx::titlebar_inset` reports it: 0 in full screen and where the window has none.
@@ -48,7 +49,7 @@ pub fn sidebar(state: &ShellState, theme: &Theme, traffic_lights: f32) -> El {
 	let mut list = Sidebar::new("Sessions")
 		.first_row(first_row)
 		.header(tools(state, theme))
-		.footer(connection_status(&state.connection, theme));
+		.footer(footer(state, theme));
 
 	if state.sessions.is_empty() {
 		list = list.item(empty(theme, "no-session", "No session yet"));
@@ -102,6 +103,22 @@ fn tools(state: &ShellState, theme: &Theme) -> El {
 				.build()
 				.key("new-session"),
 		);
+}
+
+/// The settings button, then the state of the connection. The button opens nothing yet: the settings window comes
+/// with T-0080, and until then a press that did nothing would read as a fault.
+fn footer(state: &ShellState, theme: &Theme) -> El {
+	let settings = IconButton::quiet(&REICON_SETTINGS, "Settings")
+		.disabled(true)
+		.build()
+		.key("settings");
+
+	return row()
+		.key("sidebar-bottom")
+		.w_full()
+		.items_center()
+		.child(settings)
+		.child(connection_status(&state.connection, theme));
 }
 
 /// A short line in the middle of the list, where no row shows.

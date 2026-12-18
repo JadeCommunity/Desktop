@@ -30,7 +30,8 @@ const fn mark_color(connection: &ConnectionState, theme: &Theme) -> Color {
 	};
 }
 
-/// A coloured mark and one line that says whether the application reaches the host.
+/// A coloured mark and one line that says whether the application reaches the host. It takes the width left in the row
+/// it sits in.
 pub fn connection_status(connection: &ConnectionState, theme: &Theme) -> El {
 	let label = label(connection);
 
@@ -43,7 +44,8 @@ pub fn connection_status(connection: &ConnectionState, theme: &Theme) -> El {
 		.key("connection")
 		.role("status")
 		.label(label)
-		.w_full()
+		.grow(1.0)
+		.shrink()
 		.px(theme.spacing.small)
 		.py(theme.spacing.small)
 		.gap(theme.spacing.small)
