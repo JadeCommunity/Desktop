@@ -13,6 +13,8 @@ use jade_host::plugin::EmbeddedPlugin;
 include!(concat!(env!("OUT_DIR"), "/default_plugins.rs"));
 
 #[cfg(test)]
+mod claude_code;
+#[cfg(test)]
 mod pi;
 #[cfg(test)]
 mod tests;

@@ -135,7 +135,7 @@ fn command_line_status_of_a_running_host() {
 	assert!(report.contains(&format!("State directory: {}", sandbox.state().display())), "{report}");
 	assert!(report.contains(&format!("Socket: {}", sandbox.socket().display())), "{report}");
 	assert!(report.contains("Environment:"), "{report}");
-	assert!(report.contains("  acp 0.1.0"), "{report}");
+	assert!(report.contains("  claude-code 0.1.0"), "{report}");
 }
 
 /// A debug host compiles the default plugins before it listens. Without

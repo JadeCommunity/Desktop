@@ -1,0 +1,153 @@
+//! The exports of the component: the glue between the interfaces of
+//! `wit/host.wit` and the code that does the work.
+
+use crate::action::Action;
+use crate::command::Command;
+use crate::detection::detect;
+use crate::session::Session;
+use bindings::exports::jade::host::agents;
+use bindings::exports::jade::host::driver;
+use bindings::jade::host::programs;
+use bindings::jade::host::settings::Setting;
+use jade_protocol::ConfigurationOptionValue;
+use jade_protocol::PromptContent;
+use jade_protocol::QuestionAnswer;
+use serde::Serialize;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+
+/// Bindings generated from `wit/host.wit`, for the `driver-entry` world.
+// wit-bindgen generates `unsafe` glue that the component model needs, and a
+// `Vec::from_raw_parts` call that clippy flags. Both stay inside this module.
+#[allow(unsafe_code, clippy::same_length_and_capacity)]
+pub mod bindings {
+	wit_bindgen::generate!({
+		path: "../../wit",
+		world: "driver-entry",
+		pub_export_macro: true,
+	});
+}
+
+/// How long `claude --version` may take, in milliseconds.
+const VERSION_TIMEOUT_MILLISECONDS: u32 = 10_000;
+
+/// How much `claude --version` may print, in bytes.
+const VERSION_OUTPUT_BYTES: u32 = 4096;
+
+thread_local! {
+	/// The sessions that run. The instance keeps them between calls.
+	static SESSIONS: RefCell<BTreeMap<String, Session>> = const { RefCell::new(BTreeMap::new()) };
+}
+
+struct Plugin;
+
+impl agents::Guest for Plugin {
+	fn detect(_agent: String, _settings: Vec<Setting>) -> agents::Status {
+		let limits =
+			programs::Limits { timeout_milliseconds: VERSION_TIMEOUT_MILLISECONDS, output_bytes: VERSION_OUTPUT_BYTES };
+
+		let output = programs::run("claude", &["--version".to_owned()], limits)
+			.ok()
+			.filter(|output| return output.exit_code == 0);
+
+		let detection = detect(output.as_ref().map(|output| return output.standard_output.as_str()));
+
+		let support = detection
+			.update_hint
+			.map_or(agents::Support::Supported, agents::Support::Unsupported);
+
+		// The sign-in state stays empty until T-0013 reads it.
+		return agents::Status { version: detection.version, signed_in: None, support };
+	}
+}
+
+impl driver::Guest for Plugin {
+	fn start(session: driver::SessionStart) -> driver::Launch {
+		let mut state = Session::new(&session.session);
+		let launch = state.start(session.agent_session.as_deref());
+
+		SESSIONS.with_borrow_mut(|sessions| return sessions.insert(session.session, state));
+
+		return driver::Launch {
+			arguments: launch.arguments,
+			environment: Vec::new(),
+			actions: launch.actions.into_iter().map(into_action).collect(),
+		};
+	}
+
+	fn on_output(session: String, line: String) -> Vec<driver::Action> {
+		return with_session(&session, |state| return state.on_output(&line));
+	}
+
+	fn on_command(session: String, command: driver::Command) -> Vec<driver::Action> {
+		let Some(command) = from_command(command) else {
+			return Vec::new();
+		};
+
+		return with_session(&session, |state| return state.on_command(command));
+	}
+
+	fn on_exit(session: String, _code: Option<i32>) -> Vec<driver::Action> {
+		let state = SESSIONS.with_borrow_mut(|sessions| return sessions.remove(&session));
+
+		return state.map_or_else(Vec::new, |mut state| return state.on_exit().into_iter().map(into_action).collect());
+	}
+}
+
+/// Runs `call` on the session, and gives no action for a session that did not start.
+fn with_session(session: &str, call: impl FnOnce(&mut Session) -> Vec<Action>) -> Vec<driver::Action> {
+	let actions = SESSIONS.with_borrow_mut(|sessions| return sessions.get_mut(session).map(call));
+
+	return actions.unwrap_or_default().into_iter().map(into_action).collect();
+}
+
+fn into_action(action: Action) -> driver::Action {
+	return match action {
+		Action::Emit(update) => driver::Action::Emit(json(&update)),
+		Action::Write(frame) => {
+			let mut line = frame.to_string();
+			line.push('\n');
+
+			driver::Action::Write(line.into_bytes())
+		}
+		Action::AskPermission(request) => driver::Action::AskPermission(json(&request)),
+		Action::AskQuestion(question) => driver::Action::AskQuestion(json(&question)),
+		Action::EndTurn(reason) => driver::Action::EndTurn(reason.as_ref().map(json)),
+		Action::Stop => driver::Action::Stop,
+	};
+}
+
+/// Decodes a command. Nothing stands for JSON that does not decode.
+fn from_command(command: driver::Command) -> Option<Command> {
+	return match command {
+		driver::Command::Prompt(prompt) => {
+			serde_json::from_str::<Vec<PromptContent>>(&prompt).ok().map(Command::Prompt)
+		}
+		driver::Command::Cancel => Some(Command::Cancel),
+		driver::Command::AnswerPermission(answer) => {
+			Some(Command::AnswerPermission { request: answer.request, option: answer.option })
+		}
+		driver::Command::AnswerQuestion(answer) => {
+			let decoded: QuestionAnswer = serde_json::from_str(&answer.answer).ok()?;
+
+			Some(Command::AnswerQuestion { question: answer.question, answer: decoded })
+		}
+		driver::Command::ChangeConfiguration(change) => {
+			let value: ConfigurationOptionValue = serde_json::from_str(&change.value).ok()?;
+
+			Some(Command::ChangeConfiguration { option: change.option, value })
+		}
+	};
+}
+
+fn json(value: &impl Serialize) -> String {
+	return serde_json::to_string(value).expect("a value of the session model encodes as JSON");
+}
+
+// The export macro expands to `unsafe` exported functions.
+#[allow(unsafe_code)]
+mod export {
+	use super::Plugin;
+
+	super::bindings::export!(Plugin with_types_in super::bindings);
+}

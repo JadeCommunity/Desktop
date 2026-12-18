@@ -1,5 +1,5 @@
 [package]
-name = "jade-plugin-acp"
+name = "jade-plugin-claude-code"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -8,6 +8,10 @@ license.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
+jade-protocol.workspace = true
+semver.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
 wit-bindgen.workspace = true
 
 # Same lints as the workspace, except that unsafe code is denied instead of

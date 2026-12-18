@@ -1,0 +1,188 @@
+//! The model and the permission mode of a session, as configuration options.
+
+use jade_protocol::ConfigurationOption;
+use jade_protocol::ConfigurationOptionCategory;
+use jade_protocol::ConfigurationOptionChoice;
+use jade_protocol::ConfigurationOptionControl;
+use jade_protocol::ConfigurationOptionIdentifier;
+use jade_protocol::SelectControl;
+use serde::Deserialize;
+use serde_json::Value;
+
+/// The identifier of the option that picks the model.
+pub const MODEL_OPTION: &str = "model";
+
+/// The identifier of the option that picks the permission mode.
+pub const PERMISSION_MODE_OPTION: &str = "permissionMode";
+
+/// The modes that the option offers, with what each one does. Claude Code has
+/// more of them, and the option adds the one that a session runs in when it
+/// is not here.
+const PERMISSION_MODES: [(&str, &str, &str); 3] = [
+	("default", "Default", "Asks before it edits a file or runs a command."),
+	("acceptEdits", "Accept edits", "Edits files without asking, and asks before it runs a command."),
+	("plan", "Plan", "Plans and changes nothing."),
+];
+
+#[derive(Debug, Clone, Deserialize)]
+struct Model {
+	value: String,
+	#[serde(rename = "displayName")]
+	display_name: Option<String>,
+	description: Option<String>,
+	#[serde(rename = "resolvedModel")]
+	resolved: Option<String>,
+}
+
+/// What the session knows about its model and its permission mode. It knows
+/// nothing until Claude Code answers the `initialize` request.
+#[derive(Debug, Default)]
+pub struct Configuration {
+	models: Vec<Model>,
+	model: Option<String>,
+	permission_mode: Option<String>,
+	known: bool,
+}
+
+impl Configuration {
+	/// Reads the answer to the `initialize` request.
+	pub fn initialize(&mut self, response: &Value) {
+		self.models = response
+			.get("models")
+			.cloned()
+			.and_then(|models| return serde_json::from_value(models).ok())
+			.unwrap_or_default();
+
+		self.model = self
+			.models
+			.iter()
+			.find(|model| return model.value == "default")
+			.or_else(|| return self.models.first())
+			.map(|model| return model.value.clone());
+
+		self.permission_mode = response
+			.get("current_permission_mode")
+			.and_then(Value::as_str)
+			.map(str::to_owned);
+
+		self.known = true;
+	}
+
+	/// The model that the `init` frame names, as its full name. Returns whether
+	/// the current choice changed, because it named another model.
+	pub fn follow_model(&mut self, resolved: &str) -> bool {
+		let current = self
+			.models
+			.iter()
+			.find(|model| return Some(&model.value) == self.model.as_ref());
+
+		if current.is_some_and(|model| return model.resolved.as_deref() == Some(resolved)) {
+			return false;
+		}
+
+		let Some(other) = self
+			.models
+			.iter()
+			.find(|model| return model.resolved.as_deref() == Some(resolved))
+		else {
+			return false;
+		};
+
+		self.model = Some(other.value.clone());
+
+		return true;
+	}
+
+	/// Records the permission mode that Claude Code reports. Returns whether it
+	/// changed.
+	pub fn follow_permission_mode(&mut self, mode: &str) -> bool {
+		if !self.known || self.permission_mode.as_deref() == Some(mode) {
+			return false;
+		}
+
+		self.permission_mode = Some(mode.to_owned());
+
+		return true;
+	}
+
+	/// Records a value that Claude Code accepted for an option.
+	pub fn accept(&mut self, option: &str, value: &str) {
+		match option {
+			MODEL_OPTION => self.model = Some(value.to_owned()),
+			PERMISSION_MODE_OPTION => self.permission_mode = Some(value.to_owned()),
+			_ => {}
+		}
+	}
+
+	/// The options, or nothing before Claude Code answered `initialize`.
+	pub fn options(&self) -> Option<Vec<ConfigurationOption>> {
+		if !self.known {
+			return None;
+		}
+
+		let mut options = Vec::with_capacity(2);
+
+		if let Some(current) = &self.model {
+			let choices = self
+				.models
+				.iter()
+				.map(|model| {
+					return ConfigurationOptionChoice {
+						value: model.value.clone(),
+						name: model.display_name.clone().unwrap_or_else(|| return model.value.clone()),
+						description: model.description.clone(),
+					};
+				})
+				.collect();
+
+			options.push(option(MODEL_OPTION, "Model", ConfigurationOptionCategory::Model, current, choices));
+		}
+
+		if let Some(current) = &self.permission_mode {
+			let mut choices: Vec<ConfigurationOptionChoice> = PERMISSION_MODES
+				.iter()
+				.map(|(value, name, description)| {
+					return ConfigurationOptionChoice {
+						value: (*value).to_owned(),
+						name: (*name).to_owned(),
+						description: Some((*description).to_owned()),
+					};
+				})
+				.collect();
+
+			if choices.iter().all(|choice| return choice.value != *current) {
+				choices.push(ConfigurationOptionChoice {
+					value: current.clone(),
+					name: current.clone(),
+					description: None,
+				});
+			}
+
+			options.push(option(
+				PERMISSION_MODE_OPTION,
+				"Permission mode",
+				ConfigurationOptionCategory::Mode,
+				current,
+				choices,
+			));
+		}
+
+		return Some(options);
+	}
+}
+
+fn option(
+	identifier: &str,
+	name: &str,
+	category: ConfigurationOptionCategory,
+	current: &str,
+	choices: Vec<ConfigurationOptionChoice>,
+) -> ConfigurationOption {
+	return ConfigurationOption {
+		identifier: ConfigurationOptionIdentifier::new(identifier),
+		name: name.to_owned(),
+		description: None,
+		category,
+		control: ConfigurationOptionControl::Select(SelectControl { current_value: current.to_owned(), choices }),
+	};
+}
