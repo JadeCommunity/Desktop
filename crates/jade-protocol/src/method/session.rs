@@ -196,6 +196,9 @@ method_error! {
 
 /// `session/set_config_option`: changes a configuration option of a session
 /// (T-0010). The new list comes through the topic of the session.
+///
+/// When no agent runs the session, its agent starts first, as for
+/// `session/prompt` (T-0061).
 #[derive(Debug, Clone, Copy)]
 pub struct SessionSetConfigurationOption;
 
@@ -224,6 +227,8 @@ method_error! {
 		SessionNotOpen,
 		ConfigurationOptionNotFound,
 		ConfigurationOptionValueInvalid,
+		ProjectFolderMissing,
+		AgentNotReady,
 	}
 }
 
