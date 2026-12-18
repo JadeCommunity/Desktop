@@ -10,6 +10,7 @@ use rune::Playground;
 
 use crate::icons::install;
 use crate::theme::Theme;
+use crate::theme::install_fonts;
 
 mod components;
 mod context;
@@ -31,6 +32,7 @@ pub fn application() -> App<()> {
 	let typography = Theme::dark().typography;
 
 	install();
+	install_fonts();
 
 	return App::new(AppSpec {
 		families: (typography.interface_family, typography.monospace_family),

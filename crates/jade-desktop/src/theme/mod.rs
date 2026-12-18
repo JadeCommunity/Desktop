@@ -26,6 +26,7 @@ pub use shared::dark;
 pub use sizes::Sizes;
 pub use spacing::Spacing;
 pub use typography::Typography;
+pub use typography::install_fonts;
 
 /// The smallest contrast ratio between text and the background it sits on.
 pub const MINIMUM_TEXT_CONTRAST: f32 = 4.5;

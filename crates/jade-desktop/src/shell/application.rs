@@ -5,6 +5,7 @@ use super::ShellState;
 use super::view;
 use crate::icons::install;
 use crate::theme::Theme;
+use crate::theme::install_fonts;
 
 /// The size of the window when it opens, in points.
 const WINDOW_SIZE: (f32, f32) = (1120.0, 760.0);
@@ -18,6 +19,7 @@ pub fn application() -> App<ShellState> {
 	let typography = Theme::dark().typography;
 
 	install();
+	install_fonts();
 
 	return App::new(AppSpec {
 		families: (typography.interface_family, typography.monospace_family),

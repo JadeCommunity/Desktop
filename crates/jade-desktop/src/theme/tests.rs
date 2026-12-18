@@ -6,6 +6,7 @@ use super::MINIMUM_TEXT_CONTRAST;
 use super::StatusColors;
 use super::Theme;
 use super::contrast_ratio;
+use super::typography::MONOSPACE_FONT;
 
 fn backgrounds(colors: &ColorTokens) -> [(&'static str, Color); 4] {
 	return [
@@ -247,6 +248,13 @@ fn theme_information_callouts_take_the_secondary_text_and_not_the_accent() {
 	assert_eq!(kit.c.info.fg, theme.colors.text_secondary);
 	assert_ne!(kit.c.info.fg, theme.colors.accent);
 	assert_ne!(kit.c.info.fg, theme.colors.success.foreground);
+}
+
+#[test]
+fn theme_monospace_family_names_the_bundled_font() {
+	let families = rune::text::add_static_font(MONOSPACE_FONT);
+
+	assert_eq!(families, [Theme::dark().typography.monospace_family]);
 }
 
 #[test]
