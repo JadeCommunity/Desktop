@@ -13,6 +13,7 @@ use tokio::sync::mpsc;
 
 use super::runtime_with;
 use super::tree;
+use crate::shell::FileDialogs;
 use crate::shell::Intent;
 use crate::shell::MainView;
 use crate::shell::NewSessionPhase;
@@ -174,6 +175,10 @@ fn session_add_a_folder_opens_the_dialog_and_adds_the_folder_it_picks() {
 
 	assert!(matches!(runtime.file_dialog(), Some((FileDialogKind::Folder, _))));
 	assert_eq!(phase(&runtime), Some(&NewSessionPhase::AddingFolder));
+	assert!(
+		runtime.find("new-session/folder-picker").is_none(),
+		"the panel of the system shows, yet the view explains its absence"
+	);
 
 	runtime
 		.resolve_file_dialog(Some(PathBuf::from("/Users/person/Developer/rune")))
@@ -206,4 +211,28 @@ fn session_folder_dialog_that_is_cancelled_adds_nothing() {
 
 	assert_eq!(sent(&mut intents), Vec::<Intent>::new());
 	assert_eq!(phase(&runtime), Some(&NewSessionPhase::Picking));
+
+	press(&mut runtime, "new-session/add-folder");
+	assert!(matches!(runtime.file_dialog(), Some((FileDialogKind::Folder, _))), "a second press opened no dialog");
+}
+
+/// The window listens on an inspect socket, as `desktop:run --input inspect=true` starts it: Rune shows no panel.
+#[test]
+fn session_add_a_folder_under_rune_inspect_says_why_no_panel_opens() {
+	let (mut runtime, mut intents) =
+		window(ShellState { file_dialogs: FileDialogs::Inspect, ..fixtures::first_open() });
+
+	press(&mut runtime, "add-folder");
+
+	assert!(matches!(runtime.file_dialog(), Some((FileDialogKind::Folder, _))), "rune inspect has no dialog to answer");
+	assert!(runtime.find("new-session/folder-picker").is_some(), "the view does not say why no panel opens");
+	assert!(tree(&runtime).contains("RUNE_INSPECT_SOCKET"));
+
+	runtime
+		.resolve_file_dialog(Some(PathBuf::from("/Users/person/Developer/rune")))
+		.expect("the dialog is open");
+
+	runtime.frame(0.0);
+
+	assert_eq!(sent(&mut intents), [Intent::AddProject { folder: "/Users/person/Developer/rune".to_owned() }]);
 }

@@ -17,6 +17,7 @@ use super::AskForm;
 use super::Composer;
 use super::ConnectionState;
 use super::DiffStates;
+use super::FileDialogs;
 use super::Intent;
 use super::MainView;
 use super::NewSessionPhase;
@@ -76,6 +77,9 @@ pub struct ShellState {
 	/// What the person did with each permission request and question of the open session. They live here rather than
 	/// in the open session for the same reason as the diffs, and opening a session starts them again.
 	pub asks: BTreeMap<AskKey, AskForm>,
+
+	/// Who answers the file dialogs, such as the one that adds a folder as a project.
+	pub file_dialogs: FileDialogs,
 }
 
 impl Default for ShellState {
@@ -95,6 +99,7 @@ impl Default for ShellState {
 			composers: BTreeMap::new(),
 			diffs: DiffStates::default(),
 			asks: BTreeMap::new(),
+			file_dialogs: FileDialogs::System,
 		};
 	}
 }
