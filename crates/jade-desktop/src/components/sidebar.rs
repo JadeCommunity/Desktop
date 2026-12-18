@@ -6,6 +6,9 @@ use crate::theme::dark;
 
 /// The content of the sidebar: a header that stays at the top, a list that scrolls, and a footer at the bottom.
 ///
+/// The header starts at the top edge of the window, so that its first element can share the band of the traffic
+/// lights.
+///
 /// The list is one Tab stop, and the arrow keys move through its rows, as rune-kit's sidebar does.
 pub struct Sidebar {
 	label: String,
@@ -54,7 +57,7 @@ impl Sidebar {
 			.label(self.label)
 			.inset(spacing.small)
 			.header_gap(spacing.medium)
-			.header_padding(spacing.large, 0.0);
+			.header_padding(0.0, 0.0);
 
 		for element in self.header {
 			sidebar = sidebar.header(element);

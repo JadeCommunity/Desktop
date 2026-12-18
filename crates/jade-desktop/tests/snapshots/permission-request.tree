@@ -2,39 +2,40 @@ kit-root group [0.0 0.0 1120.0 760.0]
 kit-root/shell group [0.0 0.0 1120.0 760.0]
 kit-root/shell/sidebar-region group [0.0 0.0 260.0 760.0]
 kit-root/shell/sidebar-region/sidebar group [0.0 0.0 260.0 760.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-header group [0.0 0.0 260.0 76.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-header/profile text [8.0 16.0 244.0 20.0] "Personal"
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools group [8.0 48.0 244.0 28.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search group [8.0 48.0 208.0 28.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0 textbox [8.0 48.0 208.0 28.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value group [8.0 48.0 163.87 28.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading group [8.0 54.0 24.0 16.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading/#0 icon [16.0 54.0 16.0 16.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/input textbox [38.0 50.0 133.87 24.0] ""
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing group [179.87 55.0 28.13 14.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0 group [179.87 55.0 28.13 14.0] "⌘K"
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0 group [179.87 55.0 28.13 14.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0/#0 text [183.87 56.5 20.13 11.0] "⌘K"
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/new-session button [224.0 48.0 28.0 28.0] "New session"
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/new-session/icon icon [230.0 54.0 16.0 16.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll group [0.0 76.0 260.0 636.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list list [0.0 76.0 260.0 124.0] "Sessions"
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive group [8.0 76.0 244.0 116.0] "Active"
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header button [8.0 96.0 244.0 24.0] "Active"
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/#0 text [16.0 100.0 200.22 16.0] "Active"
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/count text [220.22 100.0 7.78 16.0] "1"
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/chevron icon [232.0 102.0 12.0 12.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1 listitem [8.0 124.0 244.0 68.0] "New session, jade, Local, Claude Code"
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line group [16.0 132.0 228.0 16.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fproject-mark group [16.0 132.0 16.0 16.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fproject-mark/#0 text [20.55 132.0 6.91 16.0] "J"
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#1 text [40.0 132.0 180.0 16.0] "jade"
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fwaiting icon [228.0 132.0 16.0 16.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ftitle text [16.0 148.0 228.0 20.0] "New session"
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line group [16.0 168.0 228.0 16.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fhost-icon icon [16.0 168.0 16.0 16.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#1 text [40.0 168.0 180.0 16.0] "Local"
-kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fagent icon [228.0 168.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header group [0.0 0.0 260.0 88.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-top group [8.0 0.0 244.0 48.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-top/profile text [84.0 14.0 74.43 20.0] "Personal"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools group [8.0 60.0 244.0 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search group [8.0 60.0 208.0 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0 textbox [8.0 60.0 208.0 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value group [8.0 60.0 163.87 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading group [8.0 66.0 24.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading/#0 icon [16.0 66.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/input textbox [38.0 62.0 133.87 24.0] ""
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing group [179.87 67.0 28.13 14.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0 group [179.87 67.0 28.13 14.0] "⌘K"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0 group [179.87 67.0 28.13 14.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0/#0 text [183.87 68.5 20.13 11.0] "⌘K"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/new-session button [224.0 60.0 28.0 28.0] "New session"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/new-session/icon icon [230.0 66.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll group [0.0 88.0 260.0 624.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list list [0.0 88.0 260.0 124.0] "Sessions"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive group [8.0 88.0 244.0 116.0] "Active"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header button [8.0 108.0 244.0 24.0] "Active"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/#0 text [16.0 112.0 200.22 16.0] "Active"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/count text [220.22 112.0 7.78 16.0] "1"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/chevron icon [232.0 114.0 12.0 12.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1 listitem [8.0 136.0 244.0 68.0] "New session, jade, Local, Claude Code"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line group [16.0 144.0 228.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fproject-mark group [16.0 144.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fproject-mark/#0 text [20.55 144.0 6.91 16.0] "J"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#1 text [40.0 144.0 180.0 16.0] "jade"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ffirst-line/#!session%2Fsession-1%2Fwaiting icon [228.0 144.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Ftitle text [16.0 160.0 228.0 20.0] "New session"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line group [16.0 180.0 228.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fhost-icon icon [16.0 180.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#1 text [40.0 180.0 180.0 16.0] "Local"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fagent icon [228.0 180.0 16.0 16.0]
 kit-root/shell/sidebar-region/sidebar/sidebar-footer group [0.0 712.0 260.0 48.0]
 kit-root/shell/sidebar-region/sidebar/sidebar-footer/connection status [8.0 720.0 244.0 32.0] "Connected"
 kit-root/shell/sidebar-region/sidebar/sidebar-footer/connection/#0 group [16.0 732.0 8.0 8.0]

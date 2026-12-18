@@ -1,5 +1,6 @@
 use rune::App;
 use rune::AppSpec;
+use rune::Chrome;
 
 use super::ShellState;
 use super::view;
@@ -25,5 +26,19 @@ pub fn application() -> App<ShellState> {
 		families: (typography.interface_family, typography.monospace_family),
 		min_size: Some(WINDOW_MINIMUM_SIZE),
 		..AppSpec::new("Jade", WINDOW_SIZE, ShellState::default, view)
-	});
+	})
+	.chrome(window_chrome());
+}
+
+/// The frame of the window: the content under a transparent title bar, with the traffic lights placed by Jade.
+///
+/// On macOS the lights sit in the middle of the band that the sidebar's first row and the header of the main area
+/// share, in line with the content of the sidebar. `AppKit` would put them at the top-left corner, over the name of
+/// the profile.
+#[must_use]
+pub fn window_chrome() -> Chrome {
+	let theme = Theme::dark();
+	let top = (theme.sizes.header_height - Chrome::TRAFFIC_LIGHT) / 2.0;
+
+	return Chrome { traffic_lights: Some((theme.spacing.large, top)), ..Chrome::DEFAULT };
 }

@@ -21,7 +21,10 @@ const SEARCH_SHORTCUT: &str = "⌘K";
 
 /// The name of the profile, then the search field and the button for a new session, then the sessions grouped by
 /// state, and at the bottom the state of the connection (D-0091).
-pub fn sidebar(state: &ShellState, theme: &Theme) -> El {
+///
+/// `traffic_lights` is where the window's traffic lights end, in points from its left edge, as
+/// `Cx::titlebar_inset` reports it: 0 in full screen and where the window has none.
+pub fn sidebar(state: &ShellState, theme: &Theme, traffic_lights: f32) -> El {
 	let colors = &theme.colors;
 	let profile = text(&state.profile)
 		.key("profile")
@@ -30,8 +33,18 @@ pub fn sidebar(state: &ShellState, theme: &Theme) -> El {
 		.truncate()
 		.px(theme.spacing.small);
 
+	// The traffic lights sit in the middle of this row. The inset of the sidebar and the padding of the profile keep
+	// its name as far from them as the search icon is from the edge of the sidebar.
+	let first_row = row()
+		.key("sidebar-top")
+		.w_full()
+		.h(theme.sizes.header_height)
+		.items_center()
+		.pl(traffic_lights)
+		.child(profile);
+
 	let mut list = Sidebar::new("Sessions")
-		.header(profile)
+		.header(first_row)
 		.header(tools(state, theme))
 		.footer(connection_status(&state.connection, theme));
 
