@@ -73,7 +73,13 @@ in
   '';
 
   # Both binaries land in target/debug, the directory where jade-desktop looks for jade (T-0017).
-  tasks."desktop:run".exec = "cargo gc build -p jade -p jade-desktop && target/debug/jade-desktop";
+  # The window listens on the inspect socket that the rune MCP server uses, so an agent that starts it with this task
+  # can take screenshots, read the tree and drive it through the MCP tools (T-0054).
+  tasks."desktop:run".exec = ''
+    cargo gc build -p jade -p jade-desktop
+    rm -f "${inspectSocket}"
+    RUNE_INSPECT_SOCKET="${inspectSocket}" target/debug/jade-desktop
+  '';
   tasks."desktop:run".cwd = toString ./.;
   tasks."desktop:run".after = [ "desktop:plugins" ];
 
@@ -163,19 +169,28 @@ in
   tasks."desktop:playground".package = pkgs.bun;
   tasks."desktop:playground".cwd = toString ./.;
   tasks."desktop:playground".exec = ''
+    import { rmSync } from "node:fs";
+
     const { playground, ...rest } = JSON.parse(process.env.DEVENV_TASK_INPUT ?? "{}");
+    const { snap } = rest;
     const options = Object.entries(rest).flatMap(([name, value]) => ["--" + name, String(value)]);
     const story = playground === undefined ? [] : [String(playground)];
 
     const command = ["cargo", "gc", "run", "-p", "jade-desktop", "--features", "playground", "--bin", "jade-playground", "--", ...options, "--playground", ...story];
-    const result = Bun.spawnSync(command, { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+
+    // A window listens on the socket of the rune MCP server. The headless render with snap has no window to inspect.
+    const socket = "${inspectSocket}";
+    const environment = snap === undefined ? { ...process.env, RUNE_INSPECT_SOCKET: socket } : process.env;
+    if (snap === undefined) rmSync(socket, { force: true });
+
+    const result = Bun.spawnSync(command, { env: environment, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
     process.exit(result.exitCode ?? 1);
   '';
 
   # Builds rune, Rune's command line, from the revision that Cargo.toml pins, so that it and the application speak the
   # same inspect protocol (T-0054). The task is done when rune --version names that revision, so a bump of the pin
   # builds it again. It is not part of the shell start, because the build takes about 45 seconds. Run it once in a
-  # checkout with devenv tasks run desktop:rune-cli, and desktop:snap runs it first.
+  # checkout with devenv tasks run desktop:rune-cli.
   # It needs the pin on one line, as desktop:rune-bump keeps it.
   tasks."desktop:rune-cli".cwd = toString ./.;
   tasks."desktop:rune-cli".status = ''
@@ -198,70 +213,7 @@ in
   '';
 
   # The Pi MCP server of rune inspect. Its tools read and drive a window that runs with RUNE_INSPECT_SOCKET set to
-  # the socket above: RUNE_INSPECT_SOCKET=/tmp/jade-desktop-inspect-<checkout>.sock target/debug/jade-desktop.
+  # the socket above, which desktop:run and desktop:playground set for the window they start.
   pi.mcpServers.rune.command = "${runeRoot}/bin/rune";
   pi.mcpServers.rune.args = [ "inspect" "--socket" inspectSocket "mcp" ];
-
-  # Starts jade-desktop, or a story of the Playground, with the inspect socket, waits until the window is idle, saves
-  # a PNG, and ends the window. --input path=<file.png> is required. --input playground=<story> opens that story of
-  # the Playground (Controls/Switch, for example) instead of the application.
-  tasks."desktop:snap".package = pkgs.bun;
-  tasks."desktop:snap".cwd = toString ./.;
-  tasks."desktop:snap".after = [ "desktop:plugins" "desktop:rune-cli" ];
-  tasks."desktop:snap".exec = ''
-    import { existsSync, rmSync } from "node:fs";
-    import { resolve } from "node:path";
-
-    function fail(message: string): never {
-      console.error("snap: " + message);
-      process.exit(1);
-    }
-
-    function run(command: string[], quiet = false): { exitCode: number } {
-      const output = quiet ? "ignore" : "inherit";
-      const result = Bun.spawnSync(command, { stdin: "ignore", stdout: output, stderr: output });
-      return { exitCode: result.exitCode ?? 1 };
-    }
-
-    const { path, playground } = JSON.parse(process.env.DEVENV_TASK_INPUT ?? "{}");
-    if (path === undefined) fail("the path input is required: --input path=/tmp/jade-snap.png");
-
-    const output = resolve(String(path));
-    const rune = "${runeRoot}/bin/rune";
-    const socket = "/tmp/jade-desktop-snap-" + process.pid + ".sock";
-    const inspect = (...parts: string[]) => run([rune, "inspect", "--socket", socket, ...parts]);
-    const listening = () => run([rune, "inspect", "--socket", socket, "hello"], true).exitCode === 0;
-
-    const [build, binary, options] = playground === undefined
-      ? [["cargo", "gc", "build", "-p", "jade", "-p", "jade-desktop"], "target/debug/jade-desktop", []]
-      : [["cargo", "gc", "build", "-p", "jade-desktop", "--features", "playground", "--bin", "jade-playground"], "target/debug/jade-playground", ["--playground", String(playground)]];
-
-    if (run(build).exitCode !== 0) fail("the build failed");
-
-    rmSync(socket, { force: true });
-    const window = Bun.spawn([binary, ...options], {
-      env: { ...process.env, RUNE_INSPECT_SOCKET: socket },
-      stdin: "ignore",
-      stdout: "inherit",
-      stderr: "inherit",
-    });
-
-    try {
-      const deadline = Date.now() + 60_000;
-      while (!listening()) {
-        if (window.exitCode !== null) fail("the window ended before it listened on the socket");
-        if (Date.now() > deadline) fail("the window did not listen on the socket within 60 seconds");
-        await Bun.sleep(250);
-      }
-
-      if (inspect("wait", "--idle", "--timeout", "30").exitCode !== 0) fail("the window did not become idle within 30 seconds");
-      if (inspect("snap", output).exitCode !== 0 || !existsSync(output)) fail("the screenshot was not saved");
-
-      console.log("snap: saved " + output);
-    } finally {
-      window.kill();
-      await window.exited;
-      rmSync(socket, { force: true });
-    }
-  '';
 }
