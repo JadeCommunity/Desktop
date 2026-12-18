@@ -138,6 +138,24 @@ fn command_line_status_of_a_running_host() {
 	assert!(report.contains("  acp 0.1.0"), "{report}");
 }
 
+/// A debug host compiles the default plugins before it listens. Without
+/// optimized wasmtime and Cranelift in the dev profile, it took 13 seconds
+/// (T-0052). It takes about one second now, so this limit leaves room for a
+/// slow CI runner and fails when the optimization is lost.
+#[test]
+fn command_line_host_with_the_default_plugins_answers_status_quickly() {
+	const START_LIMIT: Duration = Duration::from_secs(10);
+
+	let sandbox = Sandbox::new();
+	let started = Instant::now();
+	let _host = sandbox.start_host();
+	let output = sandbox.run("status");
+	let elapsed = started.elapsed();
+
+	assert!(output.status.success(), "{}", text(&output.stderr));
+	assert!(elapsed < START_LIMIT, "the host answered status after {elapsed:?}, the limit is {START_LIMIT:?}");
+}
+
 #[test]
 fn command_line_status_without_a_host() {
 	let sandbox = Sandbox::new();
