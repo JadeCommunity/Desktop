@@ -14,6 +14,7 @@ pub use self::error::CommandLineError;
 pub use self::error::HostError;
 pub use self::error::ServeError;
 pub use self::error::StatusError;
+pub use self::error::StopError;
 pub use self::report::StatusReport;
 
 mod error;
@@ -21,6 +22,7 @@ mod host;
 mod report;
 mod serve;
 mod status;
+mod stop;
 
 #[cfg(test)]
 mod tests;
@@ -41,6 +43,9 @@ pub enum Command {
 
 	/// Print what the running host is doing.
 	Status(StatusArguments),
+
+	/// Stop the running host: its turns end as interrupted, and its agents end.
+	Stop(StateDirectoryArguments),
 }
 
 /// Which state directory a command works on.
@@ -113,6 +118,7 @@ impl CommandLine {
 		return match self.command {
 			Command::Serve(arguments) => Ok(serve::serve(&arguments).await?),
 			Command::Status(arguments) => Ok(status::status(&arguments).await?),
+			Command::Stop(arguments) => Ok(stop::stop(&arguments).await?),
 		};
 	}
 }

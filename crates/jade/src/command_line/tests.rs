@@ -2,6 +2,7 @@ use super::Command;
 use super::CommandLine;
 use super::StatusError;
 use super::StatusReport;
+use super::StopError;
 use clap::Parser;
 use clap::error::ErrorKind;
 use jade_protocol::FailedPlugin;
@@ -101,6 +102,19 @@ fn serve_takes_a_state_directory_and_a_configuration_file() -> Result<(), clap::
 }
 
 #[test]
+fn stop_takes_a_state_directory() -> Result<(), clap::Error> {
+	let command_line = CommandLine::try_parse_from(["jade", "stop", "--state-directory", "/state"])?;
+
+	let Command::Stop(arguments) = command_line.command else {
+		panic!("expected the stop command");
+	};
+
+	assert_eq!(arguments.state_directory, Some(PathBuf::from("/state")));
+
+	return Ok(());
+}
+
+#[test]
 fn no_subcommand_prints_the_help() {
 	let error = CommandLine::try_parse_from(["jade"]).expect_err("a subcommand is required");
 
@@ -113,6 +127,7 @@ async fn status_without_a_host_is_an_error_that_says_so() {
 		.prefix("jc")
 		.tempdir_in("/tmp")
 		.expect("a temporary folder");
+
 	let state = directory.path().to_str().expect("a path in UTF-8");
 
 	let command_line = CommandLine::try_parse_from(["jade", "status", "--state-directory", state]).expect("arguments");
@@ -120,5 +135,22 @@ async fn status_without_a_host_is_an_error_that_says_so() {
 	let error = command_line.execute().await.expect_err("no host runs");
 
 	assert!(matches!(error, super::CommandLineError::Status(StatusError::NoHost { .. })), "{error}");
+	assert!(error.to_string().contains("no host runs"), "{error}");
+}
+
+#[tokio::test]
+async fn stop_without_a_host_is_an_error_that_says_so() {
+	let directory = tempfile::Builder::new()
+		.prefix("jc")
+		.tempdir_in("/tmp")
+		.expect("a temporary folder");
+
+	let state = directory.path().to_str().expect("a path in UTF-8");
+
+	let command_line = CommandLine::try_parse_from(["jade", "stop", "--state-directory", state]).expect("arguments");
+
+	let error = command_line.execute().await.expect_err("no host runs");
+
+	assert!(matches!(error, super::CommandLineError::Stop(StopError::NoHost { .. })), "{error}");
 	assert!(error.to_string().contains("no host runs"), "{error}");
 }

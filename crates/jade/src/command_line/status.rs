@@ -53,7 +53,7 @@ pub(super) async fn status(arguments: &StatusArguments) -> Result<(), StatusErro
 /// Finds the host of the state directory and asks it what it is doing. A host
 /// that is starting is waited for.
 async fn fetch(state_directory: &Path) -> Result<HostStatusResult, StatusError> {
-	let Host::Serving { connection } = host::find(state_directory).await? else {
+	let Host::Serving { connection, .. } = host::find(state_directory).await? else {
 		return Err(StatusError::NoHost {
 			state_directory: state_directory.to_path_buf(),
 			socket: socket_path_in(state_directory),

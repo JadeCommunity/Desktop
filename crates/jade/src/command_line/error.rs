@@ -4,6 +4,7 @@ use jade_host::session_store::StoreError;
 use jade_host::socket::SocketError;
 use jade_host::state::StateError;
 use jade_protocol::ErrorObject;
+use rustix::process::Pid;
 use std::io;
 use std::path::PathBuf;
 use thiserror::Error;
@@ -16,6 +17,9 @@ pub enum CommandLineError {
 
 	#[error(transparent)]
 	Status(#[from] StatusError),
+
+	#[error(transparent)]
+	Stop(#[from] StopError),
 }
 
 /// Why `jade serve` stopped before it ran, or while it ran.
@@ -54,7 +58,7 @@ pub enum ServeError {
 	Accept(#[source] io::Error),
 }
 
-/// Why a command could not reach the host of a state directory.
+/// Why a command could not reach the host of a state directory, or stop it.
 #[derive(Debug, Error)]
 pub enum HostError {
 	#[error("the state directory: {0}")]
@@ -69,6 +73,23 @@ pub enum HostError {
 
 	#[error("the host on {} did not answer within {seconds} seconds", socket.display())]
 	TimedOut { socket: PathBuf, seconds: u64 },
+
+	/// The operating system did not say which process is at the other end of
+	/// the socket.
+	#[error("cannot tell which process listens on {}", socket.display())]
+	UnknownProcess { socket: PathBuf },
+
+	#[error("cannot send the signal to stop to the host (process {process}): {source}")]
+	Signal {
+		process: Pid,
+		#[source]
+		source: io::Error,
+	},
+
+	/// The host got the signal to stop, and still holds the lock of the state
+	/// directory at the limit.
+	#[error("the host (process {process}) did not stop within {seconds} seconds")]
+	StillRunning { process: Pid, seconds: u64 },
 }
 
 /// Why `jade status` could not say what the host is doing.
@@ -90,4 +111,19 @@ pub enum StatusError {
 
 	#[error("the host refused the request: {0}")]
 	Refused(#[from] ErrorObject),
+}
+
+/// Why `jade stop` did not stop the host.
+#[derive(Debug, Error)]
+pub enum StopError {
+	/// No state directory was given, and the default one cannot be found.
+	#[error("no state directory: set --state-directory, XDG_STATE_HOME or HOME")]
+	NoStateDirectory,
+
+	/// Nothing listens on the socket of the state directory.
+	#[error("no host runs for the state directory {} (nothing listens on {})", state_directory.display(), socket.display())]
+	NoHost { state_directory: PathBuf, socket: PathBuf },
+
+	#[error(transparent)]
+	Host(#[from] HostError),
 }
