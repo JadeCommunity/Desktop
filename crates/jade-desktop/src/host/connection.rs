@@ -15,9 +15,11 @@ use crate::shell::ConnectionState;
 
 /// The connection of the application to its host, and the state of it that the shell draws.
 ///
-/// Dropping it ends the connection, and leaves a host that the application started running.
+/// Dropping it stops following the state of the connection, and leaves a host that the application started running.
+/// The connection ends once the last clone of its client is dropped.
 #[derive(Debug)]
 pub struct HostConnection {
+	client: Client,
 	states: watch::Receiver<ConnectionState>,
 	supervisor: JoinHandle<()>,
 }
@@ -27,10 +29,17 @@ impl HostConnection {
 	/// Returns at once. It must be called inside a Tokio runtime.
 	#[must_use]
 	pub fn start(configuration: ClientConfiguration, launcher: impl HostLauncher + 'static) -> Self {
+		let client = Client::start(configuration);
 		let (sender, states) = watch::channel(ConnectionState::Connecting);
-		let supervisor = tokio::spawn(supervise(Client::start(configuration), launcher, sender));
+		let supervisor = tokio::spawn(supervise(client.clone(), launcher, sender));
 
-		return Self { states, supervisor };
+		return Self { client, states, supervisor };
+	}
+
+	/// The client of the connection, for the requests and the lists of the application.
+	#[must_use]
+	pub const fn client(&self) -> &Client {
+		return &self.client;
 	}
 
 	/// A receiver that tells when the state of the connection changes.
@@ -42,8 +51,7 @@ impl HostConnection {
 
 impl Drop for HostConnection {
 	fn drop(&mut self) {
-		// The task owns the client, and dropping the client ends the connection. A host started by
-		// the launcher is a process of its own, so aborting does not end it.
+		// A host started by the launcher is a process of its own, so aborting does not end it.
 		self.supervisor.abort();
 	}
 }

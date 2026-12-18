@@ -1,10 +1,19 @@
-//! Shell states that stand in for the lists of the host until `jade-client` fills them (D-0082), and one for each
-//! state of the connection.
+//! Shell states that stand in for the lists of the host in the stories and the tests (D-0082), and one for each state
+//! of the connection.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
+use jade_client::ListStatus;
+use jade_client::Listing;
+use jade_protocol::AgentIdentifier;
+use jade_protocol::AgentState;
+use jade_protocol::Project;
+use jade_protocol::ProjectIdentifier;
 use jade_protocol::ProtocolVersion;
+use jade_protocol::Session;
+use jade_protocol::SessionIdentifier;
+use jade_protocol::SessionState;
 use jade_protocol::Timestamp;
 use jade_protocol::VersionRange;
 use rune::OwnedIcon;
@@ -12,17 +21,14 @@ use rune::TextEdit;
 
 use super::Agent;
 use super::ConnectionState;
-use super::LineCounts;
-use super::Project;
-use super::SessionRow;
+use super::LOCAL_HOST;
 use super::ShellState;
-use super::TurnState;
 
 /// The project of the fixtures.
 pub const PROJECT: &str = "monodrive";
 
 /// The host of the fixtures.
-pub const HOST: &str = "Local";
+pub const HOST: &str = LOCAL_HOST;
 
 /// The agent of the fixtures.
 pub const AGENT: &str = "Claude Code";
@@ -47,24 +53,47 @@ fn plugin_mark(cell: &'static OnceLock<OwnedIcon>, name: &str, document: &str) -
 		.clone();
 }
 
-/// Claude Code, with the mark of its plugin.
+/// Claude Code, installed, with the mark of its plugin.
 #[must_use]
 pub fn claude_code() -> Agent {
 	static MARK: OnceLock<OwnedIcon> = OnceLock::new();
 
 	let mark = plugin_mark(&MARK, "claude-code", include_str!("../../../jade-plugin-claude-code/icon.svg"));
 
-	return Agent { name: AGENT.to_owned(), icon: Some(mark.into()) };
+	return Agent {
+		identifier: AgentIdentifier::new("claude-code"),
+		name: AGENT.to_owned(),
+		icon: Some(mark.into()),
+		state: AgentState::Installed,
+		hint: None,
+	};
 }
 
-/// Pi, with the mark of its plugin.
+/// Pi, installed, with the mark of its plugin.
 #[must_use]
 pub fn pi() -> Agent {
 	static MARK: OnceLock<OwnedIcon> = OnceLock::new();
 
 	let mark = plugin_mark(&MARK, "pi", include_str!("../../../jade-plugin-pi/icon.svg"));
 
-	return Agent { name: "Pi".to_owned(), icon: Some(mark.into()) };
+	return Agent {
+		identifier: AgentIdentifier::new("pi"),
+		name: "Pi".to_owned(),
+		icon: Some(mark.into()),
+		state: AgentState::Installed,
+		hint: None,
+	};
+}
+
+/// A project named `name`, whose identifier is its name, in a folder that exists.
+#[must_use]
+pub fn project(name: &str) -> Project {
+	return Project {
+		identifier: ProjectIdentifier::new(name),
+		name: name.to_owned(),
+		folder: ["/Users/person/Developer/", name].concat(),
+		folder_exists: true,
+	};
 }
 
 /// `minutes` before [`NOW`].
@@ -72,30 +101,31 @@ const fn minutes_ago(minutes: u64) -> Timestamp {
 	return Timestamp(NOW.0 - minutes * MINUTE);
 }
 
-const fn lines(added: u32, removed: u32) -> LineCounts {
-	return LineCounts { added, removed };
-}
-
-fn session(identifier: &str, title: &str) -> SessionRow {
-	return SessionRow {
-		identifier: identifier.to_owned(),
-		title: title.to_owned(),
-		project: PROJECT.to_owned(),
-		host: HOST.to_owned(),
-		agent: claude_code(),
-		turn: TurnState::Idle,
-		settled: false,
+/// An active session of Claude Code in [`PROJECT`], that changed 12 minutes ago.
+#[must_use]
+pub fn session(identifier: &str, title: &str) -> Session {
+	return Session {
+		identifier: SessionIdentifier::new(identifier),
+		agent: claude_code().identifier,
+		agent_session: None,
+		project: ProjectIdentifier::new(PROJECT),
+		title: Some(title.to_owned()),
+		state: SessionState::Active,
 		waiting_for_person: false,
-		last_activity: Some(minutes_ago(12)),
-		lines: lines(86, 40),
+		error: None,
+		created_at: minutes_ago(60),
+		updated_at: minutes_ago(12),
+		lines_added: 86,
+		lines_removed: 40,
 	};
 }
 
-fn with_project(sessions: Vec<SessionRow>) -> ShellState {
+fn with_project(sessions: Vec<Session>) -> ShellState {
 	return ShellState {
 		profile: "Personal".to_owned(),
 		sessions,
-		projects: vec![Project { name: PROJECT.to_owned() }],
+		projects: vec![project(PROJECT)],
+		agents: vec![claude_code(), pi()],
 		connection: ConnectionState::Connected,
 		now: NOW,
 		..ShellState::default()
@@ -111,15 +141,16 @@ pub fn first_open() -> ShellState {
 /// One session with a running turn, one idle and one settled.
 #[must_use]
 pub fn groups_by_state() -> ShellState {
-	let running = SessionRow {
-		turn: TurnState::Running,
-		lines: lines(412, 0),
+	let running = Session {
+		state: SessionState::Working,
+		lines_added: 412,
+		lines_removed: 0,
 		..session("running", "Port the file manager to Linux")
 	};
 
-	let settled = SessionRow {
-		settled: true,
-		last_activity: Some(minutes_ago(24 * 60)),
+	let settled = Session {
+		state: SessionState::Settled,
+		updated_at: minutes_ago(24 * 60),
 		..session("settled", "Pick the engine for the Rune client")
 	};
 
@@ -132,19 +163,28 @@ pub fn idle_session() -> ShellState {
 	return with_project(vec![session(IDLE_IDENTIFIER, "Review the Effect 4 upgrade")]);
 }
 
-/// One session, with a title, a project, a host, an agent, a time and counts of lines.
+/// The list of the index after the session of [`idle_session`] moved to `state`, as the host sends it when a turn
+/// starts or ends.
+#[must_use]
+pub fn idle_session_in(state: SessionState) -> Listing<Session> {
+	let session = Session { state, ..session(IDLE_IDENTIFIER, "Review the Effect 4 upgrade") };
+
+	return Listing { entries: vec![session], status: ListStatus::Ready };
+}
+
+/// One session, with a title, a project, an agent, a time and counts of lines.
 #[must_use]
 pub fn row() -> ShellState {
 	return with_project(vec![session("row", "Review the Effect 4 upgrade")]);
 }
 
-/// One session that changed no line and has no time yet.
+/// One session of Pi that changed no line.
 #[must_use]
 pub fn quiet_row() -> ShellState {
-	let quiet = SessionRow {
-		last_activity: None,
-		lines: LineCounts::default(),
-		agent: pi(),
+	let quiet = Session {
+		lines_added: 0,
+		lines_removed: 0,
+		agent: pi().identifier,
 		..session("quiet", "Sketch the settings screen")
 	};
 
@@ -154,13 +194,13 @@ pub fn quiet_row() -> ShellState {
 /// A running turn that waits on a permission request, and a running turn that does not.
 #[must_use]
 pub fn waiting_for_person() -> ShellState {
-	let waiting = SessionRow {
-		turn: TurnState::Running,
+	let waiting = Session {
+		state: SessionState::Working,
 		waiting_for_person: true,
 		..session("waiting", "Delete the build directory")
 	};
 
-	let running = SessionRow { turn: TurnState::Running, ..session("running", "Port the file manager to Linux") };
+	let running = Session { state: SessionState::Working, ..session("running", "Port the file manager to Linux") };
 
 	return with_project(vec![waiting, running]);
 }
@@ -169,11 +209,10 @@ pub fn waiting_for_person() -> ShellState {
 struct LongRow {
 	project: &'static str,
 	title: &'static str,
-	host: &'static str,
 	agent: AgentKind,
 	minutes_ago: u64,
-	added: u32,
-	removed: u32,
+	added: u64,
+	removed: u64,
 	group: Group,
 }
 
@@ -184,10 +223,10 @@ enum AgentKind {
 }
 
 impl AgentKind {
-	fn agent(self) -> Agent {
+	fn identifier(self) -> AgentIdentifier {
 		return match self {
-			Self::ClaudeCode => claude_code(),
-			Self::Pi => pi(),
+			Self::ClaudeCode => claude_code().identifier,
+			Self::Pi => pi().identifier,
 		};
 	}
 }
@@ -202,10 +241,11 @@ enum Group {
 }
 
 impl Group {
-	const fn turn(self) -> TurnState {
+	const fn state(self) -> SessionState {
 		return match self {
-			Self::Waiting | Self::Working => TurnState::Running,
-			Self::Active | Self::Settled => TurnState::Idle,
+			Self::Waiting | Self::Working => SessionState::Working,
+			Self::Active => SessionState::Active,
+			Self::Settled => SessionState::Settled,
 		};
 	}
 }
@@ -213,13 +253,12 @@ impl Group {
 const fn long_row(
 	project: &'static str,
 	title: &'static str,
-	host: &'static str,
 	agent: AgentKind,
 	minutes_ago: u64,
-	(added, removed): (u32, u32),
+	(added, removed): (u64, u64),
 	group: Group,
 ) -> LongRow {
-	return LongRow { project, title, host, agent, minutes_ago, added, removed, group };
+	return LongRow { project, title, agent, minutes_ago, added, removed, group };
 }
 
 const HOUR: u64 = 60;
@@ -234,51 +273,50 @@ const LONG_LIST: [LongRow; 24] = {
 	use Group::Working;
 
 	[
-		long_row("ade", "Prototype the session screen", "donnes-pc", ClaudeCode, 3, (0, 0), Waiting),
-		long_row("monodrive", "Review the Effect 4 upgrade", "build-box", ClaudeCode, 12, (86, 40), Active),
-		long_row("ade", "Pick the engine for the Rune client", "donnes-pc", ClaudeCode, DAY, (0, 0), Active),
-		long_row("jade", "Draw the rows of the sidebar", "Local", Pi, 34, (318, 122), Active),
-		long_row("rune", "Measure the text cache on a cold start", "Local", ClaudeCode, 95, (12, 3), Active),
-		long_row("relate", "Explain the planner of a slow query", "build-box", Pi, 5 * HOUR, (0, 0), Active),
-		long_row("website", "Rewrite the pricing page", "Local", ClaudeCode, 26 * HOUR, (204, 187), Active),
-		long_row("monodrive", "Port the file manager to Linux", "donnes-pc", ClaudeCode, 112, (412, 0), Working),
-		long_row("jade", "Count the lines of a diff in the host", "Local", Pi, 2, (57, 9), Working),
-		long_row("rune", "Fix the caret after an emoji", "build-box", ClaudeCode, 8, (0, 14), Working),
-		long_row("ade", "Wire the composer to the agent", "donnes-pc", ClaudeCode, 1, (0, 0), Waiting),
-		long_row("relate", "Add a vector index to the graph", "Local", ClaudeCode, 3 * DAY, (1_204, 310), Active),
-		long_row("website", "Compress the hero images", "Local", Pi, 9 * DAY, (0, 2), Active),
-		long_row("monodrive", "Sync the thumbnails in the background", "build-box", ClaudeCode, 44, (73, 18), Active),
-		long_row("jade", "Show the state of the connection", "Local", ClaudeCode, 2 * DAY, (141, 66), Settled),
-		long_row("rune", "Ship the Playground stories", "Local", Pi, 4 * DAY, (512, 98), Settled),
-		long_row("ade", "Use the words of the glossary", "donnes-pc", ClaudeCode, 15 * DAY, (33, 33), Settled),
-		long_row("monodrive", "Drop the old upload queue", "build-box", ClaudeCode, 6 * DAY, (0, 940), Settled),
-		long_row("jade", "Generate the Reicon icons", "Local", ClaudeCode, DAY, (2_310, 41), Settled),
-		long_row("relate", "Document the markdown mode", "Local", Pi, 40 * DAY, (88, 12), Settled),
-		long_row("website", "Move the blog to the new theme", "Local", ClaudeCode, 8 * DAY, (640, 702), Settled),
-		long_row("rune", "Bisect the flicker on resize", "build-box", ClaudeCode, 5 * DAY, (6, 6), Settled),
-		long_row("ade", "Try a third layout for focus mode", "donnes-pc", Pi, 12 * DAY, (0, 0), Settled),
-		long_row("jade", "Plan the session view", "Local", ClaudeCode, 20 * DAY, (24, 0), Settled),
+		long_row("ade", "Prototype the session screen", ClaudeCode, 3, (0, 0), Waiting),
+		long_row("monodrive", "Review the Effect 4 upgrade", ClaudeCode, 12, (86, 40), Active),
+		long_row("ade", "Pick the engine for the Rune client", ClaudeCode, DAY, (0, 0), Active),
+		long_row("jade", "Draw the rows of the sidebar", Pi, 34, (318, 122), Active),
+		long_row("rune", "Measure the text cache on a cold start", ClaudeCode, 95, (12, 3), Active),
+		long_row("relate", "Explain the planner of a slow query", Pi, 5 * HOUR, (0, 0), Active),
+		long_row("website", "Rewrite the pricing page", ClaudeCode, 26 * HOUR, (204, 187), Active),
+		long_row("monodrive", "Port the file manager to Linux", ClaudeCode, 112, (412, 0), Working),
+		long_row("jade", "Count the lines of a diff in the host", Pi, 2, (57, 9), Working),
+		long_row("rune", "Fix the caret after an emoji", ClaudeCode, 8, (0, 14), Working),
+		long_row("ade", "Wire the composer to the agent", ClaudeCode, 1, (0, 0), Waiting),
+		long_row("relate", "Add a vector index to the graph", ClaudeCode, 3 * DAY, (1_204, 310), Active),
+		long_row("website", "Compress the hero images", Pi, 9 * DAY, (0, 2), Active),
+		long_row("monodrive", "Sync the thumbnails in the background", ClaudeCode, 44, (73, 18), Active),
+		long_row("jade", "Show the state of the connection", ClaudeCode, 2 * DAY, (141, 66), Settled),
+		long_row("rune", "Ship the Playground stories", Pi, 4 * DAY, (512, 98), Settled),
+		long_row("ade", "Use the words of the glossary", ClaudeCode, 15 * DAY, (33, 33), Settled),
+		long_row("monodrive", "Drop the old upload queue", ClaudeCode, 6 * DAY, (0, 940), Settled),
+		long_row("jade", "Generate the Reicon icons", ClaudeCode, DAY, (2_310, 41), Settled),
+		long_row("relate", "Document the markdown mode", Pi, 40 * DAY, (88, 12), Settled),
+		long_row("website", "Move the blog to the new theme", ClaudeCode, 8 * DAY, (640, 702), Settled),
+		long_row("rune", "Bisect the flicker on resize", ClaudeCode, 5 * DAY, (6, 6), Settled),
+		long_row("ade", "Try a third layout for focus mode", Pi, 12 * DAY, (0, 0), Settled),
+		long_row("jade", "Plan the session view", ClaudeCode, 20 * DAY, (24, 0), Settled),
 	]
 };
 
-/// A profile with many sessions over several projects, hosts and agents, in every group.
+/// A profile with many sessions over several projects and agents, in every group.
 #[must_use]
 pub fn long_list() -> ShellState {
 	let sessions = LONG_LIST
 		.iter()
 		.enumerate()
 		.map(|(index, row)| {
-			return SessionRow {
-				identifier: format!("long-{index}"),
-				title: row.title.to_owned(),
-				project: row.project.to_owned(),
-				host: row.host.to_owned(),
-				agent: row.agent.agent(),
-				turn: row.group.turn(),
-				settled: row.group == Group::Settled,
+			return Session {
+				identifier: SessionIdentifier::new(format!("long-{index}")),
+				agent: row.agent.identifier(),
+				project: ProjectIdentifier::new(row.project),
+				state: row.group.state(),
 				waiting_for_person: row.group == Group::Waiting,
-				last_activity: Some(minutes_ago(row.minutes_ago)),
-				lines: lines(row.added, row.removed),
+				updated_at: minutes_ago(row.minutes_ago),
+				lines_added: row.added,
+				lines_removed: row.removed,
+				..session("", row.title)
 			};
 		})
 		.collect();
@@ -287,7 +325,7 @@ pub fn long_list() -> ShellState {
 
 	for row in &LONG_LIST {
 		if !projects.iter().any(|known| known.name == row.project) {
-			projects.push(Project { name: row.project.to_owned() });
+			projects.push(project(row.project));
 		}
 	}
 

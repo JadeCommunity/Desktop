@@ -7,9 +7,10 @@ use jade_protocol::location::default_state_directory;
 use rune::AppHandle;
 use tokio::runtime::Builder;
 
+use crate::controller::control;
+use crate::controller::forward;
 use crate::host::HostConnection;
 use crate::host::HostProcess;
-use crate::host::forward;
 use crate::shell::ConnectionState;
 use crate::shell::ShellState;
 use crate::shell::application;
@@ -51,7 +52,8 @@ fn connect(shell: &AppHandle<ShellState>) -> Option<HostConnection> {
 	let configuration = ClientConfiguration::in_state_directory(&state_directory);
 	let connection = HostConnection::start(configuration, HostProcess::beside_application(state_directory));
 
-	tokio::spawn(forward(connection.watch(), shell.clone()));
+	tokio::spawn(forward(connection.watch(), shell.clone(), ShellState::show_connection));
+	tokio::spawn(control(connection.client().clone(), shell.clone()));
 
 	return Some(connection);
 }
