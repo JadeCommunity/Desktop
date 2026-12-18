@@ -257,6 +257,24 @@ fn log_continues_a_file_from_an_earlier_run() -> TestResult {
 }
 
 #[test]
+fn lock_is_reported_as_held_only_while_a_host_has_it() -> TestResult {
+	let root = tempfile::tempdir()?;
+	let directory = root.path().join("state");
+
+	assert!(!HostLock::is_held(&directory)?, "a missing directory has no host");
+
+	let lock = HostLock::acquire(&directory)?;
+
+	assert!(HostLock::is_held(&directory)?);
+
+	drop(lock);
+
+	assert!(!HostLock::is_held(&directory)?, "a lock file without a lock has no host");
+
+	return Ok(());
+}
+
+#[test]
 fn lock_is_held_by_one_host_at_a_time() -> TestResult {
 	let root = tempfile::tempdir()?;
 	let directory = root.path().join("state");
