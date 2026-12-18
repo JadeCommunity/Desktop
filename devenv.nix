@@ -7,24 +7,19 @@ let
   inspectSocket = "/tmp/jade-desktop-inspect-${baseNameOf (toString ./.)}.sock";
   # The headless checks of the main screens (T-0020), which desktop:headless and desktop:rune-bump run.
   headlessChecks = [ "cargo" "gc" "test" "--package" "jade-desktop" "--features" "playground" "--test" "headless" ];
-in
-{
-  # The default plugins are WebAssembly components, and they build for this target (D-0032).
-  languages.rust.targets = [ "wasm32-wasip2" ];
 
-  # toString keeps the path of this checkout, so the tasks also run when the Jade workspace imports this file.
-  tasks."desktop:format".exec = ''
-    cargo fmt --check \
-      && cargo fmt --check --manifest-path test-plugins/behavior/Cargo.toml \
-      && cargo fmt --check --manifest-path test-plugins/driver/Cargo.toml \
-      && cargo fmt --check --manifest-path test-plugins/scripted/Cargo.toml \
-      && cargo fmt --check --manifest-path test-plugins/scripted-agent/Cargo.toml
+  # The commands of desktop:format, desktop:lint and desktop:test, which desktop:commit runs too.
+  # A bash task stops at the first command that fails, so each check is on its own line.
+  formatChecks = ''
+    cargo fmt --check
+    cargo fmt --check --manifest-path test-plugins/behavior/Cargo.toml
+    cargo fmt --check --manifest-path test-plugins/driver/Cargo.toml
+    cargo fmt --check --manifest-path test-plugins/scripted/Cargo.toml
+    cargo fmt --check --manifest-path test-plugins/scripted-agent/Cargo.toml
   '';
-  tasks."desktop:format".cwd = toString ./.;
-
   # Without features, so that a normal build has no warning. With all of them, so that the code behind a feature is linted.
   # Each folder of test-plugins is its own workspace, so the first two commands skip them.
-  tasks."desktop:lint".exec = ''
+  lintChecks = ''
     cargo gc clippy --workspace --all-targets -- -D warnings
     cargo gc clippy --workspace --all-targets --all-features -- -D warnings
     cargo gc clippy --manifest-path test-plugins/behavior/Cargo.toml --target wasm32-wasip2 -- -D warnings
@@ -32,14 +27,31 @@ in
     cargo gc clippy --manifest-path test-plugins/scripted/Cargo.toml --target wasm32-wasip2 -- -D warnings
     cargo gc clippy --manifest-path test-plugins/scripted-agent/Cargo.toml -- -D warnings
   '';
+  # All features, so that the tests of the code behind a feature run. They include the tests that run without it.
+  testChecks = "cargo gc test --workspace --all-features";
+in
+{
+  # The default plugins are WebAssembly components, and they build for this target (D-0032).
+  languages.rust.targets = [ "wasm32-wasip2" ];
+
+  # toString keeps the path of this checkout, so the tasks also run when the Jade workspace imports this file.
+  tasks."desktop:format".exec = formatChecks;
+  tasks."desktop:format".cwd = toString ./.;
+
+  tasks."desktop:lint".exec = lintChecks;
   tasks."desktop:lint".cwd = toString ./.;
   # Clippy runs the build script of jade, which embeds the components (D-0084).
   tasks."desktop:lint".after = [ "desktop:plugins" ];
 
-  # All features, so that the tests of the code behind a feature run. They include the tests that run without it.
-  tasks."desktop:test".exec = "cargo gc test --workspace --all-features";
+  tasks."desktop:test".exec = testChecks;
   tasks."desktop:test".cwd = toString ./.;
   tasks."desktop:test".after = [ "desktop:plugins" ];
+
+  # The checks an agent runs before each commit (D-0106). For now they are those of desktop:format, desktop:lint,
+  # desktop:test and desktop:headless, one after another.
+  tasks."desktop:commit".exec = formatChecks + lintChecks + testChecks + "\n" + pkgs.lib.escapeShellArgs headlessChecks;
+  tasks."desktop:commit".cwd = toString ./.;
+  tasks."desktop:commit".after = [ "desktop:plugins" ];
 
   # Compares the shell, the session view, a permission request and the session view with the sidebar hidden with the
   # snapshots in crates/jade-desktop/tests/snapshots, without a display or a GPU (T-0020). desktop:test runs the same
