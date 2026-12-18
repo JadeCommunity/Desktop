@@ -24,7 +24,7 @@ mod transcript;
 
 /// The window: the sidebar and the main area, and over them the overlays that the views open.
 #[must_use]
-pub fn view(state: &ShellState, _context: &mut Cx<ShellState>) -> El {
+pub fn view(state: &ShellState, context: &mut Cx<ShellState>) -> El {
 	let theme = &dark().theme;
 	let mut layer = Vec::new();
 
@@ -33,7 +33,7 @@ pub fn view(state: &ShellState, _context: &mut Cx<ShellState>) -> El {
 		.w_full()
 		.h_full()
 		.fill(theme.colors.background_window)
-		.child(sidebar::sidebar(state, theme))
+		.child(sidebar::sidebar(state, theme, context.titlebar_inset()))
 		.child(
 			el().key("divider")
 				.w(theme.sizes.divider)

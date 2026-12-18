@@ -17,6 +17,7 @@ use super::age;
 use super::application;
 use super::fixtures;
 use super::session_title;
+use super::window_chrome;
 use crate::theme::Theme;
 
 mod accessibility;
@@ -413,6 +414,19 @@ fn shell_profile_starts_after_the_traffic_lights() {
 		same(rect(&runtime, "profile")[0], rect(&runtime, "search")[0]),
 		"without lights, the profile is not in line"
 	);
+}
+
+#[test]
+fn shell_traffic_lights_sit_lower_and_further_right_on_the_row_of_the_profile() {
+	let runtime = runtime_with(fixtures::row());
+	let chrome = window_chrome();
+	let [close, ..] = chrome.traffic_light_rects().expect("the window has traffic lights");
+	let profile = rect(&runtime, "profile");
+
+	// AppKit puts the close button at (10, 7) on macOS 27, as the accessibility API reports it.
+	assert!(close[0] > 10.0 && close[1] > 7.0, "the close button is at {close:?}");
+	assert!(same(close[1] + close[3] / 2.0, profile[1] + profile[3] / 2.0), "the lights are not on the profile's row");
+	assert!(profile[0] >= chrome.titlebar_inset(), "the profile does not follow the lights of the window");
 }
 
 #[test]

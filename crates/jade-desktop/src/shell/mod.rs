@@ -8,6 +8,7 @@
 pub use age::age;
 pub use agent::Agent;
 pub use application::application;
+pub use application::window_chrome;
 pub use asks::Answer;
 pub use asks::AnswerDelivery;
 pub use asks::AskForm;
