@@ -7,6 +7,12 @@ pub struct Sizes {
 	/// The widest a message in the middle of an empty area gets.
 	pub message_width: f32,
 
+	/// The widest a panel in the middle of the main area gets, such as the one that starts a session.
+	pub panel_width: f32,
+
+	/// The height of the header above an open session.
+	pub header_height: f32,
+
 	/// The height of a field or a button in the sidebar, and the side of a square icon button.
 	pub control_height: f32,
 
@@ -32,6 +38,8 @@ impl Sizes {
 		return Self {
 			sidebar_width: 260.0,
 			message_width: 360.0,
+			panel_width: 440.0,
+			header_height: 48.0,
 			control_height: 28.0,
 			session_row_height: 68.0,
 			row_icon: 16.0,

@@ -6,12 +6,15 @@ use jade_client::ClientConfiguration;
 use jade_protocol::location::default_state_directory;
 use rune::AppHandle;
 use tokio::runtime::Builder;
+use tokio::sync::mpsc;
 
 use crate::controller::control;
 use crate::controller::forward;
 use crate::host::HostConnection;
 use crate::host::HostProcess;
 use crate::shell::ConnectionState;
+use crate::shell::Intent;
+use crate::shell::Outbox;
 use crate::shell::ShellState;
 use crate::shell::application;
 
@@ -28,16 +31,17 @@ pub fn run() -> ExitCode {
 		}
 	};
 
-	let application = application();
+	let (outbox, intents) = Outbox::channel();
+	let application = application().with_state(ShellState { outbox, ..ShellState::default() });
 	let _runtime_context = runtime.enter();
-	let _connection = connect(&application.handle());
+	let _connection = connect(&application.handle(), intents);
 
 	application.run();
 
 	return ExitCode::SUCCESS;
 }
 
-fn connect(shell: &AppHandle<ShellState>) -> Option<HostConnection> {
+fn connect(shell: &AppHandle<ShellState>, intents: mpsc::UnboundedReceiver<Intent>) -> Option<HostConnection> {
 	let Some(state_directory) = default_state_directory() else {
 		shell.update(|state, _| {
 			state.connection = ConnectionState::HostDidNotStart {
@@ -53,7 +57,7 @@ fn connect(shell: &AppHandle<ShellState>) -> Option<HostConnection> {
 	let connection = HostConnection::start(configuration, HostProcess::beside_application(state_directory));
 
 	tokio::spawn(forward(connection.watch(), shell.clone(), ShellState::show_connection));
-	tokio::spawn(control(connection.client().clone(), shell.clone()));
+	tokio::spawn(control(connection.client().clone(), intents, shell.clone()));
 
 	return Some(connection);
 }

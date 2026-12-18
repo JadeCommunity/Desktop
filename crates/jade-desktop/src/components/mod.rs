@@ -6,6 +6,7 @@
 //! interface, as the group of the sidebar has.
 
 mod button;
+mod choice_group;
 mod icon_button;
 mod search_field;
 mod sidebar;
@@ -13,6 +14,8 @@ mod sidebar_group;
 mod spinner;
 
 pub use button::Button;
+pub use choice_group::Choice;
+pub use choice_group::ChoiceGroup;
 pub use icon_button::IconButton;
 pub use search_field::SearchField;
 pub use sidebar::Sidebar;

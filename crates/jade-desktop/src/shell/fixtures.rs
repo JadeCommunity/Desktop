@@ -22,6 +22,8 @@ use rune::TextEdit;
 use super::Agent;
 use super::ConnectionState;
 use super::LOCAL_HOST;
+use super::MainView;
+use super::NewSession;
 use super::ShellState;
 
 /// The project of the fixtures.
@@ -330,6 +332,19 @@ pub fn long_list() -> ShellState {
 	}
 
 	return ShellState { projects, ..with_project(sessions) };
+}
+
+/// The view that starts a session, with two projects, Claude Code ready and Pi waiting for a sign-in.
+#[must_use]
+pub fn new_session() -> ShellState {
+	let mut state = row();
+
+	state.projects.push(project("rune"));
+	state.agents[1].state = AgentState::SignInRequired;
+	state.agents[1].hint = Some("Run pi in a terminal and sign in".to_owned());
+	state.main = MainView::NewSession(NewSession::default());
+
+	return state;
 }
 
 /// The long list with a search typed in the field, which keeps the rows whose title or project holds it.

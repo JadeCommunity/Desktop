@@ -1,13 +1,21 @@
 use jade_client::Listing;
+use jade_client::SessionReading;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::Session;
+use jade_protocol::SessionIdentifier;
 use jade_protocol::Timestamp;
 use rune::TextEdit;
 
 use super::Agent;
 use super::ConnectionState;
+use super::Intent;
+use super::MainView;
+use super::NewSessionPhase;
+use super::OpenSession;
+use super::Outbox;
+use super::Reply;
 use super::SessionGroup;
 use super::session_title;
 use super::system_now;
@@ -43,6 +51,12 @@ pub struct ShellState {
 
 	/// The moment the rows measure the time since their last activity from.
 	pub now: Timestamp,
+
+	/// What the main area shows.
+	pub main: MainView,
+
+	/// Where the intents of the person go.
+	pub outbox: Outbox,
 }
 
 impl Default for ShellState {
@@ -57,6 +71,8 @@ impl Default for ShellState {
 			folded: vec![SessionGroup::Settled],
 			search: TextEdit::default(),
 			now: system_now(),
+			main: MainView::Empty,
+			outbox: Outbox::default(),
 		};
 	}
 }
@@ -129,6 +145,59 @@ impl ShellState {
 	/// Takes the agents, as the host's list has them now, and reads the mark of each.
 	pub fn show_agents(&mut self, listing: Listing<jade_protocol::Agent>) {
 		self.agents = listing.entries.into_iter().map(Agent::from).collect();
+	}
+
+	/// The session that the main area shows, if one is open.
+	#[must_use]
+	pub fn open_session(&self) -> Option<&OpenSession> {
+		return match &self.main {
+			MainView::Session(open) => Some(open),
+			MainView::Empty | MainView::NewSession(_) => None,
+		};
+	}
+
+	/// Shows the session in the main area, and asks the controller to follow it. The one way a session opens.
+	pub fn open(&mut self, identifier: SessionIdentifier) {
+		if self.open_session().is_some_and(|open| return open.identifier == identifier) {
+			return;
+		}
+
+		self.main = MainView::Session(Box::new(OpenSession::new(identifier.clone())));
+		self.outbox.send(Intent::Open(identifier));
+	}
+
+	/// Takes the state of the open session, as `jade-client` keeps it now. A reading of a session that is no longer
+	/// open is dropped.
+	pub fn show_reading(&mut self, identifier: &SessionIdentifier, reading: SessionReading) {
+		let MainView::Session(open) = &mut self.main else {
+			return;
+		};
+
+		if open.identifier == *identifier {
+			open.reading = reading;
+		}
+	}
+
+	/// Applies how the host answered an intent.
+	pub fn receive(&mut self, reply: Reply) {
+		match reply {
+			Reply::Opened { session, result } => {
+				let MainView::Session(open) = &mut self.main else {
+					return;
+				};
+
+				if open.identifier == session {
+					open.notice = result.err().map(|refusal| return refusal.words);
+				}
+			}
+			Reply::Created(Ok(session)) => self.created(session),
+			Reply::ProjectAdded(Ok(project)) => self.project_added(project),
+			Reply::Created(Err(refusal)) | Reply::ProjectAdded(Err(refusal)) => {
+				if let MainView::NewSession(new) = &mut self.main {
+					new.phase = NewSessionPhase::Failed(refusal);
+				}
+			}
+		}
 	}
 
 	/// Moves the clock of the rows to `now`, and returns whether the view must draw again.
