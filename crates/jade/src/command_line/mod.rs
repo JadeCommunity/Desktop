@@ -11,11 +11,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 pub use self::error::CommandLineError;
+pub use self::error::HostError;
 pub use self::error::ServeError;
 pub use self::error::StatusError;
 pub use self::report::StatusReport;
 
 mod error;
+mod host;
 mod report;
 mod serve;
 mod status;
