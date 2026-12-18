@@ -8,10 +8,15 @@ use crate::components::Button;
 use crate::components::Choice;
 use crate::components::ChoiceGroup;
 use crate::shell::Agent;
+use crate::shell::FileDialogs;
 use crate::shell::NewSession;
 use crate::shell::NewSessionPhase;
 use crate::shell::ShellState;
 use crate::theme::Theme;
+
+/// Why no panel opens after a press on "Add a folder" in a window that `rune inspect` drives (T-0073).
+const INSPECT_ANSWERS_THE_PICKER: &str = "No folder picker opens while rune inspect drives this window, because \
+                                          RUNE_INSPECT_SOCKET is set. Start Jade without it to pick a folder.";
 
 /// The view that starts a session (D-0045): the projects with a button to add a folder, the agents, and a button that
 /// starts the session. An agent that cannot start a session shows what it needs instead.
@@ -43,6 +48,25 @@ pub fn new_session(state: &ShellState, new: &NewSession, theme: &Theme) -> El {
 		.on_press(|state: &mut ShellState, transaction| state.add_folder(transaction))
 		.build()
 		.key("new-session/add-folder");
+
+	let mut project_column = col()
+		.w_full()
+		.gap(spacing.medium)
+		.items_start()
+		.child(projects)
+		.child(add_folder);
+
+	if new.phase == NewSessionPhase::AddingFolder && state.file_dialogs == FileDialogs::Inspect {
+		project_column = project_column.child(
+			text(INSPECT_ANSWERS_THE_PICKER)
+				.key("new-session/folder-picker")
+				.role("status")
+				.wrap()
+				.align(Align::Start)
+				.font(theme.typography.body)
+				.color(colors.text_secondary),
+		);
+	}
 
 	let agents = ChoiceGroup::new("new-session/agents", "Agent")
 		.choices(state.agents.iter().map(|agent| {
@@ -78,14 +102,7 @@ pub fn new_session(state: &ShellState, new: &NewSession, theme: &Theme) -> El {
 		.gap(spacing.extra_large)
 		.items_start()
 		.child(text("New session").font(theme.typography.heading).color(colors.text_primary))
-		.child(
-			col()
-				.w_full()
-				.gap(spacing.medium)
-				.items_start()
-				.child(projects)
-				.child(add_folder),
-		)
+		.child(project_column)
 		.child(agents);
 
 	if let NewSessionPhase::Failed(refusal) = &new.phase {
