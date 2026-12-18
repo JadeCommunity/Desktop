@@ -1,12 +1,22 @@
-//! The permission request of the open session, without a host: the scenario "Answer" up to the intent that leaves the
-//! window. The intents are read from the outbox.
+//! The permission requests and the questions of the open session, without a host: the scenarios "Answer" and
+//! "Question" up to the intent that leaves the window. The intents are read from the outbox.
 
 use jade_client::AskKey;
 use jade_client::SessionReading;
 use jade_client::SessionStatus;
+use jade_protocol::ChoiceAnswer;
+use jade_protocol::ConfirmationAnswer;
+use jade_protocol::DismissedAnswer;
 use jade_protocol::PermissionOptionIdentifier;
 use jade_protocol::PermissionRequestIdentifier;
+use jade_protocol::QuestionAnswer;
+use jade_protocol::QuestionIdentifier;
+use jade_protocol::QuestionOptionIdentifier;
 use jade_protocol::SessionIdentifier;
+use jade_protocol::TextAnswer;
+use rune::Key;
+use rune::KeyEvent;
+use rune::Mods;
 use rune::Runtime;
 use tokio::sync::mpsc;
 
@@ -159,4 +169,136 @@ fn permission_card_closes_when_the_request_stops_waiting() {
 	runtime.frame(0.0);
 
 	assert!(runtime.find(&key("")).is_none(), "the card of a request that closed still shows");
+}
+
+/// The question that waits in the open session.
+fn asked(runtime: &Runtime<ShellState>) -> QuestionIdentifier {
+	return runtime
+		.state
+		.open_session()
+		.and_then(|open| return open.reading.state.as_ref())
+		.and_then(|state| return state.questions.first())
+		.map(|question| return question.identifier.clone())
+		.expect("a question waits");
+}
+
+fn part(question: &QuestionIdentifier, name: &str) -> String {
+	return ["question/", question.as_str(), "/", name].concat();
+}
+
+fn answered_with(runtime: &Runtime<ShellState>, answer: QuestionAnswer) -> Intent {
+	return Intent::Answer { session: session(runtime), answer: Answer::Question { question: asked(runtime), answer } };
+}
+
+fn picked(options: &[&str]) -> QuestionAnswer {
+	let options = options
+		.iter()
+		.map(|option| return QuestionOptionIdentifier::new(*option))
+		.collect();
+
+	return QuestionAnswer::Choice(ChoiceAnswer { options });
+}
+
+#[test]
+fn question_shows_apart_from_a_permission_request() {
+	let (runtime, _) = window(fixtures::pi_choice_question());
+	let question = asked(&runtime);
+	let tree = tree(&runtime);
+
+	assert!(runtime.find(&["question/", question.as_str()].concat()).is_some(), "the question has no card");
+	assert!(tree.contains("Question: Which colour?"));
+	assert!(!tree.contains("Permission"));
+}
+
+#[test]
+fn question_with_three_options_sends_the_one_picked() {
+	let (mut runtime, mut intents) = window(fixtures::pi_choice_question());
+	let question = asked(&runtime);
+
+	for (option, label) in [("0", "Red"), ("1", "Green"), ("2", "Blue")] {
+		assert!(runtime.find(&part(&question, &["option/", option].concat())).is_some(), "{label} is not offered");
+	}
+
+	sent(&mut intents);
+	click(&mut runtime, &part(&question, "option/1"));
+
+	assert_eq!(sent(&mut intents), [answered_with(&runtime, picked(&["1"]))]);
+	assert!(runtime.find(&part(&question, "sending")).is_some());
+
+	click(&mut runtime, &part(&question, "option/2"));
+
+	assert_eq!(sent(&mut intents), Vec::<Intent>::new(), "a second pick left while the first was on its way");
+}
+
+#[test]
+fn question_with_several_answers_sends_the_ticked_options_in_the_order_of_the_question() {
+	let (mut runtime, mut intents) = window(fixtures::claude_code_multiple_choice());
+	let question = asked(&runtime);
+
+	sent(&mut intents);
+	click(&mut runtime, &part(&question, "option/1"));
+	click(&mut runtime, &part(&question, "answer"));
+
+	assert_eq!(sent(&mut intents), Vec::<Intent>::new(), "an answer with no option ticked left");
+
+	click(&mut runtime, &part(&question, "option/1"));
+	click(&mut runtime, &part(&question, "option/0"));
+	click(&mut runtime, &part(&question, "answer"));
+
+	assert_eq!(sent(&mut intents), [answered_with(&runtime, picked(&["0", "1"]))]);
+}
+
+#[test]
+fn question_yes_or_no_sends_the_confirmation() {
+	let (mut runtime, mut intents) = window(fixtures::pi_confirmation_question());
+	let question = asked(&runtime);
+
+	sent(&mut intents);
+	click(&mut runtime, &part(&question, "no"));
+
+	let declined = QuestionAnswer::Confirmation(ConfirmationAnswer { confirmed: false });
+
+	assert_eq!(sent(&mut intents), [answered_with(&runtime, declined)]);
+}
+
+#[test]
+fn question_with_text_sends_what_the_person_typed() {
+	let (mut runtime, mut intents) = window(fixtures::pi_text_question());
+	let question = asked(&runtime);
+
+	sent(&mut intents);
+	runtime.click(&part(&question, "field"));
+	runtime.key(KeyEvent { key: Key::Text("Ada".to_owned()), mods: Mods::default() });
+	runtime.key(KeyEvent { key: Key::Enter, mods: Mods::default() });
+	runtime.frame(0.0);
+
+	let text = QuestionAnswer::Text(TextAnswer { text: "Ada".to_owned() });
+
+	assert_eq!(sent(&mut intents), [answered_with(&runtime, text)]);
+}
+
+#[test]
+fn question_with_several_lines_starts_with_the_text_of_the_agent() {
+	let (mut runtime, mut intents) = window(fixtures::pi_editor_question());
+	let question = asked(&runtime);
+
+	sent(&mut intents);
+	click(&mut runtime, &part(&question, "answer"));
+
+	let text = QuestionAnswer::Text(TextAnswer { text: "First line\nSecond line".to_owned() });
+
+	assert_eq!(sent(&mut intents), [answered_with(&runtime, text)]);
+}
+
+#[test]
+fn question_skip_tells_the_agent_that_the_person_dismissed_it() {
+	for fixture in [fixtures::pi_choice_question, fixtures::pi_confirmation_question, fixtures::pi_text_question] {
+		let (mut runtime, mut intents) = window(fixture());
+		let question = asked(&runtime);
+
+		sent(&mut intents);
+		click(&mut runtime, &part(&question, "skip"));
+
+		assert_eq!(sent(&mut intents), [answered_with(&runtime, QuestionAnswer::Dismissed(DismissedAnswer {}))]);
+	}
 }

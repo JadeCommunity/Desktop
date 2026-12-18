@@ -17,6 +17,8 @@ use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::ProtocolVersion;
 use jade_protocol::Question;
+use jade_protocol::QuestionInput;
+use jade_protocol::QuestionOptionIdentifier;
 use jade_protocol::QuestionStatus;
 use jade_protocol::Session;
 use jade_protocol::SessionIdentifier;
@@ -402,6 +404,23 @@ pub fn recorded(recording: &str) -> SessionSnapshot {
 	return serde_json::from_str(recording).expect("a recording of jade-client holds the state of a session");
 }
 
+/// The state of a real session of Pi whose extension asked a choice of three colours, a confirmation, a name and notes
+/// of several lines.
+pub const PI_EXTENSION_DIALOGS: &str =
+	include_str!("../../../jade-client/src/session/tests/recordings/pi-extension-dialogs.expected.json");
+
+/// The updates of [`PI_EXTENSION_DIALOGS`], with each question while it waited.
+pub const PI_EXTENSION_DIALOGS_UPDATES: &str =
+	include_str!("../../../jade-client/src/session/tests/recordings/pi-extension-dialogs.jsonl");
+
+/// The state of a real session of Claude Code that asked which of two colours the person prefers.
+pub const CLAUDE_CODE_QUESTION: &str =
+	include_str!("../../../jade-client/src/session/tests/recordings/claude-code-question.expected.json");
+
+/// The updates of [`CLAUDE_CODE_QUESTION`], with its question while it waited.
+pub const CLAUDE_CODE_QUESTION_UPDATES: &str =
+	include_str!("../../../jade-client/src/session/tests/recordings/claude-code-question.jsonl");
+
 /// The asks of a recording of `jade-client` while they waited, in the order the agent asked them.
 ///
 /// # Panics
@@ -491,6 +510,79 @@ pub fn permission_request() -> SessionSnapshot {
 #[must_use]
 pub fn claude_code_permission_request() -> ShellState {
 	return open(permission_request());
+}
+
+/// Pi's session of [`PI_EXTENSION_DIALOGS`] while the question at `index` waits: 0 is the choice of a colour, 1 the
+/// confirmation, 2 the name and 3 the notes.
+#[must_use]
+pub fn pi_dialog(index: usize) -> SessionSnapshot {
+	let question = recorded_asks(PI_EXTENSION_DIALOGS_UPDATES).into_iter().nth(index);
+
+	return waiting_on(recorded(PI_EXTENSION_DIALOGS), question);
+}
+
+/// The session of [`pi_dialog`], open.
+#[must_use]
+pub fn pi_question(index: usize) -> ShellState {
+	return open(pi_dialog(index));
+}
+
+/// Pi asks which of three colours the person wants.
+#[must_use]
+pub fn pi_choice_question() -> ShellState {
+	return pi_question(0);
+}
+
+/// Pi asks whether to keep going.
+#[must_use]
+pub fn pi_confirmation_question() -> ShellState {
+	return pi_question(1);
+}
+
+/// Pi asks for a name, with a hint in the empty field.
+#[must_use]
+pub fn pi_text_question() -> ShellState {
+	return pi_question(2);
+}
+
+/// Pi asks for notes of several lines, and gives the text that the field starts with.
+#[must_use]
+pub fn pi_editor_question() -> ShellState {
+	return pi_question(3);
+}
+
+/// Claude Code's session of [`CLAUDE_CODE_QUESTION`] while its question waits.
+#[must_use]
+pub fn question() -> SessionSnapshot {
+	return waiting_on(recorded(CLAUDE_CODE_QUESTION), recorded_asks(CLAUDE_CODE_QUESTION_UPDATES));
+}
+
+/// The session of [`question`], open.
+#[must_use]
+pub fn claude_code_question() -> ShellState {
+	return open(question());
+}
+
+/// The session of [`question`], with a question that takes several of its options, as Claude Code asks with
+/// `multiSelect`, open, and Blue ticked.
+#[must_use]
+pub fn claude_code_multiple_choice() -> ShellState {
+	let mut snapshot = question();
+
+	for question in &mut snapshot.questions {
+		if let QuestionInput::Choice(choice) = &mut question.input {
+			choice.multiple = true;
+		}
+	}
+
+	let asked = snapshot.questions.first().map(|question| return question.identifier.clone());
+	let mut state = open(snapshot);
+
+	if let Some(asked) = asked {
+		state.toggle_pick(&asked, &QuestionOptionIdentifier::new("1"));
+	}
+
+	return state;
 }
 
 /// The shell with `snapshot` open in the main area, as the controller shows it, in a project named jade.

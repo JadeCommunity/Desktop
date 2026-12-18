@@ -5,6 +5,8 @@ use jade_protocol::method::PermissionAnswer;
 use jade_protocol::method::PermissionAnswerParameters;
 use jade_protocol::method::ProjectAdd;
 use jade_protocol::method::ProjectAddParameters;
+use jade_protocol::method::QuestionAnswer;
+use jade_protocol::method::QuestionAnswerParameters;
 use jade_protocol::method::SessionCancel;
 use jade_protocol::method::SessionCreate;
 use jade_protocol::method::SessionCreateParameters;
@@ -87,6 +89,11 @@ pub async fn answer(client: Client, shell: AppHandle<ShellState>, intent: Intent
 					let parameters = PermissionAnswerParameters { session: session.clone(), request, option };
 
 					client.request::<PermissionAnswer>(&parameters).await.map_err(refusal)
+				}
+				Answer::Question { question, answer } => {
+					let parameters = QuestionAnswerParameters { session: session.clone(), question, answer };
+
+					client.request::<QuestionAnswer>(&parameters).await.map_err(refusal)
 				}
 			};
 

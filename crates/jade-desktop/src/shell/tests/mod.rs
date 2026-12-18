@@ -92,6 +92,9 @@ fn every_fixture() -> Vec<(&'static str, ShellState)> {
 		("idle_session", fixtures::idle_session()),
 		("waiting_for_person", fixtures::waiting_for_person()),
 		("claude_code_permission_request", fixtures::claude_code_permission_request()),
+		("pi_choice_question", fixtures::pi_choice_question()),
+		("pi_text_question", fixtures::pi_text_question()),
+		("claude_code_multiple_choice", fixtures::claude_code_multiple_choice()),
 		("connecting", fixtures::connecting()),
 		("reconnecting", fixtures::reconnecting()),
 		("version_not_supported", fixtures::version_not_supported()),
@@ -680,6 +683,7 @@ fn shell_components_use_no_colour_literal() {
 /// Every file of Jade's components, which the views call in place of rune-kit (D-0093).
 const COMPONENT_SOURCES: &[(&str, &str)] = &[
 	("components/button.rs", include_str!("../../components/button.rs")),
+	("components/checkbox.rs", include_str!("../../components/checkbox.rs")),
 	("components/choice_group.rs", include_str!("../../components/choice_group.rs")),
 	("components/completion_list.rs", include_str!("../../components/completion_list.rs")),
 	("components/confirmation.rs", include_str!("../../components/confirmation.rs")),
