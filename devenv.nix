@@ -105,8 +105,6 @@ in
   tasks."desktop:rune-bump".cwd = toString ./.;
   tasks."desktop:rune-bump".after = [ "desktop:plugins" ];
   tasks."desktop:rune-bump".exec = ''
-    import { Glob } from "bun";
-
     const repositoryUrl = "https://github.com/anomalyco/rune";
 
     function fail(message: string): never {
@@ -169,9 +167,7 @@ in
     run(["cargo", "update", "--package", "rune", "--package", "rune-kit"], "cargo update failed");
     run(["cargo", "gc", "build", "--workspace"], "build failed at revision " + revision);
 
-    if (new Glob("crates/*/tests/headless{.rs,}").scanSync(".").next().done === false) {
-      run(["cargo", "gc", "test", "--workspace", "--test", "headless"], "headless checks failed at revision " + revision);
-    }
+    run(${builtins.toJSON headlessChecks}, "headless checks failed at revision " + revision + ". The failures name the screens that changed.");
 
     console.log("rune-bump: Rune is pinned at " + revision + " (Rust " + required + ")");
   '';
