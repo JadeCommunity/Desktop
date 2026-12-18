@@ -3,8 +3,15 @@ use crate::Topic;
 
 #[test]
 fn topic_names_read_back_as_the_same_topic() {
-	let topics = [Topic::Session(SessionIdentifier::new("01JADE")), Topic::Index, Topic::Agents, Topic::Projects];
-	let names = ["session/01JADE", "index", "agents", "projects"];
+	let topics = [
+		Topic::Session(SessionIdentifier::new("01JADE")),
+		Topic::Index,
+		Topic::Agents,
+		Topic::Projects,
+		Topic::Settings,
+	];
+
+	let names = ["session/01JADE", "index", "agents", "projects", "settings"];
 
 	for (topic, name) in topics.into_iter().zip(names) {
 		assert_eq!(topic.to_string(), name);

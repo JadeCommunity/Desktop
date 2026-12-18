@@ -7,6 +7,7 @@ use crate::MessageChunk;
 use crate::MessageUpdate;
 use crate::PermissionRequestUpdate;
 use crate::PlanUpdate;
+use crate::PluginSettings;
 use crate::Project;
 use crate::ProjectIdentifier;
 use crate::QuestionUpdate;
@@ -62,13 +63,21 @@ pub struct ProjectsSnapshot {
 	pub projects: Vec<Project>,
 }
 
+/// The update of kind `settings/snapshot`: the settings of every plugin,
+/// which replace the list the client had.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsSnapshot {
+	pub plugins: Vec<PluginSettings>,
+}
+
 open_union! {
 	/// One update of a topic, the payload of `subscription/update` (D-0083).
 	///
 	/// One type covers every topic, and the member `kind` says what the update
 	/// is. A kind starts with the topic it travels on: `session/` for the
-	/// topic `session/<identifier>`, then `index/`, `agents/` and
-	/// `projects/`.
+	/// topic `session/<identifier>`, then `index/`, `agents/`, `projects/`
+	/// and `settings/`.
 	///
 	/// An update of a kind that this version does not know decodes to
 	/// `Unknown` and keeps its members (D-0071).
@@ -138,5 +147,12 @@ open_union! {
 
 		/// Every project.
 		ProjectsSnapshot(ProjectsSnapshot) = "projects/snapshot",
+
+		/// The settings of a plugin changed. They replace the settings of the
+		/// plugin with the same identifier whole.
+		SettingsPlugin(PluginSettings) = "settings/plugin",
+
+		/// The settings of every plugin.
+		SettingsSnapshot(SettingsSnapshot) = "settings/snapshot",
 	}
 }

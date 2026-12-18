@@ -6,7 +6,11 @@ use crate::AgentSessionIdentifier;
 use crate::AgentState;
 use crate::AgentsSnapshot;
 use crate::Answerer;
+use crate::ArgumentsSettingControl;
+use crate::ArgumentsSettingValue;
 use crate::BooleanControl;
+use crate::BooleanSettingControl;
+use crate::BooleanSettingValue;
 use crate::BooleanValue;
 use crate::ChoiceAnswer;
 use crate::ChoiceInput;
@@ -27,10 +31,14 @@ use crate::DiffUpdate;
 use crate::DismissedAnswer;
 use crate::Icon;
 use crate::IndexSnapshot;
+use crate::IntegerSettingControl;
+use crate::IntegerSettingValue;
 use crate::MessageChunk;
 use crate::MessageIdentifier;
 use crate::MessageRole;
 use crate::MessageUpdate;
+use crate::NumberSettingControl;
+use crate::NumberSettingValue;
 use crate::PermissionOption;
 use crate::PermissionOptionIdentifier;
 use crate::PermissionOptionKind;
@@ -45,6 +53,7 @@ use crate::PlanEntryPriority;
 use crate::PlanEntryStatus;
 use crate::PlanUpdate;
 use crate::PluginIdentifier;
+use crate::PluginSettings;
 use crate::Project;
 use crate::ProjectIdentifier;
 use crate::ProjectRemoved;
@@ -67,6 +76,12 @@ use crate::SessionIdentifier;
 use crate::SessionRemoved;
 use crate::SessionSnapshot;
 use crate::SessionState;
+use crate::Setting;
+use crate::SettingChoice;
+use crate::SettingControl;
+use crate::SettingSource;
+use crate::SettingValue;
+use crate::SettingsSnapshot;
 use crate::SlashCommand;
 use crate::SlashCommandsUpdate;
 use crate::StopReason;
@@ -74,6 +89,8 @@ use crate::SvgIcon;
 use crate::TextAnswer;
 use crate::TextContent;
 use crate::TextInput;
+use crate::TextSettingControl;
+use crate::TextSettingValue;
 use crate::Timestamp;
 use crate::ToolCall;
 use crate::ToolCallCategory;
@@ -90,8 +107,11 @@ use crate::UnknownVariant;
 use crate::Update;
 use crate::Usage;
 use crate::UsageUpdate;
+use crate::VariablesSettingControl;
+use crate::VariablesSettingValue;
 use serde_json::Map;
 use serde_json::json;
+use std::collections::BTreeMap;
 
 pub fn session_identifier() -> SessionIdentifier {
 	return SessionIdentifier::new("01JADE0SESSION");
@@ -518,6 +538,82 @@ pub fn project() -> Project {
 	};
 }
 
+/// The settings of a plugin: one setting of each control, with every source,
+/// and a control and a source that this version does not know.
+pub fn plugin_settings() -> PluginSettings {
+	let controls = [
+		SettingControl::Text(TextSettingControl {
+			value: "safe".to_owned(),
+			default: "fast".to_owned(),
+			choices: vec![
+				SettingChoice { value: "fast".to_owned(), label: "Fast".to_owned() },
+				SettingChoice { value: "safe".to_owned(), label: "Safe".to_owned() },
+			],
+		}),
+		SettingControl::Text(TextSettingControl {
+			value: "/opt/pi/bin/pi".to_owned(),
+			default: "pi".to_owned(),
+			choices: Vec::new(),
+		}),
+		SettingControl::Number(NumberSettingControl { value: 0.5, default: 1.0, minimum: Some(0.0), maximum: None }),
+		SettingControl::Integer(IntegerSettingControl { value: 3, default: 1, minimum: Some(1), maximum: Some(10) }),
+		SettingControl::Boolean(BooleanSettingControl { value: true, default: false }),
+		SettingControl::Arguments(ArgumentsSettingControl { value: vec!["--verbose".to_owned()] }),
+		SettingControl::Variables(VariablesSettingControl {
+			value: BTreeMap::from([("JADE_PROOF".to_owned(), "1".to_owned())]),
+		}),
+		SettingControl::Unknown(unknown_variant("colour")),
+	];
+
+	let sources = [
+		SettingSource::Default,
+		SettingSource::Profile,
+		SettingSource::File,
+		SettingSource::Unknown("project".to_owned()),
+	];
+
+	let settings = controls
+		.into_iter()
+		.zip(sources.into_iter().cycle())
+		.enumerate()
+		.map(|(index, (control, source))| {
+			let file = source == SettingSource::File;
+
+			return Setting {
+				key: format!("setting-{index}"),
+				title: "Mode".to_owned(),
+				description: file.then(|| "How the agent works.".to_owned()),
+				source,
+				control,
+				problem: file.then(|| "expected a text, found a integer".to_owned()),
+			};
+		})
+		.collect();
+
+	return PluginSettings {
+		plugin: PluginIdentifier::new("pi"),
+		version: "0.1.0".to_owned(),
+		built_in: true,
+		settings,
+	};
+}
+
+/// One value of each type of setting, and one of a type this version does not
+/// know.
+pub fn setting_values() -> Vec<SettingValue> {
+	return vec![
+		SettingValue::Text(TextSettingValue { value: "safe".to_owned() }),
+		SettingValue::Number(NumberSettingValue { value: 0.5 }),
+		SettingValue::Integer(IntegerSettingValue { value: 3 }),
+		SettingValue::Boolean(BooleanSettingValue { value: true }),
+		SettingValue::Arguments(ArgumentsSettingValue { value: vec!["--verbose".to_owned()] }),
+		SettingValue::Variables(VariablesSettingValue {
+			value: BTreeMap::from([("JADE_PROOF".to_owned(), "1".to_owned())]),
+		}),
+		SettingValue::Unknown(unknown_variant("colour")),
+	];
+}
+
 pub fn session_snapshot() -> SessionSnapshot {
 	let mut transcript = vec![TranscriptEntry::Message(message())];
 	transcript.extend(tool_calls().into_iter().map(TranscriptEntry::ToolCall));
@@ -694,6 +790,8 @@ pub fn updates() -> Vec<Update> {
 		Update::Project(Project { folder_exists: false, ..project() }),
 		Update::ProjectRemoved(ProjectRemoved { project: project().identifier }),
 		Update::ProjectsSnapshot(ProjectsSnapshot { projects: vec![project()] }),
+		Update::SettingsPlugin(plugin_settings()),
+		Update::SettingsSnapshot(SettingsSnapshot { plugins: vec![plugin_settings()] }),
 		Update::Unknown(unknown_variant("session/terminal")),
 	]);
 

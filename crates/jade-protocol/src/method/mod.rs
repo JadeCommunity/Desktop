@@ -62,6 +62,11 @@ pub use self::session::SessionSetConfigurationOptionError;
 pub use self::session::SessionSetConfigurationOptionParameters;
 pub use self::session::SessionSettle;
 pub use self::session::SessionSettleError;
+pub use self::setting::SettingList;
+pub use self::setting::SettingListResult;
+pub use self::setting::SettingSet;
+pub use self::setting::SettingSetError;
+pub use self::setting::SettingSetParameters;
 pub use self::socket::Initialize;
 pub use self::socket::Subscribe;
 pub use self::socket::SubscribeError;
@@ -80,6 +85,7 @@ mod error;
 mod host;
 mod project;
 mod session;
+mod setting;
 mod socket;
 
 /// A method of the host protocol: its name and the types of its request,

@@ -11,6 +11,7 @@ use crate::PermissionAnswerError;
 use crate::PermissionOptionIdentifier;
 use crate::PermissionRequestIdentifier;
 use crate::PermissionRequestStatus;
+use crate::PluginIdentifier;
 use crate::ProjectAddError;
 use crate::ProjectIdentifier;
 use crate::ProjectRemoveError;
@@ -27,6 +28,7 @@ use crate::SessionOpenError;
 use crate::SessionPromptError;
 use crate::SessionSetConfigurationOptionError;
 use crate::SessionSettleError;
+use crate::SettingSetError;
 use crate::SubscribeError;
 use crate::VersionRange;
 use crate::error_code;
@@ -232,6 +234,27 @@ fn every_error_of_the_answer_methods_comes_back_the_same() -> TestResult {
 		(QuestionAnswerError::from(question_not_found), error_code::QUESTION_NOT_FOUND, "questionNotFound"),
 		(QuestionAnswerError::from(question_not_pending), error_code::QUESTION_NOT_PENDING, "questionNotPending"),
 		(QuestionAnswerError::from(answer_invalid), error_code::ANSWER_INVALID, "answerInvalid"),
+	])?;
+
+	return Ok(());
+}
+
+#[test]
+fn every_error_of_the_setting_methods_comes_back_the_same() -> TestResult {
+	let plugin = || return PluginIdentifier::new("pi");
+	let key = || return "arguments".to_owned();
+
+	let plugin_not_found = reason::PluginNotFound { plugin: plugin() };
+	let setting_not_found = reason::SettingNotFound { plugin: plugin(), key: key() };
+	let set_in_file = reason::SettingSetInFile { plugin: plugin(), key: key() };
+	let problem = "expected a list of texts, found a integer".to_owned();
+	let value_invalid = reason::SettingValueInvalid { plugin: plugin(), key: key(), problem };
+
+	assert_errors_round_trip(vec![
+		(SettingSetError::from(plugin_not_found), error_code::PLUGIN_NOT_FOUND, "pluginNotFound"),
+		(SettingSetError::from(setting_not_found), error_code::SETTING_NOT_FOUND, "settingNotFound"),
+		(SettingSetError::from(set_in_file), error_code::SETTING_SET_IN_FILE, "settingSetInFile"),
+		(SettingSetError::from(value_invalid), error_code::SETTING_VALUE_INVALID, "settingValueInvalid"),
 	])?;
 
 	return Ok(());

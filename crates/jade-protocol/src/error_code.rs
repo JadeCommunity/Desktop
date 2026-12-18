@@ -91,3 +91,15 @@ pub const QUESTION_NOT_PENDING: i64 = -32025;
 
 /// The answer does not fit the question.
 pub const ANSWER_INVALID: i64 = -32026;
+
+/// No loaded plugin has the identifier.
+pub const PLUGIN_NOT_FOUND: i64 = -32027;
+
+/// The plugin has no setting with the key.
+pub const SETTING_NOT_FOUND: i64 = -32028;
+
+/// The configuration file sets the setting, so a client cannot change it.
+pub const SETTING_SET_IN_FILE: i64 = -32029;
+
+/// The value does not fit the setting.
+pub const SETTING_VALUE_INVALID: i64 = -32030;

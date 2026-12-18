@@ -48,6 +48,11 @@ use crate::SessionPromptParameters;
 use crate::SessionPromptResult;
 use crate::SessionSetConfigurationOptionParameters;
 use crate::SessionState;
+use crate::SettingControl;
+use crate::SettingListResult;
+use crate::SettingSetParameters;
+use crate::SettingSource;
+use crate::SettingValue;
 use crate::StopReason;
 use crate::SubscriptionIdentifier;
 use crate::SubscriptionUpdate;
@@ -117,6 +122,11 @@ fn the_samples_hold_every_variant_of_every_union() {
 	);
 
 	assert_covers(agents.iter().filter_map(|agent| agent.icon.as_ref()).map(Icon::tag), Icon::KNOWN);
+
+	let settings = samples::plugin_settings().settings;
+
+	assert_covers(settings.iter().map(|setting| setting.control.tag()), SettingControl::KNOWN);
+	assert_covers(samples::setting_values().iter().map(SettingValue::tag), SettingValue::KNOWN);
 }
 
 #[test]
@@ -141,6 +151,10 @@ fn the_samples_hold_every_value_of_the_string_enums_of_the_model() {
 	assert_covers(requests[0].options.iter().map(|option| option.kind.as_str()), PermissionOptionKind::KNOWN);
 	assert_covers(questions.iter().map(|question| question.status.as_str()), QuestionStatus::KNOWN);
 	assert_covers(stop_reasons.iter().map(StopReason::as_str), StopReason::KNOWN);
+
+	let settings = samples::plugin_settings().settings;
+
+	assert_covers(settings.iter().map(|setting| setting.source.as_str()), SettingSource::KNOWN);
 }
 
 #[test]
@@ -155,6 +169,7 @@ fn every_value_of_every_string_enum_comes_back_the_same() -> TestResult {
 	assert_string_enum_round_trip::<QuestionStatus>(QuestionStatus::KNOWN)?;
 	assert_string_enum_round_trip::<SessionDeleteOutcome>(SessionDeleteOutcome::KNOWN)?;
 	assert_string_enum_round_trip::<SessionState>(SessionState::KNOWN)?;
+	assert_string_enum_round_trip::<SettingSource>(SettingSource::KNOWN)?;
 	assert_string_enum_round_trip::<StopReason>(StopReason::KNOWN)?;
 	assert_string_enum_round_trip::<ToolCallCategory>(ToolCallCategory::KNOWN)?;
 	assert_string_enum_round_trip::<ToolCallStatus>(ToolCallStatus::KNOWN)?;
@@ -225,6 +240,15 @@ fn the_parameters_and_results_of_every_method_come_back_the_same() -> TestResult
 		let question = QuestionIdentifier::new("question-0");
 
 		assert_round_trip(&QuestionAnswerParameters { session: session(), question, answer })?;
+	}
+
+	assert_round_trip(&SettingListResult { plugins: vec![samples::plugin_settings()], sequence: 4 })?;
+	assert_round_trip(&samples::plugin_settings())?;
+
+	for value in samples::setting_values().into_iter().map(Some).chain([None]) {
+		let plugin = PluginIdentifier::new("pi");
+
+		assert_round_trip(&SettingSetParameters { plugin, key: "arguments".to_owned(), value })?;
 	}
 
 	return Ok(());

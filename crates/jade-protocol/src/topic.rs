@@ -16,12 +16,15 @@ pub const AGENTS_TOPIC: &str = "agents";
 /// The name of the topic of the projects.
 pub const PROJECTS_TOPIC: &str = "projects";
 
+/// The name of the topic of the plugin settings.
+pub const SETTINGS_TOPIC: &str = "settings";
+
 /// A topic that a client subscribes to (D-0083). Its name is what
 /// `subscribe` takes.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Topic {
-	/// `session/<identifier>`: the updates of one session, and its snapshot,
-	/// with Jade's identifier of the session.
+	/// `session/<identifier>`: the updates of one session and its snapshot, with
+	/// Jade's identifier of the session.
 	Session(SessionIdentifier),
 
 	/// `index`: a session entered the index, changed state or left it.
@@ -32,6 +35,9 @@ pub enum Topic {
 
 	/// `projects`: the list of projects.
 	Projects,
+
+	/// `settings`: the settings of the plugins.
+	Settings,
 }
 
 impl fmt::Display for Topic {
@@ -41,6 +47,7 @@ impl fmt::Display for Topic {
 			Self::Index => formatter.write_str(INDEX_TOPIC),
 			Self::Agents => formatter.write_str(AGENTS_TOPIC),
 			Self::Projects => formatter.write_str(PROJECTS_TOPIC),
+			Self::Settings => formatter.write_str(SETTINGS_TOPIC),
 		};
 	}
 }
@@ -60,6 +67,7 @@ impl FromStr for Topic {
 			INDEX_TOPIC => Ok(Self::Index),
 			AGENTS_TOPIC => Ok(Self::Agents),
 			PROJECTS_TOPIC => Ok(Self::Projects),
+			SETTINGS_TOPIC => Ok(Self::Settings),
 			_ => name
 				.strip_prefix(SESSION_TOPIC_PREFIX)
 				.filter(|identifier| !identifier.is_empty())
