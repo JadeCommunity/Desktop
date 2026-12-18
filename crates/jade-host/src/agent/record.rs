@@ -24,6 +24,7 @@ use jade_protocol::SessionSetConfigurationOptionError;
 use jade_protocol::SessionState;
 use jade_protocol::StopReason;
 use jade_protocol::TurnState;
+use jade_protocol::TurnTimes;
 use jade_protocol::TurnUpdate;
 use jade_protocol::Update;
 use jade_protocol::method::reason::ConfigurationOptionNotFound;
@@ -192,13 +193,16 @@ impl SessionRecord {
 		return message;
 	}
 
-	/// A turn starts. A settled session becomes active again.
-	pub(super) fn start_turn(&self) {
+	/// A turn starts with the person's message `prompt`. A settled session
+	/// becomes active again.
+	pub(super) fn start_turn(&self, prompt: &MessageIdentifier) {
 		let mut state = self.lock();
 
 		state.settle_after_turn = false;
 
-		self.publish_turn(&mut state, TurnState::Running, None);
+		let times = TurnTimes { prompt: prompt.clone(), started_at: now(), ended_at: None };
+
+		self.publish_turn(&mut state, TurnState::Running, None, Some(times));
 		self.change_state(&mut state, SessionState::Working);
 		drop(state);
 	}
@@ -206,11 +210,23 @@ impl SessionRecord {
 	/// The turn ends, with the reason the agent or the host gave. The asks
 	/// that still wait can no longer be answered. A session that the person
 	/// settled during the turn settles now.
+	///
+	/// Only a turn that runs gets its end time, so a driver that ends a turn
+	/// again keeps the first end.
 	pub(super) fn end_turn(&self, reason: Option<StopReason>) {
 		let mut state = self.lock();
 
+		let content = state.cache.content();
+		let mut times = content.extras().turn_times.last().cloned();
+
+		if content.turn().state != TurnState::Idle
+			&& let Some(times) = &mut times
+		{
+			times.ended_at = Some(now());
+		}
+
 		self.cancel_pending(&mut state);
-		self.publish_turn(&mut state, TurnState::Idle, reason);
+		self.publish_turn(&mut state, TurnState::Idle, reason, times);
 		self.sync_waiting(&mut state);
 
 		let session_state = state_after_turn(std::mem::take(&mut state.settle_after_turn));
@@ -361,7 +377,9 @@ impl SessionRecord {
 		};
 
 		if let Some(turn) = turn {
-			self.publish_turn(state, turn, None);
+			let times = content.extras().turn_times.last().cloned();
+
+			self.publish_turn(state, turn, None, times);
 		}
 
 		if state.cache.details().waiting_for_person != waiting {
@@ -382,12 +400,18 @@ impl SessionRecord {
 		}
 	}
 
-	fn publish_turn(&self, state: &mut RecordState, turn: TurnState, reason: Option<StopReason>) {
+	fn publish_turn(
+		&self,
+		state: &mut RecordState,
+		turn: TurnState,
+		reason: Option<StopReason>,
+		times: Option<TurnTimes>,
+	) {
 		state.cache.publish(&Update::SessionTurn(TurnUpdate {
 			session: self.identifier.clone(),
 			state: turn,
 			stop_reason: reason,
-			times: None,
+			times,
 		}));
 	}
 

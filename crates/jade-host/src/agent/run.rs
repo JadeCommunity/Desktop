@@ -334,7 +334,7 @@ impl Run {
 		}
 
 		let message = self.record.add_prompt(&prompt);
-		self.record.start_turn();
+		self.record.start_turn(&message);
 
 		let _ = reply.send(Ok(message));
 
