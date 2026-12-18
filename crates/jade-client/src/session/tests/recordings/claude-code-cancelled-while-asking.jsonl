@@ -10,15 +10,16 @@
 {"payload":{"kind":"session/permissionRequest","options":[{"identifier":"allow","kind":"allowOnce","name":"Allow"},{"identifier":"reject","kind":"rejectOnce","name":"Reject"}],"request":"00000000-0000-4000-8000-000000000023","session":"session-1","status":"pending","title":"Run touch marker.txt","toolCall":"toolu_01"},"sequence":10}
 {"payload":{"kind":"session/turn","session":"session-1","state":"waitingForAnswer"},"sequence":11}
 {"payload":{"kind":"session/details","session":"session-1","updatedAt":1781000002000,"waitingForPerson":true},"sequence":12}
-{"payload":{"kind":"session/permissionRequest","options":[{"identifier":"allow","kind":"allowOnce","name":"Allow"},{"identifier":"reject","kind":"rejectOnce","name":"Reject"}],"request":"00000000-0000-4000-8000-000000000023","session":"session-1","status":"cancelled","title":"Run touch marker.txt","toolCall":"toolu_01"},"sequence":13}
-{"payload":{"kind":"session/details","session":"session-1","waitingForPerson":false},"sequence":14}
-{"payload":{"kind":"session/turn","session":"session-1","state":"idle","stopReason":"cancelled"},"sequence":15}
-{"payload":{"kind":"session/details","session":"session-1","state":"active","updatedAt":1781000003000},"sequence":16}
-{"payload":{"content":[{"text":"Say the word hello and nothing else.","type":"text"}],"kind":"session/message","message":"prompt-2","role":"user","session":"session-1"},"sequence":17}
-{"payload":{"kind":"session/turn","session":"session-1","state":"running"},"sequence":18}
-{"payload":{"kind":"session/details","session":"session-1","state":"working","updatedAt":1781000004000},"sequence":19}
-{"payload":{"content":{"text":"hello","type":"text"},"kind":"session/messageChunk","message":"msg_02","role":"assistant","session":"session-1"},"sequence":20}
-{"payload":{"content":[{"text":"hello","type":"text"}],"kind":"session/message","message":"msg_02","role":"assistant","session":"session-1"},"sequence":21}
-{"payload":{"kind":"session/usage","session":"session-1","usage":{"contextWindow":1000000,"cost":{"amount":0.01,"currency":"USD"},"usedTokens":19557}},"sequence":22}
-{"payload":{"kind":"session/turn","session":"session-1","state":"idle","stopReason":"turnEnded"},"sequence":23}
-{"payload":{"kind":"session/details","session":"session-1","state":"active","updatedAt":1781000005000},"sequence":24}
+{"payload":{"kind":"session/toolCall","session":"session-1","status":"cancelled","toolCall":"toolu_01"},"sequence":13}
+{"payload":{"kind":"session/permissionRequest","options":[{"identifier":"allow","kind":"allowOnce","name":"Allow"},{"identifier":"reject","kind":"rejectOnce","name":"Reject"}],"request":"00000000-0000-4000-8000-000000000023","session":"session-1","status":"cancelled","title":"Run touch marker.txt","toolCall":"toolu_01"},"sequence":14}
+{"payload":{"kind":"session/details","session":"session-1","waitingForPerson":false},"sequence":15}
+{"payload":{"kind":"session/turn","session":"session-1","state":"idle","stopReason":"cancelled"},"sequence":16}
+{"payload":{"kind":"session/details","session":"session-1","state":"active","updatedAt":1781000003000},"sequence":17}
+{"payload":{"content":[{"text":"Say the word hello and nothing else.","type":"text"}],"kind":"session/message","message":"prompt-2","role":"user","session":"session-1"},"sequence":18}
+{"payload":{"kind":"session/turn","session":"session-1","state":"running"},"sequence":19}
+{"payload":{"kind":"session/details","session":"session-1","state":"working","updatedAt":1781000004000},"sequence":20}
+{"payload":{"content":{"text":"hello","type":"text"},"kind":"session/messageChunk","message":"msg_02","role":"assistant","session":"session-1"},"sequence":21}
+{"payload":{"content":[{"text":"hello","type":"text"}],"kind":"session/message","message":"msg_02","role":"assistant","session":"session-1"},"sequence":22}
+{"payload":{"kind":"session/usage","session":"session-1","usage":{"contextWindow":1000000,"cost":{"amount":0.01,"currency":"USD"},"usedTokens":19557}},"sequence":23}
+{"payload":{"kind":"session/turn","session":"session-1","state":"idle","stopReason":"turnEnded"},"sequence":24}
+{"payload":{"kind":"session/details","session":"session-1","state":"active","updatedAt":1781000005000},"sequence":25}

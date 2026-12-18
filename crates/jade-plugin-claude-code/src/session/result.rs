@@ -17,9 +17,7 @@ impl Session {
 			return Vec::new();
 		}
 
-		self.close_turn();
-
-		let mut actions = Vec::new();
+		let mut actions = self.close_turn();
 
 		if let Some(usage) = self.usage(frame) {
 			actions.push(Action::Emit(Update::SessionUsage(UsageUpdate { session: self.identifier.clone(), usage })));

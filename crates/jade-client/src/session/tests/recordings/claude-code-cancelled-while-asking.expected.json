@@ -28,7 +28,7 @@
 			"identifier": "toolu_01",
 			"title": "Create marker.txt in current directory",
 			"category": "execute",
-			"status": "pending",
+			"status": "cancelled",
 			"content": [],
 			"locations": []
 		},

@@ -34,12 +34,15 @@ impl Session {
 			return Vec::new();
 		}
 
-		self.close_turn();
+		let closed = self.close_turn();
 		self.discarding = true;
 
-		let interrupt = request::interrupt(&self.next_request());
+		let mut actions = Vec::with_capacity(closed.len() + 2);
+		actions.push(Action::Write(request::interrupt(&self.next_request())));
+		actions.extend(closed);
+		actions.push(Action::EndTurn(Some(StopReason::Cancelled)));
 
-		return vec![Action::Write(interrupt), Action::EndTurn(Some(StopReason::Cancelled))];
+		return actions;
 	}
 
 	/// The person answered a permission request.

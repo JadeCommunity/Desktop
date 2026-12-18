@@ -186,13 +186,14 @@ impl Session {
 	/// Tells the driver that the process ended. A turn that was running ends
 	/// with the reason that the agent ended.
 	pub fn on_exit(&mut self) -> Vec<Action> {
-		let running = std::mem::take(&mut self.turn_running);
+		let running = self.turn_running;
+		let mut actions = self.close_turn();
 
 		if running {
-			return vec![Action::EndTurn(Some(jade_protocol::StopReason::AgentExited))];
+			actions.push(Action::EndTurn(Some(jade_protocol::StopReason::AgentExited)));
 		}
 
-		return Vec::new();
+		return actions;
 	}
 
 	/// The identifier for the next request that the driver writes. Claude Code
@@ -216,9 +217,19 @@ impl Session {
 		}));
 	}
 
-	/// The turn ends: what it left open is closed. The host settles the
-	/// permission requests and the questions that nobody answered.
-	fn close_turn(&mut self) {
+	/// The turn ends: what it left open is closed. The host cancels the
+	/// permission requests and the questions that nobody answered, so the tool
+	/// call of each permission request that waits ends as cancelled. The
+	/// actions are those updates, which come before the end of the turn.
+	fn close_turn(&mut self) -> Vec<Action> {
+		let actions = self
+			.permissions
+			.values()
+			.filter_map(|permission| return permission.tool_use_identifier.as_deref())
+			.filter(|identifier| return self.tools.contains_key(*identifier))
+			.map(|identifier| return self.tool_call_status(identifier, ToolCallStatus::Cancelled))
+			.collect();
+
 		self.turn_running = false;
 		self.current_message = None;
 		self.messages.clear();
@@ -226,5 +237,7 @@ impl Session {
 		self.refused.clear();
 		self.permissions.clear();
 		self.questions.clear();
+
+		return actions;
 	}
 }

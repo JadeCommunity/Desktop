@@ -303,8 +303,9 @@ fn cancel_writes_the_interrupt_ends_the_turn_as_cancelled_and_drops_the_rest_of_
 
 /// Claude Code withdraws a permission request that waits when the turn is
 /// cancelled, so it needs no answer to it, and takes the next prompt (T-0012).
+/// The tool call that waited ends as cancelled (T-0062).
 #[test]
-fn cancel_while_claude_code_asks_for_permission_needs_no_answer_and_the_next_prompt_runs() {
+fn cancelled_while_asking_ends_the_tool_call_as_cancelled_and_the_next_prompt_runs() {
 	let steps = play("cancelled-while-asking");
 
 	let asked = line_step(&steps, "control_request");
@@ -316,8 +317,13 @@ fn cancel_while_claude_code_asks_for_permission_needs_no_answer_and_the_next_pro
 
 	let next_prompt = cancel + 1 + steps[cancel + 1..].iter().position(is_command).expect("another prompt");
 
-	let [Action::Write(frame), Action::EndTurn(Some(StopReason::Cancelled))] = steps[cancel].actions.as_slice() else {
-		panic!("the interrupt and the end of the turn: {:?}", steps[cancel].actions);
+	let [
+		Action::Write(frame),
+		Action::Emit(Update::SessionToolCall(waited)),
+		Action::EndTurn(Some(StopReason::Cancelled)),
+	] = steps[cancel].actions.as_slice()
+	else {
+		panic!("the interrupt, the end of the tool call and the end of the turn: {:?}", steps[cancel].actions);
 	};
 
 	let withdrawn = steps[cancel + 1..next_prompt]
@@ -332,7 +338,18 @@ fn cancel_while_claude_code_asks_for_permission_needs_no_answer_and_the_next_pro
 			.iter()
 			.any(|action| return matches!(action, Action::AskPermission(_)))
 	);
+
 	assert_eq!(frame.pointer("/request/subtype"), Some(&json!("interrupt")));
+	assert_eq!(waited.tool_call.to_string(), "toolu_01");
+	assert_eq!(
+		tool_call_statuses(&actions(&steps[..next_prompt])),
+		[
+			running("toolu_01"),
+			("toolu_01".to_owned(), ToolCallStatus::Pending),
+			("toolu_01".to_owned(), ToolCallStatus::Cancelled),
+		]
+	);
+
 	assert!(withdrawn, "Claude Code withdraws the request that waited");
 	assert!(steps[cancel + 1..next_prompt].iter().all(|step| return step.actions.is_empty()));
 	assert!(matches!(next_turn.last(), Some(Action::EndTurn(Some(StopReason::TurnEnded)))), "{next_turn:?}");
