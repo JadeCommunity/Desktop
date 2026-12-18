@@ -60,6 +60,7 @@ use crate::SelectControl;
 use crate::SelectValue;
 use crate::Session;
 use crate::SessionDetailsUpdate;
+use crate::SessionError;
 use crate::SessionIdentifier;
 use crate::SessionRemoved;
 use crate::SessionSnapshot;
@@ -124,8 +125,16 @@ pub fn session() -> Session {
 		title: Some("List the files".to_owned()),
 		state: SessionState::Working,
 		waiting_for_person: true,
+		error: Some(session_error()),
 		created_at: Timestamp(1_797_552_000_000),
 		updated_at: Timestamp(1_797_552_060_000),
+	};
+}
+
+pub fn session_error() -> SessionError {
+	return SessionError {
+		message: "the agent ended with the exit code 1".to_owned(),
+		standard_error: vec!["Error: the model is not available".to_owned()],
 	};
 }
 
@@ -147,6 +156,7 @@ pub fn sessions() -> Vec<Session> {
 				title: None,
 				state,
 				waiting_for_person: false,
+				error: None,
 				..session()
 			};
 		})
@@ -507,6 +517,7 @@ fn session_part_updates() -> Vec<Update> {
 			title: Some("Renamed".to_owned()),
 			state: Some(SessionState::Active),
 			waiting_for_person: Some(false),
+			error: Some(None),
 			updated_at: Some(Timestamp(1_797_552_120_000)),
 		}),
 		Update::SessionDetails(SessionDetailsUpdate {
@@ -515,6 +526,16 @@ fn session_part_updates() -> Vec<Update> {
 			title: None,
 			state: None,
 			waiting_for_person: None,
+			error: Some(Some(session_error())),
+			updated_at: None,
+		}),
+		Update::SessionDetails(SessionDetailsUpdate {
+			session: session(),
+			agent_session: None,
+			title: None,
+			state: None,
+			waiting_for_person: None,
+			error: None,
 			updated_at: None,
 		}),
 		Update::SessionMessage(MessageUpdate {
@@ -616,7 +637,7 @@ pub fn updates() -> Vec<Update> {
 	}));
 
 	updates.extend([
-		Update::SessionSnapshot(session_snapshot()),
+		Update::SessionSnapshot(Box::new(session_snapshot())),
 		Update::IndexSession(self::session()),
 		Update::IndexSessionRemoved(SessionRemoved { session: session() }),
 		Update::IndexSnapshot(IndexSnapshot { sessions: sessions() }),

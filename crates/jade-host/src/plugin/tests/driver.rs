@@ -212,12 +212,15 @@ async fn update_of_another_session_is_refused() {
 async fn kinds_that_the_host_keeps_are_refused() {
 	let turn = json!({ "kind": "session/turn", "session": "session-1", "state": "running" });
 	let details = json!({ "kind": "session/details", "session": "session-1", "state": "working" });
+	let error = json!({ "kind": "session/details", "session": "session-1", "error": null });
 
 	let turn_message = refused_update(&turn).await;
 	let details_message = refused_update(&details).await;
+	let error_message = refused_update(&error).await;
 
 	assert!(turn_message.contains("session/turn"), "{turn_message}");
 	assert!(details_message.contains("state of the session"), "{details_message}");
+	assert!(error_message.contains("its error"), "{error_message}");
 }
 
 #[tokio::test]

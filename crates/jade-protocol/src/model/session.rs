@@ -48,10 +48,29 @@ pub struct Session {
 	/// Whether a permission request or a question waits for the person.
 	pub waiting_for_person: bool,
 
+	/// What stopped the agent of the session, until the agent starts again.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub error: Option<SessionError>,
+
 	pub created_at: Timestamp,
 
 	/// When the session last changed.
 	pub updated_at: Timestamp,
+}
+
+/// What stopped the agent of a session, as the host saw it (T-0010): the
+/// start limit passed, a call into the plugin failed, or the agent's process
+/// ended with an error.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionError {
+	/// What went wrong, for the person.
+	pub message: String,
+
+	/// The last lines that the agent wrote to its standard error, oldest
+	/// first, when its process ended with an error.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub standard_error: Vec<String>,
 }
 
 /// The update of kind `session/details`: some fields of the session changed.
@@ -72,6 +91,14 @@ pub struct SessionDetailsUpdate {
 
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub waiting_for_person: Option<bool>,
+
+	/// The error of the session. `null` clears it, as when the agent starts
+	/// again.
+	#[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::nullable::deserialize")]
+	// Left out keeps the error, `null` clears it and a value sets it, so the
+	// field needs the two layers of options.
+	#[allow(clippy::option_option)]
+	pub error: Option<Option<SessionError>>,
 
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub updated_at: Option<Timestamp>,

@@ -109,6 +109,7 @@ impl Session {
 			title: title.map(str::to_owned),
 			state: None,
 			waiting_for_person: None,
+			error: None,
 			updated_at: None,
 		}));
 	}

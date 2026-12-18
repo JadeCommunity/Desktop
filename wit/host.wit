@@ -222,7 +222,7 @@ interface driver {
         /// The kinds `session/turn`, `session/permissionRequest`,
         /// `session/question` and `session/snapshot` are the host's: the
         /// other actions and the host make them. So are the state of the
-        /// session and whether it waits for the person, which a
+        /// session, whether it waits for the person and its error, which a
         /// `session/details` update leaves out.
         emit(string),
         /// Writes the bytes to the standard input of the agent's process, as

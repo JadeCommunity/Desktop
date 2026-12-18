@@ -2378,6 +2378,17 @@
 				"createdAt": {
 					"$ref": "#/$defs/Timestamp"
 				},
+				"error": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SessionError"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "What stopped the agent of the session, until the agent starts again."
+				},
 				"identifier": {
 					"$ref": "#/$defs/SessionIdentifier"
 				},
@@ -2603,6 +2614,17 @@
 						}
 					]
 				},
+				"error": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SessionError"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "The error of the session. `null` clears it, as when the agent starts\nagain."
+				},
 				"session": {
 					"$ref": "#/$defs/SessionIdentifier"
 				},
@@ -2641,6 +2663,26 @@
 			},
 			"required": [
 				"session"
+			],
+			"type": "object"
+		},
+		"SessionError": {
+			"description": "What stopped the agent of a session, as the host saw it (T-0010): the\nstart limit passed, a call into the plugin failed, or the agent's process\nended with an error.",
+			"properties": {
+				"message": {
+					"description": "What went wrong, for the person.",
+					"type": "string"
+				},
+				"standardError": {
+					"description": "The last lines that the agent wrote to its standard error, oldest\nfirst, when its process ended with an error.",
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"message"
 			],
 			"type": "object"
 		},

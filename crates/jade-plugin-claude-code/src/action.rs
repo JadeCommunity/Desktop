@@ -9,9 +9,6 @@ use serde_json::Value;
 /// What the driver asks the host to do. Each variant becomes one action of
 /// `wit/host.wit`. This type keeps the values decoded, so that the tests
 /// compare them without text.
-// An update is much larger than the other variants. Actions live in a short list that the host reads once,
-// so boxing each update would only add an allocation.
-#[expect(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Action {

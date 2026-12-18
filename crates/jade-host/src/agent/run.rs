@@ -1,0 +1,485 @@
+use super::options::SessionOptions;
+use super::output::Line;
+use super::process::AgentProcess;
+use super::process::OUTPUT_LINE_BYTES;
+use super::record::SessionRecord;
+use super::sessions::Inner;
+use crate::plugin::CallError;
+use crate::plugin::DriverAction;
+use crate::plugin::DriverCommand;
+use crate::plugin::PluginHost;
+use jade_protocol::ConfigurationOptionIdentifier;
+use jade_protocol::ConfigurationOptionValue;
+use jade_protocol::MessageIdentifier;
+use jade_protocol::PromptContent;
+use jade_protocol::SessionError;
+use jade_protocol::SessionPromptError;
+use jade_protocol::SessionSetConfigurationOptionError;
+use jade_protocol::StopReason;
+use jade_protocol::TurnState;
+use jade_protocol::method::reason::SessionNotOpen;
+use jade_protocol::method::reason::TurnRunning;
+use std::process::ExitStatus;
+use std::sync::Arc;
+use std::sync::Weak;
+use std::time::Duration;
+use tokio::sync::mpsc;
+use tokio::sync::oneshot;
+use tokio::sync::watch;
+use tokio::time::Instant;
+use tokio::time::sleep_until;
+
+/// How long the host keeps reading the output of an agent whose process
+/// ended, for the lines it wrote last, before it ends what is left of the
+/// group.
+const OUTPUT_DRAIN: Duration = Duration::from_secs(1);
+
+/// What a method asks of the task of a running agent.
+pub(super) enum Request {
+	/// Sends a prompt, when no turn runs.
+	Prompt { prompt: Vec<PromptContent>, reply: oneshot::Sender<Result<MessageIdentifier, SessionPromptError>> },
+
+	/// Cancels the running turn.
+	Cancel { reply: oneshot::Sender<()> },
+
+	/// Changes a configuration option.
+	Configure {
+		option: ConfigurationOptionIdentifier,
+		value: ConfigurationOptionValue,
+		reply: oneshot::Sender<Result<(), SessionSetConfigurationOptionError>>,
+	},
+
+	/// Ends the agent, as `session/close` asks.
+	Close,
+
+	/// Ends the agent because the host stops (D-0042).
+	HostStopping,
+
+	/// Ends the agent because its plugin lost the state of the session.
+	PluginFailed { error: SessionError },
+}
+
+/// The side of a running agent that the methods hold. Clones talk to the same
+/// task.
+#[derive(Clone)]
+pub(super) struct RunHandle {
+	requests: mpsc::UnboundedSender<Request>,
+	ended: watch::Receiver<bool>,
+
+	/// The plugin that drives the session.
+	pub plugin: String,
+
+	/// How many times the plugin had failed when the run started.
+	pub plugin_failures: u64,
+}
+
+impl RunHandle {
+	/// Whether the agent's task still runs.
+	pub(super) fn is_running(&self) -> bool {
+		return !*self.ended.borrow();
+	}
+
+	/// Sends `request` to the task. Gives it back when the task ended.
+	pub(super) fn send(&self, request: Request) -> Result<(), Request> {
+		return self.requests.send(request).map_err(|error| return error.0);
+	}
+
+	/// Waits until the task ends.
+	pub(super) async fn wait(&mut self) {
+		// An error means the task is gone, which is what the caller waits for.
+		let _ = self.ended.wait_for(|ended| return *ended).await;
+	}
+}
+
+/// Why the host ends the agent's process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ending {
+	/// The driver or a client asked for it.
+	Requested,
+
+	/// Something failed, and the session shows the error.
+	Failed,
+
+	/// The host stops.
+	HostStopping,
+}
+
+/// How the agent's process ended.
+#[derive(Debug, Clone, Copy)]
+enum Exit {
+	Status(ExitStatus),
+
+	/// The host could not wait for the process, and killed its group.
+	Unknown,
+}
+
+/// The task of a running agent: it owns the process, and handles one event at
+/// a time.
+pub(super) struct Run {
+	record: Arc<SessionRecord>,
+	plugins: Arc<PluginHost>,
+	sessions: Weak<Inner>,
+	options: SessionOptions,
+	process: AgentProcess,
+	requests: mpsc::UnboundedReceiver<Request>,
+	ended: watch::Sender<bool>,
+
+	output_open: bool,
+	exit: Option<Exit>,
+	started: bool,
+	plugin_usable: bool,
+	ending: Option<Ending>,
+	kill_at: Option<Instant>,
+	drain_until: Option<Instant>,
+}
+
+impl Run {
+	pub(super) fn new(
+		record: Arc<SessionRecord>,
+		plugins: Arc<PluginHost>,
+		sessions: Weak<Inner>,
+		options: SessionOptions,
+		process: AgentProcess,
+		plugin_failures: u64,
+	) -> (Self, RunHandle) {
+		let (requests, receiver) = mpsc::unbounded_channel();
+		let (ended, watcher) = watch::channel(false);
+
+		let handle = RunHandle { requests, ended: watcher, plugin: record.plugin().to_owned(), plugin_failures };
+
+		let run = Self {
+			record,
+			plugins,
+			sessions,
+			options,
+			process,
+			requests: receiver,
+			ended,
+			output_open: true,
+			exit: None,
+			started: false,
+			plugin_usable: true,
+			ending: None,
+			kill_at: None,
+			drain_until: None,
+		};
+
+		return (run, handle);
+	}
+
+	/// Carries out `actions`, which the driver returned when the session
+	/// started, then handles the events of the agent until its process ends.
+	pub(super) async fn run(mut self, actions: Vec<DriverAction>) {
+		self.carry_out(actions);
+
+		let start_deadline = Instant::now() + self.options.start_limit;
+
+		while self.exit.is_none() || self.output_open {
+			let kill_at = self.kill_at;
+			let drain_until = self.drain_until;
+			let accepting = !self.requests.is_closed();
+
+			tokio::select! {
+				biased;
+
+				line = self.process.output.recv(), if self.output_open => self.on_line(line).await,
+				status = self.process.child.wait(), if self.exit.is_none() => self.on_exit(status),
+				request = self.requests.recv(), if accepting => self.on_request(request).await,
+				() = sleep_until(start_deadline), if !self.started && self.ending.is_none() => self.on_start_limit(),
+				() = sleep_until(kill_at.unwrap_or(start_deadline)), if kill_at.is_some() => {
+					self.process.kill();
+					self.kill_at = None;
+				}
+				() = sleep_until(drain_until.unwrap_or(start_deadline)), if drain_until.is_some() => {
+					// A process that the agent left behind holds the output open.
+					self.process.kill();
+					self.output_open = false;
+				}
+			}
+		}
+
+		self.finish().await;
+	}
+
+	async fn on_line(&mut self, line: Option<Line>) {
+		let Some(line) = line else {
+			self.output_open = false;
+
+			return;
+		};
+
+		self.started = true;
+
+		if line.truncated {
+			self.fail(format!(
+				"the agent wrote a line longer than {OUTPUT_LINE_BYTES} bytes, which the host cannot pass to its plugin"
+			));
+
+			return;
+		}
+
+		if !self.plugin_usable || self.ending == Some(Ending::Failed) {
+			return;
+		}
+
+		let plugins = Arc::clone(&self.plugins);
+		let Some(plugin) = plugins.plugin(self.record.plugin()) else {
+			return;
+		};
+
+		let result = plugin.on_output(self.record.identifier(), &line.text).await;
+		self.settle(result);
+	}
+
+	fn on_exit(&mut self, status: std::io::Result<ExitStatus>) {
+		self.exit = Some(status.map_or_else(
+			|_| {
+				self.process.kill();
+
+				return Exit::Unknown;
+			},
+			Exit::Status,
+		));
+
+		if self.output_open {
+			self.drain_until = Some(Instant::now() + OUTPUT_DRAIN);
+		}
+	}
+
+	async fn on_request(&mut self, request: Option<Request>) {
+		let Some(request) = request else {
+			// The sessions of the host are gone, so nothing will ask for the
+			// agent again.
+			self.end(Ending::HostStopping);
+
+			return;
+		};
+
+		match request {
+			Request::Prompt { prompt, reply } => self.prompt(prompt, reply).await,
+			Request::Cancel { reply } => {
+				if self.ending.is_none() && self.record.turn() != TurnState::Idle {
+					self.command(&DriverCommand::Cancel).await;
+				}
+
+				let _ = reply.send(());
+			}
+			Request::Configure { option, value, reply } => {
+				if self.ending.is_some() {
+					let _ = reply.send(Err(SessionNotOpen { session: self.record.identifier().clone() }.into()));
+
+					return;
+				}
+
+				if let Err(error) = self.record.check_configuration(&option, &value) {
+					let _ = reply.send(Err(error));
+
+					return;
+				}
+
+				self.command(&DriverCommand::ChangeConfiguration { option, value }).await;
+
+				let _ = reply.send(Ok(()));
+			}
+			Request::Close => self.end(Ending::Requested),
+			Request::HostStopping => {
+				if self.record.turn() != TurnState::Idle {
+					self.record.end_turn(Some(StopReason::HostStopped));
+				}
+
+				self.end(Ending::HostStopping);
+			}
+			Request::PluginFailed { error } => {
+				self.plugin_usable = false;
+				self.end(Ending::Failed);
+				self.record.set_error(Some(error));
+			}
+		}
+	}
+
+	async fn prompt(
+		&mut self,
+		prompt: Vec<PromptContent>,
+		reply: oneshot::Sender<Result<MessageIdentifier, SessionPromptError>>,
+	) {
+		if self.ending.is_some() {
+			let _ = reply.send(Err(SessionNotOpen { session: self.record.identifier().clone() }.into()));
+
+			return;
+		}
+
+		if self.record.turn() != TurnState::Idle {
+			let _ = reply.send(Err(TurnRunning { session: self.record.identifier().clone() }.into()));
+
+			return;
+		}
+
+		let message = self.record.add_prompt(&prompt);
+		self.record.start_turn();
+
+		let _ = reply.send(Ok(message));
+
+		self.command(&DriverCommand::Prompt(prompt)).await;
+	}
+
+	fn on_start_limit(&mut self) {
+		self.fail(format!(
+			"the agent wrote nothing within the start limit of {}",
+			describe_duration(self.options.start_limit)
+		));
+	}
+
+	/// Gives the driver a command of a person, and carries out what it returns.
+	async fn command(&mut self, command: &DriverCommand) {
+		if !self.plugin_usable {
+			return;
+		}
+
+		let plugins = Arc::clone(&self.plugins);
+		let Some(plugin) = plugins.plugin(self.record.plugin()) else {
+			return;
+		};
+
+		let result = plugin.on_command(self.record.identifier(), command).await;
+		self.settle(result);
+	}
+
+	fn settle(&mut self, result: Result<Vec<DriverAction>, CallError>) {
+		match result {
+			Ok(actions) => self.carry_out(actions),
+			Err(error) => self.plugin_failed(&error),
+		}
+	}
+
+	fn carry_out(&mut self, actions: Vec<DriverAction>) {
+		for action in actions {
+			match action {
+				DriverAction::Emit(update) => self.record.apply_driver_update(&update),
+				DriverAction::Write(bytes) => self.process.write(bytes),
+				DriverAction::AskPermission(request) => self.record.ask_permission(*request),
+				DriverAction::AskQuestion(question) => self.record.ask_question(*question),
+				DriverAction::EndTurn(reason) => self.record.end_turn(reason),
+				DriverAction::Stop => self.end(Ending::Requested),
+			}
+		}
+	}
+
+	/// A call into the plugin failed. When the plugin lost its instance, it
+	/// lost the state of every session it drove, so they end too.
+	fn plugin_failed(&mut self, error: &CallError) {
+		let message = format!("the plugin {} failed: {error}", self.record.plugin());
+
+		if error.discards_instance() {
+			self.plugin_usable = false;
+
+			if let Some(sessions) = self.sessions.upgrade() {
+				sessions.end_plugin_sessions(self.record.plugin(), self.record.identifier(), &message);
+			}
+		}
+
+		self.fail(message);
+	}
+
+	/// Ends the agent and shows `message` as the error of the session.
+	fn fail(&mut self, message: String) {
+		self.end(Ending::Failed);
+		self.record
+			.set_error(Some(SessionError { message, standard_error: Vec::new() }));
+	}
+
+	/// Ends the agent's process: at once after a failure, and after the grace
+	/// of the options otherwise. The first reason stays.
+	fn end(&mut self, ending: Ending) {
+		if self.ending.is_some() || self.exit.is_some() {
+			self.ending.get_or_insert(ending);
+
+			return;
+		}
+
+		self.ending = Some(ending);
+
+		if ending == Ending::Failed {
+			self.process.kill();
+
+			return;
+		}
+
+		self.process.terminate();
+		self.kill_at = Some(Instant::now() + self.options.stop_grace);
+	}
+
+	/// The process ended and its output is read: tells the driver, ends the
+	/// turn that still runs, and shows an error when the agent ended with one
+	/// that nobody asked for.
+	async fn finish(mut self) {
+		let status = match self.exit {
+			Some(Exit::Status(status)) => Some(status),
+			_ => None,
+		};
+
+		if self.plugin_usable {
+			let plugins = Arc::clone(&self.plugins);
+
+			if let Some(plugin) = plugins.plugin(self.record.plugin()) {
+				let result = plugin
+					.on_exit(self.record.identifier(), status.and_then(|status| return status.code()))
+					.await;
+
+				match result {
+					Ok(actions) => self.carry_out_after_exit(actions),
+					Err(error) => self.plugin_failed(&error),
+				}
+			}
+		}
+
+		if self.record.turn() != TurnState::Idle {
+			let reason = match self.ending {
+				Some(Ending::HostStopping) => StopReason::HostStopped,
+				_ => StopReason::AgentExited,
+			};
+
+			self.record.end_turn(Some(reason));
+		}
+
+		let succeeded = status.is_some_and(|status| return status.success());
+
+		if self.ending.is_none() && !succeeded {
+			let standard_error = self.process.standard_error_lines(OUTPUT_DRAIN).await;
+
+			self.record
+				.set_error(Some(SessionError { message: describe_exit(status), standard_error }));
+		}
+
+		self.ended.send_replace(true);
+	}
+
+	/// Carries out what the driver returned for the end of the process. The
+	/// process is gone, so writing to it and stopping it do nothing.
+	fn carry_out_after_exit(&mut self, actions: Vec<DriverAction>) {
+		let actions = actions
+			.into_iter()
+			.filter(|action| return !matches!(action, DriverAction::Write(_) | DriverAction::Stop))
+			.collect();
+
+		self.carry_out(actions);
+	}
+}
+
+fn describe_exit(status: Option<ExitStatus>) -> String {
+	return match status.map(|status| return status.code()) {
+		Some(Some(code)) => format!("the agent ended with the exit code {code}"),
+		Some(None) => "a signal ended the agent".to_owned(),
+		None => "the host could not wait for the agent, and ended it".to_owned(),
+	};
+}
+
+/// Writes a duration for a person, in seconds.
+fn describe_duration(duration: Duration) -> String {
+	let seconds = duration.as_secs_f64();
+
+	if (seconds - 1.0).abs() < f64::EPSILON {
+		return "1 second".to_owned();
+	}
+
+	return format!("{seconds} seconds");
+}

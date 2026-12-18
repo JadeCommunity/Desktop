@@ -1,5 +1,9 @@
 use super::ServeArguments;
 use super::ServeError;
+use jade_host::agent::NoProjects;
+use jade_host::agent::SessionOptions;
+use jade_host::agent::Sessions;
+use jade_host::agent::add_session_methods;
 use jade_host::configuration::Configuration;
 use jade_host::environment::CaptureOptions;
 use jade_host::environment::HostEnvironment;
@@ -16,6 +20,7 @@ use jade_host::status::add_host_status;
 use jade_host::status::host_status;
 use jade_protocol::location::socket_path_in;
 use std::io;
+use std::sync::Arc;
 use tokio::signal::unix::Signal;
 use tokio::signal::unix::SignalKind;
 use tokio::signal::unix::signal;
@@ -71,6 +76,7 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 	let configuration = Configuration::load(arguments.configuration.as_deref())?;
 	let state = StateDirectory::open(path)?;
 	let listener = UnixSocketListener::bind_in(&state)?;
+	let session_options = SessionOptions::from(&configuration.sessions);
 
 	let loading = tokio::task::spawn_blocking(move || return load(&configuration));
 
@@ -87,13 +93,23 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 		environment: &loaded.environment,
 	});
 
-	let server = Server::new(add_host_status(Router::new(), status));
+	// Projects come with T-0024. Until then no project exists, and creating a
+	// session fails with an error that says so.
+	let sessions =
+		Sessions::new(Arc::new(loaded.plugins), Arc::new(loaded.environment), Arc::new(NoProjects), session_options);
+
+	let server = Server::new(add_session_methods(add_host_status(Router::new(), status), &sessions));
 
 	// Dropping the listener when this function returns removes the socket file.
-	return tokio::select! {
+	let result = tokio::select! {
 		() = shutdown.wait() => Ok(()),
 		result = server.serve(listener) => result.map_err(ServeError::Accept),
 	};
+
+	// The agents never outlive the host (D-0042).
+	sessions.shutdown().await;
+
+	return result;
 }
 
 fn load(configuration: &Configuration) -> Result<Loaded, ServeError> {
