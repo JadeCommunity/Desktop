@@ -41,8 +41,7 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            core.exportVariable('SCCACHE_GHA_ENABLED', 'true');
-            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('SCCACHE_GHA_ENABLED', 'on');
             core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL || '');
             core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
 
@@ -61,4 +60,4 @@ jobs:
 
       - name: Show Sccache Statistics
         if: always()
-        run: devenv shell -- sccache --show-stats
+        run: devenv shell -- bash -c '"$(sed -n "s/^rustc-wrapper = \"\(.*\)\"/\1/p" .cargo/config.toml)" --show-stats'
