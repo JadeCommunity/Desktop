@@ -1,4 +1,5 @@
 use rune::El;
+use rune::Transition;
 use rune::Tx;
 use rune_kit::Select;
 
@@ -77,10 +78,11 @@ impl<'choices> OptionSelect<'choices> {
 		return self;
 	}
 
-	/// The current value, and the list in `layer` while it is open.
+	/// The current value, and the list in `layer` while it is open. The list goes the frame it closes, with no fade.
 	#[must_use]
 	pub fn build(self, layer: &mut Vec<El>) -> El {
 		let kit = &dark().kit;
+		let first_overlay = layer.len();
 		let mut select = Select::new(self.key, self.choices)
 			.label(self.label)
 			.current(self.current)
@@ -90,6 +92,18 @@ impl<'choices> OptionSelect<'choices> {
 			select = bind(select);
 		}
 
-		return select.build(kit, layer);
+		let trigger = select.build(kit, layer);
+
+		// rune-kit fades the list out on the frame clock, so a window whose clock stops, such as one that
+		// `rune inspect clock --mode virtual` drives, kept the closed list on screen (T-0074).
+		let overlays = layer.split_off(first_overlay);
+
+		layer.extend(
+			overlays
+				.into_iter()
+				.map(|overlay| return overlay.transition(Transition::none())),
+		);
+
+		return trigger;
 	}
 }
