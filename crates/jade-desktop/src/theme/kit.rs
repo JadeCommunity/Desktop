@@ -7,6 +7,7 @@ use rune_kit::PaletteFocus;
 use rune_kit::PaletteSeed;
 use rune_kit::Radius;
 use rune_kit::StateColors;
+use rune_kit::TextAreaMetrics;
 use rune_kit::Type;
 
 use super::ColorTokens;
@@ -47,6 +48,13 @@ impl Theme {
 		};
 
 		kit.ty = kit_type(&self.typography);
+
+		// Rune's editor exposes only its text line as its bounds, not the padding around it that also takes a click, so
+		// the accessibility audit measures an empty field at one line. A line as tall as the smallest target passes it.
+		kit.metrics.text_area = Some(TextAreaMetrics {
+			style: self.typography.body.lh(self.sizes.minimum_target),
+			padding: self.spacing.small,
+		});
 
 		return kit;
 	}

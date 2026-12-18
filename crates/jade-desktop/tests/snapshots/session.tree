@@ -52,54 +52,54 @@ kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader/#!session%2Factions-tr
 kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader/#!session%2Factions-trigger/#!session%2Fmenu button [1076.0 10.0 28.0 28.0] "Session actions"
 kit-root/shell/main/#!open%2Fsession-1/#!session%2Fheader/#!session%2Factions-trigger/#!session%2Fmenu/icon icon [1082.0 16.0 16.0 16.0]
 kit-root/shell/main/#!open%2Fsession-1/#1 group [261.0 48.0 859.0 1.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody group [261.0 49.0 859.0 561.5]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0 group [330.5 49.0 720.0 330.4]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript group [354.5 73.0 672.0 282.4]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1 group [354.5 73.0 672.0 282.4]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody group [261.0 49.0 859.0 555.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0 group [330.5 49.0 720.0 334.4]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript group [354.5 73.0 672.0 286.4]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1 group [354.5 73.0 672.0 286.4]
 kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#0 group [354.5 73.0 672.0 104.0]
 kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#0/#!prompt%2Fprompt-1 text [506.5 73.0 520.0 104.0] "Use TaskCreate to record two tasks: 'Create notes.txt' and 'Edit notes.txt'. Then use the Write tool to create notes.txt containing 'one', mark the first task completed with TaskUpdate, then use the Edit tool to change 'one' to 'two', and mark the second task completed. Be brief."
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold button [354.5 189.0 672.0 20.0] "Worked for 5s, 6 tool calls"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold/#0 icon [354.5 191.0 16.0 16.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold/#1 text [378.5 189.0 86.43 20.0] "Worked for 5s"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold/#2 text [472.93 191.0 61.16 16.0] "6 tool calls"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03 group [354.5 221.0 672.0 44.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows list [354.5 221.0 672.0 44.0] "Diff"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0 heading [354.5 221.0 672.0 44.0] "/work/project/notes.txt, 1 added, 0 removed"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/top group [354.5 221.0 672.0 1.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner group [354.5 222.0 672.0 42.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/toggle button [364.5 231.0 24.0 24.0] "Expand file"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/toggle/#0 icon [368.5 235.0 16.0 16.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/path group [396.5 233.0 143.71 20.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/path/new text [396.5 233.0 143.71 20.0] "/work/project/notes.txt"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/space group [548.21 243.0 445.88 0.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/adds text [1002.09 235.0 14.41 16.0] "+1"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/bottom group [354.5 264.0 672.0 1.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05 group [354.5 277.0 672.0 44.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows list [354.5 277.0 672.0 44.0] "Diff"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0 heading [354.5 277.0 672.0 44.0] "/work/project/notes.txt, 1 added, 1 removed"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/top group [354.5 277.0 672.0 1.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner group [354.5 278.0 672.0 42.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/toggle button [364.5 287.0 24.0 24.0] "Expand file"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/toggle/#0 icon [368.5 291.0 16.0 16.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/path group [396.5 289.0 143.71 20.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/path/new text [396.5 289.0 143.71 20.0] "/work/project/notes.txt"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/space group [548.21 299.0 423.48 0.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/adds text [979.69 291.0 14.41 16.0] "+1"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/dels text [1002.09 291.0 14.41 16.0] "−1"
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/bottom group [354.5 320.0 672.0 1.0]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!step%2Fmsg_04%2F0 group [354.5 333.0 672.0 22.4]
-kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!step%2Fmsg_04%2F0/b0 text [354.5 333.0 672.0 22.4] "Done. Both tasks are recorded and completed. \u{2066}\u{202f}\u{202f}\u{2066}notes.txt\u{2069}\u{202f}\u{202f}\u{2069} was written with \u{2066}\u{202f}\u{202f}\u{2066}one\u{2069}\u{202f}\u{202f}\u{2069}, then edited to \u{2066}\u{202f}\u{202f}\u{2066}two\u{2069}\u{202f}\u{202f}\u{2069}."
-kit-root/shell/main/#!open%2Fsession-1/#3 group [330.5 610.5 720.0 149.5]
-kit-root/shell/main/#!open%2Fsession-1/#3/plan group [354.5 610.5 672.0 36.0]
-kit-root/shell/main/#!open%2Fsession-1/#3/plan/#!plan%2Fline button [358.5 614.5 664.0 28.0] "Plan, 2 of 2 done"
-kit-root/shell/main/#!open%2Fsession-1/#3/plan/#!plan%2Fline/#0 text [370.5 620.5 24.76 16.0] "Plan"
-kit-root/shell/main/#!open%2Fsession-1/#3/plan/#!plan%2Fline/#1 text [403.26 620.5 33.65 16.0] "2 of 2"
-kit-root/shell/main/#!open%2Fsession-1/#3/plan/#!plan%2Fline/#2 group [444.91 628.5 545.59 0.0]
-kit-root/shell/main/#!open%2Fsession-1/#3/plan/#!plan%2Fline/#3 icon [998.5 622.5 12.0 12.0]
-kit-root/shell/main/#!open%2Fsession-1/#3/composer group [354.5 654.5 672.0 81.5]
-kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffield textbox [362.5 662.5 656.0 33.5]
-kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffield/scroll group [370.5 670.5 640.0 17.5]
-kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffield/scroll/input textbox [370.5 670.5 640.0 17.5] ""
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold button [354.5 189.0 672.0 24.0] "Worked for 5s, 6 tool calls"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold/#0 icon [354.5 193.0 16.0 16.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold/#1 text [378.5 191.0 86.43 20.0] "Worked for 5s"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!turn%2Fprompt-1%2Ffold/#2 text [472.93 193.0 61.16 16.0] "6 tool calls"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03 group [354.5 225.0 672.0 44.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows list [354.5 225.0 672.0 44.0] "Diff"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0 heading [354.5 225.0 672.0 44.0] "/work/project/notes.txt, 1 added, 0 removed"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/top group [354.5 225.0 672.0 1.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner group [354.5 226.0 672.0 42.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/toggle button [364.5 235.0 24.0 24.0] "Expand file"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/toggle/#0 icon [368.5 239.0 16.0 16.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/path group [396.5 237.0 143.71 20.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/path/new text [396.5 237.0 143.71 20.0] "/work/project/notes.txt"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/space group [548.21 247.0 445.88 0.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/inner/adds text [1002.09 239.0 14.41 16.0] "+1"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_03/rows/df0/bottom group [354.5 268.0 672.0 1.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05 group [354.5 281.0 672.0 44.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows list [354.5 281.0 672.0 44.0] "Diff"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0 heading [354.5 281.0 672.0 44.0] "/work/project/notes.txt, 1 added, 1 removed"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/top group [354.5 281.0 672.0 1.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner group [354.5 282.0 672.0 42.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/toggle button [364.5 291.0 24.0 24.0] "Expand file"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/toggle/#0 icon [368.5 295.0 16.0 16.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/path group [396.5 293.0 143.71 20.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/path/new text [396.5 293.0 143.71 20.0] "/work/project/notes.txt"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/space group [548.21 303.0 423.48 0.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/adds text [979.69 295.0 14.41 16.0] "+1"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/inner/dels text [1002.09 295.0 14.41 16.0] "−1"
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!diff%2Ftoolu_05/rows/df0/bottom group [354.5 324.0 672.0 1.0]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!step%2Fmsg_04%2F0 group [354.5 337.0 672.0 22.4]
+kit-root/shell/main/#!open%2Fsession-1/#!session%2Fbody/#0/transcript/#!turn%2Fprompt-1/#!step%2Fmsg_04%2F0/b0 text [354.5 337.0 672.0 22.4] "Done. Both tasks are recorded and completed. \u{2066}\u{202f}\u{202f}\u{2066}notes.txt\u{2069}\u{202f}\u{202f}\u{2069} was written with \u{2066}\u{202f}\u{202f}\u{2066}one\u{2069}\u{202f}\u{202f}\u{2069}, then edited to \u{2066}\u{202f}\u{202f}\u{2066}two\u{2069}\u{202f}\u{202f}\u{2069}."
+kit-root/shell/main/#!open%2Fsession-1/#3 group [330.5 604.0 720.0 156.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/plan group [354.5 604.0 672.0 36.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/plan/#!plan%2Fline button [358.5 608.0 664.0 28.0] "Plan, 2 of 2 done"
+kit-root/shell/main/#!open%2Fsession-1/#3/plan/#!plan%2Fline/#0 text [370.5 614.0 24.76 16.0] "Plan"
+kit-root/shell/main/#!open%2Fsession-1/#3/plan/#!plan%2Fline/#1 text [403.26 614.0 33.65 16.0] "2 of 2"
+kit-root/shell/main/#!open%2Fsession-1/#3/plan/#!plan%2Fline/#2 group [444.91 622.0 545.59 0.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/plan/#!plan%2Fline/#3 icon [998.5 616.0 12.0 12.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/composer group [354.5 648.0 672.0 88.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffield textbox [362.5 656.0 656.0 40.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffield/scroll group [370.5 664.0 640.0 24.0]
+kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffield/scroll/input textbox [370.5 664.0 640.0 24.0] ""
 kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter group [362.5 700.0 656.0 28.0]
 kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter/#!option%2Fmodel-trigger combobox [362.5 702.0 67.43 24.0] "Model"
 kit-root/shell/main/#!open%2Fsession-1/#3/composer/#!composer%2Ffooter/#!option%2Fmodel-trigger/value text [370.5 706.0 35.43 16.0] "Haiku"

@@ -28,6 +28,9 @@ pub struct Sizes {
 	/// The height of a field or a button in the sidebar, and the side of a square icon button.
 	pub control_height: f32,
 
+	/// The smallest side of a target that a pointer presses: 24 points, as WCAG 2.2 asks at level AA (2.5.8).
+	pub minimum_target: f32,
+
 	/// The height of a session row: three lines of text and the padding around them. Every row shares it.
 	pub session_row_height: f32,
 
@@ -57,6 +60,7 @@ impl Sizes {
 			completion_width: 360.0,
 			menu_width: 200.0,
 			control_height: 28.0,
+			minimum_target: 24.0,
 			session_row_height: 68.0,
 			row_icon: 16.0,
 			status_mark: 8.0,
