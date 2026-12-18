@@ -22,9 +22,10 @@ impl Session {
 	/// for this action, because Claude Code can do nothing before the person
 	/// signs in.
 	pub(super) fn sign_in_required(&mut self) -> Vec<Action> {
-		self.close_turn();
+		let mut actions = self.close_turn();
+		actions.push(Action::SignInRequired(SIGN_IN_HINT.to_owned()));
 
-		return vec![Action::SignInRequired(SIGN_IN_HINT.to_owned())];
+		return actions;
 	}
 
 	/// The first frame of a session, and of each turn that follows. It names

@@ -128,6 +128,27 @@ fn a_process_that_exits_in_the_middle_of_a_turn_ends_the_turn_as_the_agent_endin
 }
 
 #[test]
+fn a_process_that_exits_while_a_permission_waits_ends_its_tool_call_as_cancelled() {
+	let mut session = started();
+	prompt(&mut session);
+
+	let bash = json!({ "command": "touch marker.txt" });
+	session.on_output(&assistant(&json!([{ "type": "tool_use", "id": "toolu_1", "name": "Bash", "input": bash }])));
+	session.on_output(&can_use_tool("request-1", "Bash", &bash));
+
+	let actions = session.on_exit();
+
+	let [Action::Emit(Update::SessionToolCall(update)), Action::EndTurn(Some(StopReason::AgentExited))] =
+		actions.as_slice()
+	else {
+		panic!("the end of the tool call and of the turn: {actions:?}");
+	};
+
+	assert_eq!(update.tool_call.to_string(), "toolu_1");
+	assert_eq!(update.status, Some(ToolCallStatus::Cancelled));
+}
+
+#[test]
 fn a_process_that_exits_between_turns_ends_nothing() {
 	let mut session = started();
 
