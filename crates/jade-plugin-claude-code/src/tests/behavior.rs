@@ -149,6 +149,26 @@ fn a_process_that_exits_while_a_permission_waits_ends_its_tool_call_as_cancelled
 }
 
 #[test]
+fn a_process_that_exits_while_a_tool_runs_ends_its_tool_call_as_cancelled() {
+	let mut session = started();
+	prompt(&mut session);
+
+	let bash = json!({ "command": "sleep 30" });
+	session.on_output(&assistant(&json!([{ "type": "tool_use", "id": "toolu_1", "name": "Bash", "input": bash }])));
+
+	let actions = session.on_exit();
+
+	let [Action::Emit(Update::SessionToolCall(update)), Action::EndTurn(Some(StopReason::AgentExited))] =
+		actions.as_slice()
+	else {
+		panic!("the end of the tool call and of the turn: {actions:?}");
+	};
+
+	assert_eq!(update.tool_call.to_string(), "toolu_1");
+	assert_eq!(update.status, Some(ToolCallStatus::Cancelled));
+}
+
+#[test]
 fn a_process_that_exits_between_turns_ends_nothing() {
 	let mut session = started();
 

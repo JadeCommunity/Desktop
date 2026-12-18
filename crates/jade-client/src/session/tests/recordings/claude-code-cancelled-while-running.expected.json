@@ -28,7 +28,7 @@
 			"identifier": "toolu_01",
 			"title": "Count 1 to 10 with 3-second pauses",
 			"category": "execute",
-			"status": "running",
+			"status": "cancelled",
 			"content": [],
 			"locations": []
 		},
