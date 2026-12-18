@@ -2,7 +2,8 @@
 name = "jade-desktop"
 edition.workspace = true
 version.workspace = true
-license.workspace = true
+# The code is MIT. The bundled IBM Plex Mono under fonts/ is OFL-1.1 (D-0099).
+license = "MIT AND OFL-1.1"
 
 [lints]
 workspace = true
