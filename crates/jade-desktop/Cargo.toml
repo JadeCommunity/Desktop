@@ -16,6 +16,11 @@ name = "jade-playground"
 path = "src/bin/jade-playground.rs"
 required-features = ["playground"]
 
+# The headless checks of the main screens (T-0020) draw them from the fixtures, which the playground feature compiles.
+[[test]]
+name = "headless"
+required-features = ["playground"]
+
 [dependencies]
 jade-client.workspace = true
 jade-protocol.workspace = true
