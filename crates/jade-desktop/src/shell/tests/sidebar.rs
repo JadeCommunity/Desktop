@@ -1,10 +1,14 @@
-//! The edge of the sidebar: the person drags it between its limits, and a double press puts it back (T-0077).
+//! The sidebar's edge and its button: the person drags the edge between its limits, a double press puts it back, and the
+//! button hides and shows the sidebar (T-0077).
 
 use rune::Runtime;
 
+use super::element;
 use super::rect;
+use super::right;
 use super::runtime_with;
 use super::same;
+use super::window_chrome;
 use crate::shell::ShellState;
 use crate::shell::fixtures;
 use crate::theme::Theme;
@@ -109,4 +113,29 @@ fn sidebar_dragged_below_half_its_narrowest_width_hides() {
 
 	assert!(!runtime.state.sidebar.is_open(), "the sidebar still shows");
 	assert!(same(width(&runtime), 0.0), "the sidebar is {} points wide", width(&runtime));
+}
+
+#[test]
+fn sidebar_button_hides_the_sidebar_and_shows_it_again_from_the_top_row() {
+	let mut runtime = runtime_with(fixtures::row());
+	let sizes = Theme::dark().sizes;
+
+	runtime.click("sidebar-toggle");
+	rest(&mut runtime);
+
+	let button = rect(&runtime, "sidebar-toggle");
+
+	assert!(same(width(&runtime), 0.0), "the hidden sidebar is {} points wide", width(&runtime));
+	assert!(same(rect(&runtime, "main")[0], sizes.frame_inset), "the panel starts at {}", rect(&runtime, "main")[0]);
+	assert!(button[0] >= window_chrome().titlebar_inset(), "the button is under the traffic lights at {button:?}");
+	assert!(element(&runtime, "sidebar-toggle").is_some_and(|button| {
+		return button.accessible_name.as_deref() == Some("Show the sidebar");
+	}));
+
+	runtime.click("sidebar-toggle");
+	rest(&mut runtime);
+
+	assert!(same(width(&runtime), sizes.sidebar_width), "the sidebar is {} points wide", width(&runtime));
+	assert!(same(rect(&runtime, "main")[0], sizes.sidebar_width), "the panel starts at {}", rect(&runtime, "main")[0]);
+	assert!(right(rect(&runtime, "sidebar-toggle")) <= sizes.sidebar_width, "the button left the first row");
 }

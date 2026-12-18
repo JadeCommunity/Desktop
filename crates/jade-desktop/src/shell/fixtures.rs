@@ -636,6 +636,16 @@ pub fn claude_code_edits_and_plan() -> ShellState {
 	return open(recorded(CLAUDE_CODE_EDITS_AND_PLAN));
 }
 
+/// Claude Code's session of [`CLAUDE_CODE_EDITS_AND_PLAN`], open, with the sidebar hidden.
+#[must_use]
+pub fn sidebar_hidden() -> ShellState {
+	let mut state = claude_code_edits_and_plan();
+
+	state.sidebar.set_open(false);
+
+	return state;
+}
+
 /// Claude Code's session of [`CLAUDE_CODE_CANCELLED_WHILE_RUNNING`], open.
 #[must_use]
 pub fn claude_code_cancelled_while_running() -> ShellState {

@@ -2,6 +2,7 @@ use rune::Align;
 use rune::El;
 use rune::Tx;
 use rune::col;
+use rune::el;
 use rune::row;
 use rune::text;
 
@@ -13,12 +14,17 @@ use crate::components::Sidebar;
 use crate::components::SidebarGroup;
 use crate::icons::generated::REICON_EDIT;
 use crate::icons::generated::REICON_SETTINGS;
+use crate::icons::generated::REICON_SIDEBAR;
 use crate::shell::SessionGroup;
 use crate::shell::ShellState;
 use crate::theme::Theme;
 
 /// The keys that move to the search field, as its keycap shows them.
 const SEARCH_SHORTCUT: &str = "⌘K";
+
+/// The key of the button that hides and shows the sidebar, where the split view returns the focus when the sidebar
+/// opens or closes.
+const SIDEBAR_TOGGLE_KEY: &str = "sidebar-toggle";
 
 /// The name of the profile, then the search field and the button for a new session, then the sessions grouped by
 /// state (D-0091), and at the bottom the settings button and the state of the connection (D-0100).
@@ -32,11 +38,12 @@ pub fn sidebar(state: &ShellState, theme: &Theme, traffic_lights: f32) -> El {
 		.font(theme.typography.title)
 		.color(colors.text_primary)
 		.truncate()
+		.shrink()
 		.px(theme.spacing.small);
 
 	// The traffic lights sit in the middle of this row, which lines up with the top row of the main panel, below the
 	// frame around it. The inset of the sidebar and the padding of the profile keep its name as far from them as the
-	// search icon is from the edge of the sidebar.
+	// search icon is from the edge of the sidebar. The button that hides the sidebar ends the row while it shows.
 	let first_row = row()
 		.key("sidebar-top")
 		.w_full()
@@ -44,7 +51,9 @@ pub fn sidebar(state: &ShellState, theme: &Theme, traffic_lights: f32) -> El {
 		.pt(theme.sizes.frame_inset)
 		.items_center()
 		.pl(traffic_lights)
-		.child(profile);
+		.child(profile)
+		.child(el().grow(1.0))
+		.children(state.sidebar.is_open().then(|| return sidebar_toggle(state)));
 
 	let mut list = Sidebar::new("Sessions")
 		.first_row(first_row)
@@ -83,6 +92,27 @@ pub fn sidebar(state: &ShellState, theme: &Theme, traffic_lights: f32) -> El {
 	}
 
 	return list.build();
+}
+
+/// The button that hides the sidebar, at the end of its first row, or shows it again from the start of the top row of
+/// the main panel while it hides (D-0100).
+pub fn sidebar_toggle(state: &ShellState) -> El {
+	let open = state.sidebar.is_open();
+
+	return IconButton::quiet(&REICON_SIDEBAR, toggle_label(open))
+		.on_press(|state: &mut ShellState, _: &mut Tx| state.sidebar.toggle())
+		.build()
+		.key(SIDEBAR_TOGGLE_KEY)
+		.expanded(open);
+}
+
+/// What the button that hides and shows the sidebar says it does.
+const fn toggle_label(open: bool) -> &'static str {
+	if open {
+		return "Hide the sidebar";
+	}
+
+	return "Show the sidebar";
 }
 
 /// The search field, which filters the rows, and beside it the button that starts a session.

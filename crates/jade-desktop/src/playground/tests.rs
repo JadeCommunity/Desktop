@@ -148,6 +148,7 @@ fn playground_shell_stories_show_what_their_scenario_says() {
 		("Shell/Search", "Review the Effect 4 upgrade"),
 		("Shell/New session", "Run pi in a terminal and sign in"),
 		("Session/Claude Code edits and plan", "Done. Both tasks are recorded"),
+		("Session/Sidebar hidden", "Show the sidebar"),
 		("Session/Pi edit and write", "greeting.txt"),
 		("Session/Claude Code cancelled while running", "Say the word hello and nothing else."),
 		("Session/Running turn", "Print hi via echo"),

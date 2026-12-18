@@ -284,3 +284,8 @@ fn session() {
 fn permission_request() {
 	check(&Screen { name: "permission-request", fixture: fixtures::claude_code_permission_request });
 }
+
+#[test]
+fn sidebar_hidden() {
+	check(&Screen { name: "sidebar-hidden", fixture: fixtures::sidebar_hidden });
+}

@@ -29,7 +29,11 @@ pub fn view(state: &ShellState, context: &mut Cx<ShellState>) -> El {
 	let theme = &dark().theme;
 	let traffic_lights = context.titlebar_inset();
 	let mut layer = Vec::new();
-	let (main, top_row) = main_area::main_area(state, theme, &mut layer);
+	let (main, mut top_row) = main_area::main_area(state, theme, &mut layer);
+
+	if !state.sidebar.is_open() {
+		top_row.leading.insert(0, sidebar::sidebar_toggle(state));
+	}
 
 	let shell = SplitView::new(main)
 		.sidebar(

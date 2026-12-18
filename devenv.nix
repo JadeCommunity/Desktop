@@ -41,8 +41,9 @@ in
   tasks."desktop:test".cwd = toString ./.;
   tasks."desktop:test".after = [ "desktop:plugins" ];
 
-  # Compares the shell, the session view and a permission request with the snapshots in
-  # crates/jade-desktop/tests/snapshots, without a display or a GPU (T-0020). desktop:test runs the same checks.
+  # Compares the shell, the session view, a permission request and the session view with the sidebar hidden with the
+  # snapshots in crates/jade-desktop/tests/snapshots, without a display or a GPU (T-0020). desktop:test runs the same
+  # checks.
   # --input accept=true writes the new rendering over the snapshots of each screen that changed.
   tasks."desktop:headless".package = pkgs.bun;
   tasks."desktop:headless".cwd = toString ./.;
