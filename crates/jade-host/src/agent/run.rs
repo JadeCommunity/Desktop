@@ -9,10 +9,15 @@ use crate::plugin::DriverAction;
 use crate::plugin::DriverCommand;
 use crate::plugin::PluginHost;
 use crate::session_store::Ask;
+use jade_protocol::Answerer;
 use jade_protocol::ConfigurationOptionIdentifier;
 use jade_protocol::ConfigurationOptionValue;
 use jade_protocol::MessageIdentifier;
+use jade_protocol::PermissionAnswerError;
+use jade_protocol::PermissionAnswerParameters;
 use jade_protocol::PromptContent;
+use jade_protocol::QuestionAnswerError;
+use jade_protocol::QuestionAnswerParameters;
 use jade_protocol::SessionError;
 use jade_protocol::SessionPromptError;
 use jade_protocol::SessionSetConfigurationOptionError;
@@ -50,6 +55,9 @@ pub(super) enum Request {
 		reply: oneshot::Sender<Result<(), SessionSetConfigurationOptionError>>,
 	},
 
+	/// Answers an ask of the agent, for the client `by`.
+	Answer { answer: Box<Answer>, by: Answerer },
+
 	/// Ends the agent, as `session/close` asks.
 	Close,
 
@@ -58,6 +66,12 @@ pub(super) enum Request {
 
 	/// Ends the agent because its plugin lost the state of the session.
 	PluginFailed { error: SessionError },
+}
+
+/// A person's answer to an ask of the agent, and where its result goes.
+pub(super) enum Answer {
+	Permission { parameters: PermissionAnswerParameters, reply: oneshot::Sender<Result<(), PermissionAnswerError>> },
+	Question { parameters: QuestionAnswerParameters, reply: oneshot::Sender<Result<(), QuestionAnswerError>> },
 }
 
 /// The side of a running agent that the methods hold. Clones talk to the same
@@ -282,6 +296,7 @@ impl Run {
 
 				let _ = reply.send(Ok(()));
 			}
+			Request::Answer { answer, by } => self.answer(*answer, by).await,
 			Request::Close => self.end(Ending::Requested),
 			Request::HostStopping => {
 				if self.record.turn() != TurnState::Idle {
@@ -321,6 +336,36 @@ impl Run {
 		let _ = reply.send(Ok(message));
 
 		self.command(&DriverCommand::Prompt(prompt)).await;
+	}
+
+	/// Takes a person's answer to an ask. The record accepts the first answer
+	/// and publishes it, the client gets its reply, and then the driver gets
+	/// the answer. The queue of the task orders the answers, so the driver
+	/// gets only the first one.
+	async fn answer(&mut self, answer: Answer, by: Answerer) {
+		let command = match answer {
+			Answer::Permission { parameters, reply } => {
+				let result = self
+					.record
+					.answer(|requests| return requests.answer_permission(&parameters, by));
+
+				let command =
+					DriverCommand::AnswerPermission { request: parameters.request, option: parameters.option };
+
+				reply_then(reply, result, command)
+			}
+			Answer::Question { parameters, reply } => {
+				let result = self.record.answer(|requests| return requests.answer_question(&parameters, by));
+				let command =
+					DriverCommand::AnswerQuestion { question: parameters.question, answer: parameters.answer };
+
+				reply_then(reply, result, command)
+			}
+		};
+
+		if let Some(command) = command {
+			self.command(&command).await;
+		}
 	}
 
 	fn on_start_limit(&mut self) {
@@ -461,6 +506,10 @@ impl Run {
 			self.record.end_turn(Some(reason));
 		}
 
+		// An ask outside a turn waits too, and no agent is left to take its
+		// answer.
+		self.record.cancel_asks();
+
 		let succeeded = status.is_some_and(|status| return status.success());
 
 		if self.ending.is_none() && !succeeded {
@@ -483,6 +532,19 @@ impl Run {
 
 		self.carry_out(actions);
 	}
+}
+
+/// Sends `result` to the client that answered, and returns `command` for the
+/// driver when the host accepted the answer.
+fn reply_then<E>(
+	reply: oneshot::Sender<Result<(), E>>,
+	result: Result<(), E>,
+	command: DriverCommand,
+) -> Option<DriverCommand> {
+	let accepted = result.is_ok();
+	let _ = reply.send(result);
+
+	return accepted.then_some(command);
 }
 
 fn describe_exit(status: Option<ExitStatus>) -> String {

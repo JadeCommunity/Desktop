@@ -5,6 +5,7 @@ use super::process::AgentProcess;
 use super::projects::ProjectFolders;
 use super::record::SessionRecord;
 use super::record::Storage;
+use super::run::Answer;
 use super::run::Request;
 use super::run::Run;
 use super::run::RunHandle;
@@ -22,8 +23,13 @@ use crate::socket::Topic;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentSessionIdentifier;
 use jade_protocol::AgentState;
+use jade_protocol::Answerer;
+use jade_protocol::PermissionAnswerError;
+use jade_protocol::PermissionAnswerParameters;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::PromptContent;
+use jade_protocol::QuestionAnswerError;
+use jade_protocol::QuestionAnswerParameters;
 use jade_protocol::Session;
 use jade_protocol::SessionCancelError;
 use jade_protocol::SessionCloseError;
@@ -305,6 +311,75 @@ impl Sessions {
 			.map_err(|_| return not_open(session))?;
 
 		return answer.await.map_err(|_| return not_open(session))?;
+	}
+
+	/// Answers a permission request of the agent of a session, for the client
+	/// `by`. The first answer wins (D-0028): every client learns who answered,
+	/// and the agent gets the answer after the call returns.
+	///
+	/// # Errors
+	///
+	/// Fails when no session has the identifier, when the session has no
+	/// request with the identifier, when the request no longer waits, as after
+	/// another answer, and when the request has no option with the identifier.
+	pub async fn answer_permission(
+		&self,
+		parameters: PermissionAnswerParameters,
+		by: Answerer,
+	) -> Result<(), PermissionAnswerError> {
+		let record = self
+			.inner
+			.record(&parameters.session)
+			.ok_or_else(|| return not_found(&parameters.session))?;
+
+		if let Some(run) = self.inner.run(&parameters.session) {
+			let (reply, result) = oneshot::channel();
+			let answer = Box::new(Answer::Permission { parameters: parameters.clone(), reply });
+
+			if run.send(Request::Answer { answer, by: by.clone() }).is_ok()
+				&& let Ok(result) = result.await
+			{
+				return result;
+			}
+		}
+
+		// No agent runs the session, so no ask waits, and the record refuses
+		// the answer.
+		return record.answer(|requests| return requests.answer_permission(&parameters, by));
+	}
+
+	/// Answers a question of the agent of a session, for the client `by`. The
+	/// first answer wins, as for a permission request.
+	///
+	/// # Errors
+	///
+	/// Fails when no session has the identifier, when the session has no
+	/// question with the identifier, when the question no longer waits, and
+	/// when the answer does not fit the question.
+	pub async fn answer_question(
+		&self,
+		parameters: QuestionAnswerParameters,
+		by: Answerer,
+	) -> Result<(), QuestionAnswerError> {
+		let record = self
+			.inner
+			.record(&parameters.session)
+			.ok_or_else(|| return not_found(&parameters.session))?;
+
+		if let Some(run) = self.inner.run(&parameters.session) {
+			let (reply, result) = oneshot::channel();
+			let answer = Box::new(Answer::Question { parameters: parameters.clone(), reply });
+
+			if run.send(Request::Answer { answer, by: by.clone() }).is_ok()
+				&& let Ok(result) = result.await
+			{
+				return result;
+			}
+		}
+
+		// No agent runs the session, so no ask waits, and the record refuses
+		// the answer.
+		return record.answer(|requests| return requests.answer_question(&parameters, by));
 	}
 
 	/// Marks a session as settled in the index (D-0069). When a turn runs, the

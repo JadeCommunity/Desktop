@@ -1,13 +1,26 @@
+use jade_protocol::Answerer;
+use jade_protocol::PermissionAnswerError;
+use jade_protocol::PermissionAnswerParameters;
 use jade_protocol::PermissionRequest;
 use jade_protocol::PermissionRequestIdentifier;
 use jade_protocol::PermissionRequestStatus;
 use jade_protocol::PermissionRequestUpdate;
 use jade_protocol::Question;
+use jade_protocol::QuestionAnswer;
+use jade_protocol::QuestionAnswerError;
+use jade_protocol::QuestionAnswerParameters;
 use jade_protocol::QuestionIdentifier;
+use jade_protocol::QuestionInput;
 use jade_protocol::QuestionStatus;
 use jade_protocol::QuestionUpdate;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::Update;
+use jade_protocol::method::reason::AnswerInvalid;
+use jade_protocol::method::reason::PermissionOptionNotFound;
+use jade_protocol::method::reason::PermissionRequestNotFound;
+use jade_protocol::method::reason::PermissionRequestNotPending;
+use jade_protocol::method::reason::QuestionNotFound;
+use jade_protocol::method::reason::QuestionNotPending;
 use std::collections::HashMap;
 
 /// What identifies an ask of a session.
@@ -153,6 +166,88 @@ impl Requests {
 		return self.asks.iter().filter(|ask| return ask.is_pending());
 	}
 
+	/// The update that answers the permission request of `parameters` with
+	/// its option, as the client `by` did. Only a request that waits takes an
+	/// answer, so the first answer wins.
+	///
+	/// # Errors
+	///
+	/// Fails when the session has no such request, when it no longer waits, and
+	/// when it has no such option.
+	pub fn answer_permission(
+		&self,
+		parameters: &PermissionAnswerParameters,
+		by: Answerer,
+	) -> Result<Update, PermissionAnswerError> {
+		let PermissionAnswerParameters { session, request, option } = parameters;
+
+		let Some(Ask::Permission(found)) = self.find(&AskKey::Permission(request.clone())) else {
+			return Err(PermissionRequestNotFound { session: session.clone(), request: request.clone() }.into());
+		};
+
+		if found.status != PermissionRequestStatus::Pending {
+			let status = found.status.clone();
+
+			return Err(
+				PermissionRequestNotPending { session: session.clone(), request: request.clone(), status }.into()
+			);
+		}
+
+		if !found.options.iter().any(|known| return known.identifier == *option) {
+			let option = option.clone();
+
+			return Err(PermissionOptionNotFound { session: session.clone(), request: request.clone(), option }.into());
+		}
+
+		let answered = PermissionRequest {
+			status: PermissionRequestStatus::Answered,
+			selected_option: Some(option.clone()),
+			answered_by: Some(by),
+			..found.clone()
+		};
+
+		return Ok(Ask::Permission(answered).update(session));
+	}
+
+	/// The update that answers the question of `parameters`, as the client
+	/// `by` did. Only a question that waits takes an answer, so the first
+	/// answer wins.
+	///
+	/// # Errors
+	///
+	/// Fails when the session has no such question, when it no longer waits,
+	/// and when the answer does not fit it.
+	pub fn answer_question(
+		&self,
+		parameters: &QuestionAnswerParameters,
+		by: Answerer,
+	) -> Result<Update, QuestionAnswerError> {
+		let QuestionAnswerParameters { session, question, answer } = parameters;
+
+		let Some(Ask::Question(found)) = self.find(&AskKey::Question(question.clone())) else {
+			return Err(QuestionNotFound { session: session.clone(), question: question.clone() }.into());
+		};
+
+		if found.status != QuestionStatus::Pending {
+			let status = found.status.clone();
+
+			return Err(QuestionNotPending { session: session.clone(), question: question.clone(), status }.into());
+		}
+
+		if !fits(&found.input, answer) {
+			return Err(AnswerInvalid { session: session.clone(), question: question.clone() }.into());
+		}
+
+		let answered = Question {
+			status: QuestionStatus::Answered,
+			answer: Some(answer.clone()),
+			answered_by: Some(by),
+			..found.clone()
+		};
+
+		return Ok(Ask::Question(answered).update(session));
+	}
+
 	/// An update of `session` that cancels each ask that waits.
 	pub fn cancellations(&self, session: &SessionIdentifier) -> Vec<Update> {
 		return self
@@ -182,4 +277,29 @@ impl Requests {
 
 		return cancelled;
 	}
+
+	fn find(&self, key: &AskKey) -> Option<&Ask> {
+		return self.positions.get(key).and_then(|&position| return self.asks.get(position));
+	}
+}
+
+/// Whether `answer` fits a question with `input`: its type is the type of the
+/// input, and a choice names only options of the question, exactly one when
+/// the question takes one. Dismissing a question always fits.
+fn fits(input: &QuestionInput, answer: &QuestionAnswer) -> bool {
+	return match (input, answer) {
+		(_, QuestionAnswer::Dismissed(_))
+		| (QuestionInput::Confirmation(_), QuestionAnswer::Confirmation(_))
+		| (QuestionInput::Text(_), QuestionAnswer::Text(_)) => true,
+		(QuestionInput::Choice(choice), QuestionAnswer::Choice(picked)) => {
+			let known = picked
+				.options
+				.iter()
+				.all(|picked| return choice.options.iter().any(|option| return option.identifier == *picked));
+
+			known && (choice.multiple || picked.options.len() == 1)
+		}
+		(QuestionInput::Unknown(input), QuestionAnswer::Unknown(answer)) => input.tag == answer.tag,
+		_ => false,
+	};
 }

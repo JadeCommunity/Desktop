@@ -110,7 +110,7 @@ impl TestHost {
 	}
 
 	pub async fn client(&self) -> Client {
-		return Client::connect(&self.socket).await;
+		return Client::connect(&self.socket, None).await;
 	}
 }
 

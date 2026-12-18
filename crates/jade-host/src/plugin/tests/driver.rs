@@ -223,6 +223,37 @@ async fn kinds_that_the_host_keeps_are_refused() {
 	assert!(error_message.contains("its error"), "{error_message}");
 }
 
+/// A plugin never answers an ask of its agent (D-0034). The driver interface
+/// has no action that answers, and the host refuses an update that would.
+#[tokio::test]
+async fn a_plugin_cannot_answer_a_permission_request_or_a_question() {
+	let request = json!({
+		"kind": "session/permissionRequest",
+		"session": "session-1",
+		"request": "request",
+		"title": "Run a command",
+		"options": [],
+		"status": "answered",
+		"selectedOption": "allow",
+	});
+
+	let question = json!({
+		"kind": "session/question",
+		"session": "session-1",
+		"question": "question",
+		"title": "Go on?",
+		"input": { "type": "confirmation" },
+		"status": "answered",
+		"answer": { "type": "confirmation", "confirmed": true },
+	});
+
+	let request_message = refused_update(&request).await;
+	let question_message = refused_update(&question).await;
+
+	assert!(request_message.contains("session/permissionRequest"), "{request_message}");
+	assert!(question_message.contains("session/question"), "{question_message}");
+}
+
 #[tokio::test]
 async fn update_that_is_not_of_a_session_is_refused() {
 	let message = refused_update(&json!({ "kind": "projects/snapshot", "projects": [] })).await;
