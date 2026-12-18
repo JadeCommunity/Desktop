@@ -220,8 +220,8 @@ impl Sessions {
 	}
 
 	/// Returns a session of the index. Its transcript comes through its topic,
-	/// from the host's cache, and no agent starts: the first prompt starts it
-	/// (T-0011).
+	/// from the host's cache, and no agent starts: the first prompt or change
+	/// of option starts it (T-0011, T-0061).
 	///
 	/// # Errors
 	///
@@ -294,19 +294,21 @@ impl Sessions {
 	}
 
 	/// Changes a configuration option of a session. The new options come
-	/// through the topic of the session, when the driver gives them.
+	/// through the topic of the session, when the driver gives them. When no
+	/// agent runs the session, the agent starts first, as for a prompt, and the
+	/// value is checked against the options the driver gave last.
 	///
 	/// # Errors
 	///
-	/// Fails when no session has the identifier, when no agent runs it, when
-	/// the driver gave no option with the identifier, and when the value does
-	/// not fit the option.
+	/// Fails when no session has the identifier, when the folder of its project
+	/// is gone, when its agent cannot start, when the driver gave no option
+	/// with the identifier, and when the value does not fit the option.
 	pub async fn set_configuration_option(
 		&self,
 		parameters: SessionSetConfigurationOptionParameters,
 	) -> Result<(), SessionSetConfigurationOptionError> {
 		let session = &parameters.session;
-		let run = self.running::<SessionSetConfigurationOptionError>(session)?;
+		let run = self.start_if_needed::<SessionSetConfigurationOptionError>(session).await?;
 		let (reply, answer) = oneshot::channel();
 
 		run.send(Request::Configure { option: parameters.option, value: parameters.value, reply })

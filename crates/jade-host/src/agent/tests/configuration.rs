@@ -45,6 +45,35 @@ async fn a_configuration_change_reaches_the_agent() {
 }
 
 #[tokio::test]
+async fn a_configuration_option_change_starts_the_agent_of_a_reopened_session() {
+	let mut fixture = Fixture::new(&json!({ "start": [options("small")], "configure": [options("large")] }));
+	let mut client = fixture.client().await;
+	let session = client.create("first").await;
+
+	client.updates_until(|update| return model_of(update).is_some()).await;
+	drop(client);
+
+	fixture.restart().await;
+	assert!(!fixture.sessions.has_agent(&session.identifier));
+
+	let mut client = fixture.client().await;
+	client.subscribe(&session.identifier).await;
+
+	let change =
+		json!({ "session": session.identifier, "option": "model", "value": { "type": "select", "value": "large" } });
+	client
+		.call("session/set_config_option", &change)
+		.await
+		.expect("the option changes");
+
+	client
+		.updates_until(|update| return model_of(update).as_deref() == Some("large"))
+		.await;
+
+	assert!(fixture.sessions.has_agent(&session.identifier));
+}
+
+#[tokio::test]
 async fn a_configuration_value_that_the_agent_does_not_offer_is_refused() {
 	let fixture = Fixture::new(&json!({ "start": [options("small")] }));
 	let mut client = fixture.client().await;
