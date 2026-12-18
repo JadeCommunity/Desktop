@@ -8,7 +8,11 @@
 //! - `{"type":"start"}` when the session starts;
 //! - `{"type":"prompt","text":…}` for a prompt, with the texts of its blocks;
 //! - `{"type":"cancel"}` to cancel the turn;
-//! - `{"type":"configure","option":…,"value":…}` to change an option.
+//! - `{"type":"configure","option":…,"value":…}` to change an option;
+//! - `{"type":"answer","request":…,"option":…}` for the answer to a
+//!   permission request;
+//! - `{"type":"answer","question":…,"answer":…}` for the answer to a
+//!   question, with the JSON of the answer.
 //!
 //! `start` adds the arguments `--resume` and the agent's session when the
 //! session resumes. The agent's lines become actions:
@@ -19,7 +23,10 @@
 //!   message that grows under the same identifier;
 //! - `{"type":"done","reason":…}` ends the turn, with the reason when there is one;
 //! - `{"type":"options","model":…}` gives the option `model`, `small` or `large`;
-//! - `{"type":"ask"}` asks for permission;
+//! - `{"type":"ask"}` asks for permission, with the request `request` and its
+//!   option `allow`;
+//! - `{"type":"question"}` asks the question `question`, a choice of one
+//!   of the options `yes` and `no`;
 //! - `{"type":"signIn","hint":…}` says that the agent needs a sign-in;
 //! - `{"type":"stop"}` stops the agent;
 //! - `{"type":"trap"}` panics.
@@ -38,6 +45,7 @@ use bindings::exports::jade::host::driver::Launch;
 use bindings::exports::jade::host::driver::SessionStart;
 use bindings::jade::host::settings::Setting;
 use jade_protocol::AgentSessionIdentifier;
+use jade_protocol::ChoiceInput;
 use jade_protocol::ConfigurationOption;
 use jade_protocol::ConfigurationOptionCategory;
 use jade_protocol::ConfigurationOptionChoice;
@@ -55,6 +63,12 @@ use jade_protocol::PermissionRequest;
 use jade_protocol::PermissionRequestIdentifier;
 use jade_protocol::PermissionRequestStatus;
 use jade_protocol::PromptContent;
+use jade_protocol::Question;
+use jade_protocol::QuestionIdentifier;
+use jade_protocol::QuestionInput;
+use jade_protocol::QuestionOption;
+use jade_protocol::QuestionOptionIdentifier;
+use jade_protocol::QuestionStatus;
 use jade_protocol::SelectControl;
 use jade_protocol::SessionDetailsUpdate;
 use jade_protocol::SessionIdentifier;
@@ -88,6 +102,7 @@ enum Output {
 	Done { reason: Option<StopReason> },
 	Options { model: String },
 	Ask,
+	Question,
 	SignIn { hint: String },
 	Stop,
 	Trap,
@@ -179,7 +194,14 @@ impl Guest for Plugin {
 
 				vec![write(&json!({ "type": "configure", "option": change.option, "value": value }))]
 			}
-			Command::AnswerPermission(_) | Command::AnswerQuestion(_) => Vec::new(),
+			Command::AnswerPermission(answer) => {
+				vec![write(&json!({ "type": "answer", "request": answer.request, "option": answer.option }))]
+			}
+			Command::AnswerQuestion(answer) => {
+				let value: serde_json::Value = serde_json::from_str(&answer.answer).unwrap_or_default();
+
+				vec![write(&json!({ "type": "answer", "question": answer.question, "answer": value }))]
+			}
 		};
 	}
 
@@ -228,6 +250,7 @@ fn translate(session: &str, state: &mut State, output: Output) -> Vec<Action> {
 			configuration_options: vec![model_option(model)],
 		}))],
 		Output::Ask => vec![Action::AskPermission(to_json(&permission_request()))],
+		Output::Question => vec![Action::AskQuestion(to_json(&question()))],
 		Output::SignIn { hint } => vec![Action::SignInRequired(hint)],
 		Output::Stop => vec![Action::Stop],
 		Output::Trap => panic!("the agent asked for a trap"),
@@ -272,6 +295,26 @@ fn permission_request() -> PermissionRequest {
 		}],
 		status: PermissionRequestStatus::Pending,
 		selected_option: None,
+		answered_by: None,
+	};
+}
+
+fn question() -> Question {
+	let option = |identifier: &str| {
+		return QuestionOption {
+			identifier: QuestionOptionIdentifier::new(identifier),
+			label: identifier.to_owned(),
+			description: None,
+		};
+	};
+
+	return Question {
+		identifier: QuestionIdentifier::new("question"),
+		title: "Go on?".to_owned(),
+		detail: None,
+		input: QuestionInput::Choice(ChoiceInput { options: vec![option("yes"), option("no")], multiple: false }),
+		status: QuestionStatus::Pending,
+		answer: None,
 		answered_by: None,
 	};
 }
