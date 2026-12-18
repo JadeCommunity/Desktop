@@ -14,6 +14,7 @@ use std::io;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
@@ -364,6 +365,44 @@ fn lock_is_taken_while_status_checks_run() -> TestResult {
 	assert!(
 		failures.is_empty(),
 		"{} of {STARTS} starts gave up while status checks ran, the first with: {:?}",
+		failures.len(),
+		failures.first()
+	);
+
+	return Ok(());
+}
+
+/// A host runs agents and plugin programs, so another thread of its process
+/// may start a program at the moment a lock is dropped.
+#[test]
+fn lock_is_taken_while_programs_start() -> TestResult {
+	const STARTS: usize = 5000;
+
+	let root = tempfile::tempdir()?;
+	let directory = root.path().join("state");
+
+	let starting = Arc::new(AtomicBool::new(true));
+
+	let programs = {
+		let starting = Arc::clone(&starting);
+
+		thread::spawn(move || -> io::Result<()> {
+			while starting.load(Ordering::Relaxed) {
+				Command::new("true").status()?;
+			}
+
+			return Ok(());
+		})
+	};
+
+	let failures: Vec<StateError> = (0..STARTS).filter_map(|_| return HostLock::acquire(&directory).err()).collect();
+
+	starting.store(false, Ordering::Relaxed);
+	programs.join().map_err(|_| return "the program starts panicked")??;
+
+	assert!(
+		failures.is_empty(),
+		"{} of {STARTS} starts gave up while programs started, the first with: {:?}",
 		failures.len(),
 		failures.first()
 	);
