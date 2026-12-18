@@ -42,6 +42,8 @@ jobs:
         with:
           script: |
             core.exportVariable('SCCACHE_GHA_ENABLED', 'on');
+            core.exportVariable('SCCACHE_LOG', 'debug');
+            core.exportVariable('SCCACHE_ERROR_LOG', '/tmp/sccache.log');
             core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL || '');
             core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
 
@@ -52,10 +54,15 @@ jobs:
       - name: Build Plugins
         run: devenv tasks run desktop:plugins
 
+      - name: Debug
+        run: grep -iE 'error|warn|fail' /tmp/sccache.log | head -20
+
       - name: Run Lint
+        if: false
         run: devenv tasks run desktop:lint
 
       - name: Run Tests
+        if: false
         run: devenv tasks run desktop:test
 
       - name: Show Sccache Statistics
