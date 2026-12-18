@@ -14,7 +14,8 @@
 //! the cache merges them into their message.
 //!
 //! The projects of the profile (D-0045) are in the same database, with
-//! methods of [`SessionStore`] in `projects`.
+//! methods of [`SessionStore`] in `projects`, and so are the values of plugin
+//! settings that a client set (D-0102), with methods in `settings`.
 //!
 //! [`SessionIndex`] serves the topic `index`. [`SessionCache`] keeps one
 //! session, under the lock of its owner. [`SessionStore`] is the database.
@@ -28,6 +29,7 @@ pub(crate) use self::index::SessionIndex;
 pub use self::projects::StoredProject;
 pub(crate) use self::requests::Ask;
 pub(crate) use self::requests::Requests;
+pub use self::settings::StoredSettings;
 
 mod cache;
 mod database;
@@ -37,6 +39,7 @@ mod lines;
 mod model;
 mod projects;
 mod requests;
+mod settings;
 
 #[cfg(test)]
 mod tests;

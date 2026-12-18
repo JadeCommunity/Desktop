@@ -295,7 +295,10 @@ async fn start_returns_the_launch_with_the_settings() {
 	plugins.add_with("driver", DRIVER, driver_component());
 
 	let mut host = plugins.load();
-	host.configure(&Configuration::parse("[plugins.driver.settings]\nmodel = \"large\"\n").expect("a valid file"));
+	host.configure(
+		&Configuration::parse("[plugins.driver.settings]\nmodel = \"large\"\n").expect("a valid file"),
+		&BTreeMap::new(),
+	);
 
 	let launch = within(driver(&host).start_session(&start("test", None)))
 		.await
@@ -467,7 +470,10 @@ async fn detection_gets_the_settings() {
 	plugins.add_with("behavior", &DRIVER.replace("exports = [\"driver\"]\n", ""), behavior_component());
 
 	let mut host = plugins.load();
-	host.configure(&Configuration::parse("[plugins.driver.settings]\neffort = 3\n").expect("a valid file"));
+	host.configure(
+		&Configuration::parse("[plugins.driver.settings]\neffort = 3\n").expect("a valid file"),
+		&BTreeMap::new(),
+	);
 
 	let status = within(host.detect("driver", "settings")).await.expect("the call works");
 

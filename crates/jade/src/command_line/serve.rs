@@ -15,6 +15,7 @@ use jade_host::project::Projects;
 use jade_host::project::add_project_methods;
 use jade_host::session_store::DATABASE_FILE_NAME;
 use jade_host::session_store::SessionStore;
+use jade_host::session_store::StoredSettings;
 use jade_host::socket::Router;
 use jade_host::socket::Server;
 use jade_host::socket::UnixSocketListener;
@@ -86,8 +87,9 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 	let session_options = SessionOptions::from(&configuration.sessions);
 	let store = Arc::new(SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME))?);
 	let projects = Projects::new(Arc::clone(&store));
+	let stored_settings = store.settings()?;
 
-	let loading = tokio::task::spawn_blocking(move || return load(&configuration));
+	let loading = tokio::task::spawn_blocking(move || return load(&configuration, &stored_settings));
 
 	let loaded = tokio::select! {
 		() = shutdown.wait() => return Ok(()),
@@ -136,7 +138,9 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 	return result;
 }
 
-fn load(configuration: &Configuration) -> Result<Loaded, ServeError> {
+/// Loads the plugins, and gives them their settings from `configuration` and
+/// from `stored_settings`, the values that the profile keeps.
+fn load(configuration: &Configuration, stored_settings: &StoredSettings) -> Result<Loaded, ServeError> {
 	let environment = HostEnvironment::capture(&CaptureOptions::default(), &configuration.environment);
 
 	let mut plugins = PluginHost::load_with_defaults(
@@ -146,7 +150,7 @@ fn load(configuration: &Configuration) -> Result<Loaded, ServeError> {
 		environment.clone(),
 	)?;
 
-	plugins.configure(configuration);
+	plugins.configure(configuration, stored_settings);
 
 	return Ok(Loaded { environment, plugins });
 }

@@ -73,7 +73,7 @@ fn status_of(directory: &Path, configuration: &str, shell: &str) -> Result<HostS
 	let environment = environment(shell);
 
 	let mut plugins = PluginHost::load(&plugin_folder(directory), PluginLimits::default(), environment.clone())?;
-	plugins.configure(&Configuration::parse(configuration)?);
+	plugins.configure(&Configuration::parse(configuration)?, &BTreeMap::new());
 
 	let socket = UnixSocketListener::path_in(&state);
 
