@@ -24,6 +24,7 @@ use jade_protocol::TranscriptEntry;
 use jade_protocol::TranscriptMessage;
 use jade_protocol::Turn;
 use jade_protocol::TurnState;
+use jade_protocol::TurnTimes;
 use jade_protocol::Update;
 use jade_protocol::Usage;
 use serde::Deserialize;
@@ -43,6 +44,11 @@ pub struct Extras {
 	/// The turn, so that a session shows how its last turn ended after the
 	/// host restarted.
 	pub turn: Turn,
+
+	/// When each turn ran, oldest first. A store that a host wrote before it
+	/// kept them has none.
+	#[serde(default)]
+	pub turn_times: Vec<TurnTimes>,
 }
 
 /// What an update changed in what the host keeps of a session.
@@ -178,7 +184,7 @@ impl SessionContent {
 			slash_commands: self.extras.slash_commands.clone(),
 			usage: self.extras.usage.clone(),
 			turn: self.extras.turn.clone(),
-			turn_times: Vec::new(),
+			turn_times: self.extras.turn_times.clone(),
 			permission_requests,
 			questions,
 		};
@@ -187,6 +193,9 @@ impl SessionContent {
 	/// Ends what the agent left running when the host stopped without ending
 	/// it, as after a crash: the turn ends as interrupted by the host (D-0042),
 	/// and what waited for an answer is cancelled. Returns what changed.
+	///
+	/// The times of the turn keep no end, because the host does not know when
+	/// it stopped.
 	pub fn interrupt(&mut self) -> Vec<Change> {
 		let mut changes: Vec<Change> = self.requests.cancel_pending().into_iter().map(Change::Request).collect();
 
@@ -228,6 +237,10 @@ impl SessionContent {
 			}
 			Update::SessionTurn(turn) => {
 				self.extras.turn = Turn { state: turn.state.clone(), stop_reason: turn.stop_reason.clone() };
+
+				if let Some(times) = &turn.times {
+					upsert_turn_times(&mut self.extras.turn_times, times);
+				}
 
 				Change::Extras
 			}
@@ -398,6 +411,15 @@ fn append_block(content: &mut Vec<ContentBlock>, block: &ContentBlock) {
 		(Some(ContentBlock::Text(last)), ContentBlock::Text(piece))
 		| (Some(ContentBlock::Thinking(last)), ContentBlock::Thinking(piece)) => last.text.push_str(&piece.text),
 		_ => content.push(block.clone()),
+	}
+}
+
+/// Replaces the times of the turn that `times.prompt` started, or adds them
+/// for a turn that starts.
+fn upsert_turn_times(list: &mut Vec<TurnTimes>, times: &TurnTimes) {
+	match list.iter_mut().rev().find(|held| return held.prompt == times.prompt) {
+		Some(held) => held.clone_from(times),
+		None => list.push(times.clone()),
 	}
 }
 

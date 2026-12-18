@@ -65,6 +65,50 @@ async fn a_cache_that_missed_the_end_of_a_message_takes_it_from_the_log() {
 }
 
 #[tokio::test]
+async fn a_session_stored_before_turn_times_loads_without_them() {
+	let host = TestHost::new(DEFAULT_RETENTION);
+	host.create("old");
+
+	// What a host wrote before it kept turn times: extras without them, and a
+	// turn without times in the log.
+	let connection = rusqlite::Connection::open(host.database()).expect("the database opens");
+
+	let extras: String = connection
+		.query_row("SELECT extras FROM caches WHERE session = 'old'", [], |row| return row.get(0))
+		.expect("the extras read");
+
+	let mut extras: serde_json::Value = serde_json::from_str(&extras).expect("the extras decode");
+
+	extras
+		.as_object_mut()
+		.and_then(|extras| return extras.remove("turnTimes"))
+		.expect("this host keeps turn times");
+
+	connection
+		.execute("UPDATE caches SET extras = ?1 WHERE session = 'old'", [extras.to_string()])
+		.expect("the extras are written");
+
+	connection
+		.execute(
+			"INSERT INTO updates (session, sequence, payload) VALUES ('old', 1, ?1)",
+			[r#"{"kind":"session/turn","session":"old","state":"running"}"#],
+		)
+		.expect("the update is written");
+
+	drop(connection);
+
+	let store = Arc::new(SessionStore::open(&host.database()).expect("the store opens again"));
+	let stored = store.sessions().expect("the sessions read").remove(0);
+	let restored = TestSession::restore(&store, stored);
+	let payload: Update = serde_json::from_value(restored.snapshot().payload).expect("the snapshot decodes");
+	let snapshot = snapshot_of(&payload);
+
+	assert_eq!(snapshot.details.error, None, "the store reads");
+	assert_eq!(snapshot.turn.stop_reason, Some(StopReason::HostStopped), "the turn of the log ran");
+	assert_eq!(snapshot.turn_times, []);
+}
+
+#[tokio::test]
 async fn the_index_keeps_the_details_of_a_session() {
 	let host = TestHost::new(DEFAULT_RETENTION);
 	let session = host.create("details");
