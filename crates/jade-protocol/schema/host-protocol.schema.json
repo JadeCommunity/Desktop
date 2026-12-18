@@ -199,6 +199,36 @@
 			},
 			"type": "object"
 		},
+		"ArgumentsSettingControl": {
+			"description": "The arguments of an agent, which go after the ones of its plugin. The\ndefault is none.",
+			"properties": {
+				"value": {
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"type": "object"
+		},
+		"ArgumentsSettingValue": {
+			"description": "The arguments of an agent.",
+			"properties": {
+				"value": {
+					"items": {
+						"type": "string"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"type": "object"
+		},
 		"BooleanControl": {
 			"description": "An option that is on or off.",
 			"properties": {
@@ -208,6 +238,34 @@
 			},
 			"required": [
 				"currentValue"
+			],
+			"type": "object"
+		},
+		"BooleanSettingControl": {
+			"description": "A setting that is on or off.",
+			"properties": {
+				"default": {
+					"type": "boolean"
+				},
+				"value": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"value",
+				"default"
+			],
+			"type": "object"
+		},
+		"BooleanSettingValue": {
+			"description": "The value of a boolean setting.",
+			"properties": {
+				"value": {
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"value"
 			],
 			"type": "object"
 		},
@@ -947,6 +1005,51 @@
 			],
 			"type": "object"
 		},
+		"IntegerSettingControl": {
+			"description": "A setting that holds an integer.",
+			"properties": {
+				"default": {
+					"format": "int64",
+					"type": "integer"
+				},
+				"maximum": {
+					"format": "int64",
+					"type": [
+						"integer",
+						"null"
+					]
+				},
+				"minimum": {
+					"format": "int64",
+					"type": [
+						"integer",
+						"null"
+					]
+				},
+				"value": {
+					"format": "int64",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"value",
+				"default"
+			],
+			"type": "object"
+		},
+		"IntegerSettingValue": {
+			"description": "The value of an integer setting.",
+			"properties": {
+				"value": {
+					"format": "int64",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"type": "object"
+		},
 		"JSONRPCVersion": {
 			"const": "2.0",
 			"description": "The version of JSON-RPC, always 2.0."
@@ -1101,6 +1204,51 @@
 			"required": [
 				"jsonrpc",
 				"method"
+			],
+			"type": "object"
+		},
+		"NumberSettingControl": {
+			"description": "A setting that holds a number.",
+			"properties": {
+				"default": {
+					"format": "double",
+					"type": "number"
+				},
+				"maximum": {
+					"format": "double",
+					"type": [
+						"number",
+						"null"
+					]
+				},
+				"minimum": {
+					"format": "double",
+					"type": [
+						"number",
+						"null"
+					]
+				},
+				"value": {
+					"format": "double",
+					"type": "number"
+				}
+			},
+			"required": [
+				"value",
+				"default"
+			],
+			"type": "object"
+		},
+		"NumberSettingValue": {
+			"description": "The value of a number setting.",
+			"properties": {
+				"value": {
+					"format": "double",
+					"type": "number"
+				}
+			},
+			"required": [
+				"value"
 			],
 			"type": "object"
 		},
@@ -1582,6 +1730,48 @@
 		"PluginIdentifier": {
 			"description": "The identifier of a plugin, as its manifest declares it.",
 			"type": "string"
+		},
+		"PluginNotFound": {
+			"description": "No loaded plugin has the identifier.",
+			"properties": {
+				"plugin": {
+					"$ref": "#/$defs/PluginIdentifier"
+				}
+			},
+			"required": [
+				"plugin"
+			],
+			"type": "object"
+		},
+		"PluginSettings": {
+			"description": "The settings of one plugin, which a client draws as a form (D-0085,\nD-0102).",
+			"properties": {
+				"builtIn": {
+					"description": "Whether the plugin comes with Jade, as the default plugins do (D-0084).",
+					"type": "boolean"
+				},
+				"plugin": {
+					"$ref": "#/$defs/PluginIdentifier"
+				},
+				"settings": {
+					"description": "The settings that the plugin declares in the order of its manifest, then\nthe standard settings of its agent: `program`, `arguments` and\n`environment` (D-0085). A plugin that does not declare exactly one\nagent has no standard settings.",
+					"items": {
+						"$ref": "#/$defs/Setting"
+					},
+					"type": "array"
+				},
+				"version": {
+					"description": "The version of the plugin.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"plugin",
+				"version",
+				"builtIn",
+				"settings"
+			],
+			"type": "object"
 		},
 		"Project": {
 			"description": "A folder that a person added, to which sessions belong (D-0045).",
@@ -3250,6 +3440,548 @@
 			],
 			"description": "Where a session is, as the sidebar groups sessions (D-0069)."
 		},
+		"Setting": {
+			"description": "A setting of a plugin, with its value.",
+			"properties": {
+				"control": {
+					"$ref": "#/$defs/SettingControl"
+				},
+				"description": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"key": {
+					"description": "The key of the setting, as the configuration file writes it under\n`[plugins.<identifier>.settings]`.",
+					"type": "string"
+				},
+				"problem": {
+					"description": "Why the value of the configuration file, or the one that the profile\nkeeps, is not valid, so the setting has its default.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"source": {
+					"$ref": "#/$defs/SettingSource"
+				},
+				"title": {
+					"description": "The name of the setting, for the person.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"key",
+				"title",
+				"source",
+				"control"
+			],
+			"type": "object"
+		},
+		"SettingChoice": {
+			"description": "One value that a text setting allows.",
+			"properties": {
+				"label": {
+					"description": "The name of the value, for the person.",
+					"type": "string"
+				},
+				"value": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"value",
+				"label"
+			],
+			"type": "object"
+		},
+		"SettingControl": {
+			"description": "How the person changes a setting, with its value and its default.",
+			"oneOf": [
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/TextSettingControl"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "text"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A text, or a choice among the values of `choices`. The program of an agent is a text."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/NumberSettingControl"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "number"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A number."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/IntegerSettingControl"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "integer"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "An integer."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/BooleanSettingControl"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "boolean"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A switch."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/ArgumentsSettingControl"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "arguments"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A list of arguments."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/VariablesSettingControl"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "variables"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A table of variables."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"properties": {
+						"type": {
+							"not": {
+								"enum": [
+									"text",
+									"number",
+									"integer",
+									"boolean",
+									"arguments",
+									"variables"
+								]
+							},
+							"type": "string"
+						}
+					},
+					"required": [
+						"type"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"SettingListResult": {
+			"description": "The result of `setting/list`.",
+			"properties": {
+				"plugins": {
+					"description": "The loaded plugins, ordered by identifier.",
+					"items": {
+						"$ref": "#/$defs/PluginSettings"
+					},
+					"type": "array"
+				},
+				"sequence": {
+					"description": "The sequence number of the topic `settings` that the list reflects.",
+					"format": "uint64",
+					"minimum": 0,
+					"type": "integer"
+				}
+			},
+			"required": [
+				"plugins",
+				"sequence"
+			],
+			"type": "object"
+		},
+		"SettingNotFound": {
+			"description": "The plugin has no setting with the key.",
+			"properties": {
+				"key": {
+					"type": "string"
+				},
+				"plugin": {
+					"$ref": "#/$defs/PluginIdentifier"
+				}
+			},
+			"required": [
+				"plugin",
+				"key"
+			],
+			"type": "object"
+		},
+		"SettingSetError": {
+			"description": "The errors of `setting/set`.",
+			"oneOf": [
+				{
+					"$ref": "#/$defs/PluginNotFound",
+					"properties": {
+						"reason": {
+							"const": "pluginNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/SettingNotFound",
+					"properties": {
+						"reason": {
+							"const": "settingNotFound",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/SettingSetInFile",
+					"properties": {
+						"reason": {
+							"const": "settingSetInFile",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/SettingValueInvalid",
+					"properties": {
+						"reason": {
+							"const": "settingValueInvalid",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"SettingSetInFile": {
+			"description": "The configuration file sets the setting. The file wins, so a client cannot\nchange the setting (D-0085).",
+			"properties": {
+				"key": {
+					"type": "string"
+				},
+				"plugin": {
+					"$ref": "#/$defs/PluginIdentifier"
+				}
+			},
+			"required": [
+				"plugin",
+				"key"
+			],
+			"type": "object"
+		},
+		"SettingSetParameters": {
+			"description": "The parameters of `setting/set`.",
+			"properties": {
+				"key": {
+					"description": "The key of the setting.",
+					"type": "string"
+				},
+				"plugin": {
+					"$ref": "#/$defs/PluginIdentifier"
+				},
+				"value": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/SettingValue"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "The new value. Left out, the setting goes back to its default."
+				}
+			},
+			"required": [
+				"plugin",
+				"key"
+			],
+			"type": "object"
+		},
+		"SettingSource": {
+			"anyOf": [
+				{
+					"const": "default",
+					"description": "Nothing sets the setting, so it has its default."
+				},
+				{
+					"const": "profile",
+					"description": "The profile keeps a value that a client set."
+				},
+				{
+					"const": "file",
+					"description": "The configuration file sets the setting. It wins, and a client shows it read only (D-0085)."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"not": {
+						"enum": [
+							"default",
+							"profile",
+							"file"
+						]
+					},
+					"type": "string"
+				}
+			],
+			"description": "Where the value of a setting comes from."
+		},
+		"SettingValue": {
+			"description": "A new value for a setting. Its type matches the setting's control.",
+			"oneOf": [
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/TextSettingValue"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "text"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A value of a text setting."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/NumberSettingValue"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "number"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A value of a number setting. An integer fits it too."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/IntegerSettingValue"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "integer"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A value of an integer setting."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/BooleanSettingValue"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "boolean"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A value of a boolean setting."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/ArgumentsSettingValue"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "arguments"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A value of the arguments of an agent."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/VariablesSettingValue"
+						},
+						{
+							"properties": {
+								"type": {
+									"const": "variables"
+								}
+							},
+							"required": [
+								"type"
+							],
+							"type": "object"
+						}
+					],
+					"description": "A value of the variables of an agent."
+				},
+				{
+					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
+					"properties": {
+						"type": {
+							"not": {
+								"enum": [
+									"text",
+									"number",
+									"integer",
+									"boolean",
+									"arguments",
+									"variables"
+								]
+							},
+							"type": "string"
+						}
+					},
+					"required": [
+						"type"
+					],
+					"type": "object"
+				}
+			]
+		},
+		"SettingValueInvalid": {
+			"description": "The value does not fit the setting: its type differs from the setting's\ncontrol, or the setting does not allow it.",
+			"properties": {
+				"key": {
+					"type": "string"
+				},
+				"plugin": {
+					"$ref": "#/$defs/PluginIdentifier"
+				},
+				"problem": {
+					"description": "What is wrong with the value, for the person. The member `reason` of\nthe error's data names the reason itself.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"plugin",
+				"key",
+				"problem"
+			],
+			"type": "object"
+		},
+		"SettingsSnapshot": {
+			"description": "The update of kind `settings/snapshot`: the settings of every plugin,\nwhich replace the list the client had.",
+			"properties": {
+				"plugins": {
+					"items": {
+						"$ref": "#/$defs/PluginSettings"
+					},
+					"type": "array"
+				}
+			},
+			"required": [
+				"plugins"
+			],
+			"type": "object"
+		},
 		"SlashCommand": {
 			"description": "A slash command that an agent announces, which the person runs by sending\na prompt that starts with its name (D-0040).",
 			"properties": {
@@ -3518,6 +4250,42 @@
 			},
 			"required": [
 				"multiline"
+			],
+			"type": "object"
+		},
+		"TextSettingControl": {
+			"description": "A setting that holds a text.",
+			"properties": {
+				"choices": {
+					"description": "The values that the setting allows. Empty when it takes any text.",
+					"items": {
+						"$ref": "#/$defs/SettingChoice"
+					},
+					"type": "array"
+				},
+				"default": {
+					"type": "string"
+				},
+				"value": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"value",
+				"default",
+				"choices"
+			],
+			"type": "object"
+		},
+		"TextSettingValue": {
+			"description": "The value of a text setting.",
+			"properties": {
+				"value": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"value"
 			],
 			"type": "object"
 		},
@@ -3976,7 +4744,7 @@
 			"type": "object"
 		},
 		"Update": {
-			"description": "One update of a topic, the payload of `subscription/update` (D-0083).\n\nOne type covers every topic, and the member `kind` says what the update is. A kind starts with the topic it travels on: `session/` for the topic `session/<identifier>`, then `index/`, `agents/` and `projects/`.\n\nAn update of a kind that this version does not know decodes to `Unknown` and keeps its members (D-0071).",
+			"description": "One update of a topic, the payload of `subscription/update` (D-0083).\n\nOne type covers every topic, and the member `kind` says what the update is. A kind starts with the topic it travels on: `session/` for the topic `session/<identifier>`, then `index/`, `agents/`, `projects/` and `settings/`.\n\nAn update of a kind that this version does not know decodes to `Unknown` and keeps its members (D-0071).",
 			"oneOf": [
 				{
 					"allOf": [
@@ -4378,6 +5146,44 @@
 					"description": "Every project."
 				},
 				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/PluginSettings"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "settings/plugin"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The settings of a plugin changed. They replace the settings of the plugin with the same identifier whole."
+				},
+				{
+					"allOf": [
+						{
+							"$ref": "#/$defs/SettingsSnapshot"
+						},
+						{
+							"properties": {
+								"kind": {
+									"const": "settings/snapshot"
+								}
+							},
+							"required": [
+								"kind"
+							],
+							"type": "object"
+						}
+					],
+					"description": "The settings of every plugin."
+				},
+				{
 					"description": "A value that a later version of the protocol adds. A receiver keeps it as it came and does not fail.",
 					"properties": {
 						"kind": {
@@ -4403,7 +5209,9 @@
 									"agents/snapshot",
 									"projects/project",
 									"projects/projectRemoved",
-									"projects/snapshot"
+									"projects/snapshot",
+									"settings/plugin",
+									"settings/snapshot"
 								]
 							},
 							"type": "string"
@@ -4464,6 +5272,36 @@
 			"required": [
 				"session",
 				"usage"
+			],
+			"type": "object"
+		},
+		"VariablesSettingControl": {
+			"description": "The variables of an agent, by name, which win over the ones of its plugin.\nThe default is none.",
+			"properties": {
+				"value": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"type": "object"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"type": "object"
+		},
+		"VariablesSettingValue": {
+			"description": "The variables of an agent, by name.",
+			"properties": {
+				"value": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"type": "object"
+				}
+			},
+			"required": [
+				"value"
 			],
 			"type": "object"
 		},
@@ -4718,6 +5556,30 @@
 			},
 			"result": {
 				"type": "null"
+			}
+		},
+		"setting/list": {
+			"changesState": false,
+			"error": {
+				"$ref": "#/$defs/NoError"
+			},
+			"params": {
+				"$ref": "#/$defs/Empty"
+			},
+			"result": {
+				"$ref": "#/$defs/SettingListResult"
+			}
+		},
+		"setting/set": {
+			"changesState": true,
+			"error": {
+				"$ref": "#/$defs/SettingSetError"
+			},
+			"params": {
+				"$ref": "#/$defs/SettingSetParameters"
+			},
+			"result": {
+				"$ref": "#/$defs/PluginSettings"
 			}
 		},
 		"subscribe": {

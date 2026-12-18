@@ -8,6 +8,7 @@ use crate::ConfigurationOptionIdentifier;
 use crate::PermissionOptionIdentifier;
 use crate::PermissionRequestIdentifier;
 use crate::PermissionRequestStatus;
+use crate::PluginIdentifier;
 use crate::ProjectIdentifier;
 use crate::QuestionIdentifier;
 use crate::QuestionStatus;
@@ -242,4 +243,61 @@ pub struct AnswerInvalid {
 
 impl AnswerInvalid {
 	pub const CODE: i64 = error_code::ANSWER_INVALID;
+}
+
+/// No loaded plugin has the identifier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("there is no plugin {plugin}")]
+pub struct PluginNotFound {
+	pub plugin: PluginIdentifier,
+}
+
+impl PluginNotFound {
+	pub const CODE: i64 = error_code::PLUGIN_NOT_FOUND;
+}
+
+/// The plugin has no setting with the key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the plugin {plugin} has no setting {key}")]
+pub struct SettingNotFound {
+	pub plugin: PluginIdentifier,
+	pub key: String,
+}
+
+impl SettingNotFound {
+	pub const CODE: i64 = error_code::SETTING_NOT_FOUND;
+}
+
+/// The configuration file sets the setting. The file wins, so a client cannot
+/// change the setting (D-0085).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the configuration file sets {key} of the plugin {plugin}, so it cannot be changed here")]
+pub struct SettingSetInFile {
+	pub plugin: PluginIdentifier,
+	pub key: String,
+}
+
+impl SettingSetInFile {
+	pub const CODE: i64 = error_code::SETTING_SET_IN_FILE;
+}
+
+/// The value does not fit the setting: its type differs from the setting's
+/// control, or the setting does not allow it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the value does not fit the setting {key} of the plugin {plugin}: {problem}")]
+pub struct SettingValueInvalid {
+	pub plugin: PluginIdentifier,
+	pub key: String,
+
+	/// What is wrong with the value, for the person. The member `reason` of
+	/// the error's data names the reason itself.
+	pub problem: String,
+}
+
+impl SettingValueInvalid {
+	pub const CODE: i64 = error_code::SETTING_VALUE_INVALID;
 }

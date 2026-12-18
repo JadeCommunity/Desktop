@@ -69,6 +69,8 @@ pub fn apply(state: &mut SessionSnapshot, closed: &mut Vec<Ask>, update: Update)
 		| Update::Project(_)
 		| Update::ProjectRemoved(_)
 		| Update::ProjectsSnapshot(_)
+		| Update::SettingsPlugin(_)
+		| Update::SettingsSnapshot(_)
 		| Update::Unknown(_) => false,
 	};
 }

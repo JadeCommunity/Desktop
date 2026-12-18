@@ -1,5 +1,5 @@
-//! The session model (D-0040): what the host knows about sessions, agents and
-//! projects, as clients receive it. No type of an agent's own protocol appears
+//! The session model (D-0040): what the host knows about sessions, agents,
+//! projects and plugin settings, as clients receive it. No type of an agent's own protocol appears
 //! here (D-0080). Each agent's plugin translates into these types.
 
 pub use self::agent::Agent;
@@ -68,6 +68,24 @@ pub use self::session::Session;
 pub use self::session::SessionDetailsUpdate;
 pub use self::session::SessionError;
 pub use self::session::SessionState;
+pub use self::setting::ArgumentsSettingControl;
+pub use self::setting::ArgumentsSettingValue;
+pub use self::setting::BooleanSettingControl;
+pub use self::setting::BooleanSettingValue;
+pub use self::setting::IntegerSettingControl;
+pub use self::setting::IntegerSettingValue;
+pub use self::setting::NumberSettingControl;
+pub use self::setting::NumberSettingValue;
+pub use self::setting::PluginSettings;
+pub use self::setting::Setting;
+pub use self::setting::SettingChoice;
+pub use self::setting::SettingControl;
+pub use self::setting::SettingSource;
+pub use self::setting::SettingValue;
+pub use self::setting::TextSettingControl;
+pub use self::setting::TextSettingValue;
+pub use self::setting::VariablesSettingControl;
+pub use self::setting::VariablesSettingValue;
 pub use self::slash_command::SlashCommand;
 pub use self::slash_command::SlashCommandsUpdate;
 pub use self::snapshot::SessionSnapshot;
@@ -98,6 +116,7 @@ mod plan;
 mod project;
 mod question;
 mod session;
+mod setting;
 mod slash_command;
 mod snapshot;
 mod time;

@@ -171,6 +171,8 @@ fn updated_session(update: &Update) -> Result<&SessionIdentifier, String> {
 		| Update::AgentsSnapshot(_)
 		| Update::Project(_)
 		| Update::ProjectRemoved(_)
-		| Update::ProjectsSnapshot(_) => Err(format!("the kind {} is not an update of a session", update.tag())),
+		| Update::ProjectsSnapshot(_)
+		| Update::SettingsPlugin(_)
+		| Update::SettingsSnapshot(_) => Err(format!("the kind {} is not an update of a session", update.tag())),
 	};
 }

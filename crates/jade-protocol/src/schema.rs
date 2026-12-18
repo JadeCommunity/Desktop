@@ -55,6 +55,8 @@ pub fn generate() -> String {
 	describe::<method::SessionDelete>(&mut generator, &mut methods);
 	describe::<method::PermissionAnswer>(&mut generator, &mut methods);
 	describe::<method::QuestionAnswer>(&mut generator, &mut methods);
+	describe::<method::SettingList>(&mut generator, &mut methods);
+	describe::<method::SettingSet>(&mut generator, &mut methods);
 
 	let notifications = json!({
 		SUBSCRIPTION_UPDATE_METHOD: { "params": generator.subschema_for::<SubscriptionUpdate>() },
