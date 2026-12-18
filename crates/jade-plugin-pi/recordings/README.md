@@ -13,6 +13,8 @@ Each file is a session of Pi 1.8.0 in RPC mode (`pi --mode rpc`), recorded on 20
 | `configuration.jsonl` | A change of model, a change of thinking level, and a model that does not exist. |
 | `extension-dialogs.jsonl` | An extension command that opens `select`, `confirm`, `input` and `editor`. |
 
+`models.jsonl` is not a session. It is the run that lists the models of Pi 1.8.0 before any session exists (T-0078), recorded on 2026-12-18 in an empty folder: `pi` with the arguments that its first step expects, and the `get_available_models` command of its `input` on standard input. Pi answered with one line and ended at the end of its input. The later step holds that line as `output`, and expects the models that the driver reads from it. `src/driver/tests/models.rs` replays it.
+
 The two retry recordings come from a local server that imitates the provider's Responses API. The dialogs come from a small extension with one command, `/ask`, that calls each dialog method of `ctx.ui` in turn.
 
 ## What was replaced

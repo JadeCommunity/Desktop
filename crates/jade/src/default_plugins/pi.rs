@@ -144,6 +144,39 @@ async fn pi_older_than_the_oldest_supported_version_needs_an_update() {
 }
 
 #[tokio::test]
+async fn pi_lists_its_models_through_the_component_as_the_recording_expects() {
+	let folder = folder_with_pi(Some("1.8.0"));
+	let host = host(folder.path());
+	let plugin = host.plugin("pi").expect("the plugin");
+
+	let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../jade-plugin-pi/recordings/models.jsonl");
+	let steps: Vec<serde_json::Value> = fs::read_to_string(path)
+		.expect("the recording")
+		.lines()
+		.map(|line| return serde_json::from_str(line).expect("a step is JSON"))
+		.collect();
+
+	let listing = tokio::time::timeout(LIMIT, plugin.list_models("pi"))
+		.await
+		.expect("the call ends in time")
+		.expect("the driver gives the listing");
+
+	let launch = plugin.listing_launch("pi", &listing).expect("the plugin declares the agent");
+	let input: serde_json::Value = serde_json::from_slice(&listing.input).expect("the input is one command");
+
+	assert_eq!(launch.program, "pi");
+	assert_eq!(serde_json::json!(launch.arguments), steps[0]["expect"]["arguments"]);
+	assert_eq!(input, steps[0]["expect"]["input"]);
+
+	let models = tokio::time::timeout(LIMIT, plugin.on_listing_output("pi", &steps[1]["output"].to_string()))
+		.await
+		.expect("the call ends in time")
+		.expect("the line translates");
+
+	assert_eq!(serde_json::json!(models), steps[1]["expect"]);
+}
+
+#[tokio::test]
 async fn driver_of_the_component_starts_pi_and_translates_what_it_prints() {
 	let folder = folder_with_pi(Some("1.8.0"));
 	let host = host(folder.path());

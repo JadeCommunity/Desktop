@@ -1,10 +1,12 @@
 use super::record::Model;
+use jade_protocol::AgentModel;
 use jade_protocol::ConfigurationOption;
 use jade_protocol::ConfigurationOptionCategory;
 use jade_protocol::ConfigurationOptionChoice;
 use jade_protocol::ConfigurationOptionControl;
 use jade_protocol::ConfigurationOptionIdentifier;
 use jade_protocol::SelectControl;
+use std::collections::BTreeMap;
 
 /// The identifier of the configuration option for the model.
 pub const MODEL_OPTION: &str = "model";
@@ -69,6 +71,8 @@ impl Configuration {
 			provider: provider.to_owned(),
 			name: String::new(),
 			context_window: None,
+			reasoning: false,
+			thinking_level_map: BTreeMap::new(),
 		});
 	}
 
@@ -108,19 +112,37 @@ fn model_option(current: &Model, models: &[Model]) -> ConfigurationOption {
 	};
 }
 
+/// A model as the list of agents shows it (T-0078). Its efforts are the
+/// thinking levels that a session offers for it, and none when the session
+/// would show no thinking level, as for a model that does not reason.
+pub fn agent_model(model: &Model) -> AgentModel {
+	let choice = model_choice(model);
+	let levels = model.thinking_levels();
+
+	let mut efforts = Vec::new();
+
+	if levels.len() > 1 {
+		efforts.extend(levels.into_iter().map(level_choice));
+	}
+
+	return AgentModel { value: choice.value, name: choice.name, description: choice.description, efforts };
+}
+
 fn model_choice(model: &Model) -> ConfigurationOptionChoice {
-	let name = if model.name.is_empty() { model.id.clone() } else { model.name.clone() };
+	let name = Some(&model.name)
+		.filter(|name| return !name.is_empty())
+		.unwrap_or(&model.id)
+		.clone();
 
 	return ConfigurationOptionChoice { value: model.choice_value(), name, description: Some(model.provider.clone()) };
 }
 
+fn level_choice(level: &str) -> ConfigurationOptionChoice {
+	return ConfigurationOptionChoice { value: level.to_owned(), name: capitalize(level), description: None };
+}
+
 fn thinking_level_option(current: &str, levels: &[String]) -> ConfigurationOption {
-	let choices = levels
-		.iter()
-		.map(|level| {
-			return ConfigurationOptionChoice { value: level.clone(), name: capitalize(level), description: None };
-		})
-		.collect();
+	let choices = levels.iter().map(|level| return level_choice(level)).collect();
 
 	return ConfigurationOption {
 		identifier: ConfigurationOptionIdentifier::new(THINKING_LEVEL_OPTION),
