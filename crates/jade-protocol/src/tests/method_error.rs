@@ -181,6 +181,12 @@ fn every_error_of_the_methods_that_drive_a_turn_comes_back_the_same() -> TestRes
 			error_code::CONFIGURATION_OPTION_VALUE_INVALID,
 			"configurationOptionValueInvalid",
 		),
+		(
+			SessionSetConfigurationOptionError::from(folder_missing()),
+			error_code::PROJECT_FOLDER_MISSING,
+			"projectFolderMissing",
+		),
+		(SessionSetConfigurationOptionError::from(not_ready()), error_code::AGENT_NOT_READY, "agentNotReady"),
 	])?;
 
 	return Ok(());

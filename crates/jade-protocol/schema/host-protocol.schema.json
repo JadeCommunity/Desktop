@@ -3070,6 +3070,32 @@
 						"reason"
 					],
 					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/ProjectFolderMissing",
+					"properties": {
+						"reason": {
+							"const": "projectFolderMissing",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/AgentNotReady",
+					"properties": {
+						"reason": {
+							"const": "agentNotReady",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
 				}
 			]
 		},
