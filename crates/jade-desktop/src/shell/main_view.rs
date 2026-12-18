@@ -1,13 +1,17 @@
+use std::collections::BTreeSet;
+
 use jade_client::SessionReading;
 use jade_client::SessionStatus;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentState;
+use jade_protocol::MessageIdentifier;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::SessionIdentifier;
 
 use super::Agent;
 use super::Refusal;
+use super::TurnClock;
 
 /// What fills the window beside the sidebar.
 #[derive(Debug, Default)]
@@ -94,16 +98,29 @@ pub struct OpenSession {
 
 	/// What the person should know about the session, such as why the host could not open it.
 	pub notice: Option<String>,
+
+	/// The turns whose tool calls and thinking the person unfolded, by the identifier of their prompt. Every turn starts
+	/// folded.
+	pub unfolded: BTreeSet<Option<MessageIdentifier>>,
+
+	/// Whether the person unfolded the plan.
+	pub plan_unfolded: bool,
+
+	/// How long the turns that the window watched worked.
+	pub clock: TurnClock,
 }
 
 impl OpenSession {
 	/// A session whose state has not come yet.
 	#[must_use]
-	pub const fn new(identifier: SessionIdentifier) -> Self {
+	pub fn new(identifier: SessionIdentifier) -> Self {
 		return Self {
 			identifier,
 			reading: SessionReading { state: None, status: SessionStatus::Loading },
 			notice: None,
+			unfolded: BTreeSet::new(),
+			plan_unfolded: false,
+			clock: TurnClock::default(),
 		};
 	}
 }

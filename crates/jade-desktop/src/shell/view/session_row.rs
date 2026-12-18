@@ -1,7 +1,10 @@
 use jade_protocol::Session;
 use jade_protocol::SessionState;
 use jade_protocol::Timestamp;
+use rune::Color;
+use rune::Current;
 use rune::El;
+use rune::Tx;
 use rune::col;
 use rune::el;
 use rune::icon;
@@ -30,7 +33,7 @@ const MINUS: &str = "\u{2212}";
 /// the title; the host, the added and removed lines and the agent's mark. The mark that the session waits for the
 /// person, or the spinner of its running turn, takes the place of the time.
 ///
-/// The project and the agent are looked up by identifier in `state`.
+/// The project and the agent are looked up by identifier in `state`. A press opens the session.
 pub fn session_row(session: &Session, state: &ShellState, theme: &Theme) -> El {
 	let colors = &theme.colors;
 	let typography = &theme.typography;
@@ -94,8 +97,13 @@ pub fn session_row(session: &Session, state: &ShellState, theme: &Theme) -> El {
 		}));
 
 	let agent_name = agent.map_or("", |agent| agent.name.as_str());
+	let open = state
+		.open_session()
+		.is_some_and(|open| return open.identifier == session.identifier);
 
-	return col()
+	let opening = session.identifier.clone();
+
+	let row = col()
 		.key(["session/", identifier].concat())
 		.role("listitem")
 		.label([session_title(session), project, LOCAL_HOST, agent_name].join(", "))
@@ -105,9 +113,27 @@ pub fn session_row(session: &Session, state: &ShellState, theme: &Theme) -> El {
 		.px(spacing.small)
 		.py(spacing.small)
 		.radius(theme.radii.medium)
+		.fill(row_fill(open, theme))
+		.hover_fill(colors.background_surface)
+		.on_press(move |state: &mut ShellState, _: &mut Tx| state.open(opening.clone()))
 		.child(first_line.a11y_hidden())
 		.child(title.a11y_hidden())
 		.child(third_line.a11y_hidden());
+
+	if open {
+		return row.current(Current::True);
+	}
+
+	return row;
+}
+
+/// The open session steps up from the sidebar.
+const fn row_fill(open: bool, theme: &Theme) -> Color {
+	if open {
+		return theme.colors.background_raised;
+	}
+
+	return theme.colors.background_sidebar;
 }
 
 /// A small square in the project's colour, with the first letter of its name.

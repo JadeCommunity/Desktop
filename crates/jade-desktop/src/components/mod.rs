@@ -7,7 +7,9 @@
 
 mod button;
 mod choice_group;
+mod diff_card;
 mod icon_button;
+mod markdown;
 mod search_field;
 mod sidebar;
 mod sidebar_group;
@@ -16,7 +18,9 @@ mod spinner;
 pub use button::Button;
 pub use choice_group::Choice;
 pub use choice_group::ChoiceGroup;
+pub use diff_card::DiffCard;
 pub use icon_button::IconButton;
+pub use markdown::Markdown;
 pub use search_field::SearchField;
 pub use sidebar::Sidebar;
 pub use sidebar_group::SidebarGroup;

@@ -10,6 +10,7 @@ pub use agent::Agent;
 pub use application::application;
 pub use clock::system_now;
 pub use connection::ConnectionState;
+pub use diffs::DiffStates;
 pub use main_view::MainView;
 pub use main_view::NewSession;
 pub use main_view::NewSessionPhase;
@@ -22,6 +23,13 @@ pub use session::LOCAL_HOST;
 pub use session::SessionGroup;
 pub use session::session_title;
 pub use state::ShellState;
+pub use transcript::Step;
+pub use transcript::TurnView;
+pub use transcript::duration_words;
+pub use transcript::prompt_text;
+pub use transcript::turns;
+pub use turn_clock::TurnClock;
+pub use turn_clock::is_running;
 pub use view::view;
 
 mod age;
@@ -29,12 +37,15 @@ mod agent;
 mod application;
 mod clock;
 mod connection;
+mod diffs;
 mod main_view;
 mod new_session;
 mod outbox;
 mod reply;
 mod session;
 mod state;
+mod transcript;
+mod turn_clock;
 mod view;
 
 #[cfg(any(test, feature = "playground"))]

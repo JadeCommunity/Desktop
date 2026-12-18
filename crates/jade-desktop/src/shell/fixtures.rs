@@ -6,6 +6,8 @@ use std::sync::OnceLock;
 
 use jade_client::ListStatus;
 use jade_client::Listing;
+use jade_client::SessionReading;
+use jade_client::SessionStatus;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentState;
 use jade_protocol::Project;
@@ -13,8 +15,12 @@ use jade_protocol::ProjectIdentifier;
 use jade_protocol::ProtocolVersion;
 use jade_protocol::Session;
 use jade_protocol::SessionIdentifier;
+use jade_protocol::SessionSnapshot;
 use jade_protocol::SessionState;
 use jade_protocol::Timestamp;
+use jade_protocol::ToolCallStatus;
+use jade_protocol::TranscriptEntry;
+use jade_protocol::TurnState;
 use jade_protocol::VersionRange;
 use rune::OwnedIcon;
 use rune::TextEdit;
@@ -345,6 +351,83 @@ pub fn new_session() -> ShellState {
 	state.main = MainView::NewSession(NewSession::default());
 
 	return state;
+}
+
+/// The state of a real session of Claude Code that recorded two tasks in its plan, wrote a file and edited it (T-0015).
+pub const CLAUDE_CODE_EDITS_AND_PLAN: &str =
+	include_str!("../../../jade-client/src/session/tests/recordings/claude-code-edits-and-plan.expected.json");
+
+/// The state of a real session of Pi that read a file, edited it and wrote another.
+pub const PI_EDIT_AND_WRITE: &str =
+	include_str!("../../../jade-client/src/session/tests/recordings/pi-edit-and-write.expected.json");
+
+/// The state of a real session of Claude Code that ran a command and answered.
+pub const CLAUDE_CODE_REPLY_WITH_TOOL: &str =
+	include_str!("../../../jade-client/src/session/tests/recordings/claude-code-reply-with-tool.expected.json");
+
+/// The state of a real session of Pi that offers two models.
+pub const PI_CONFIGURATION: &str =
+	include_str!("../../../jade-client/src/session/tests/recordings/pi-configuration.expected.json");
+
+/// A recorded state of a session.
+///
+/// # Panics
+///
+/// When the recording is not a state of a session, which a test of `jade-client` would catch first.
+#[must_use]
+pub fn recorded(recording: &str) -> SessionSnapshot {
+	return serde_json::from_str(recording).expect("a recording of jade-client holds the state of a session");
+}
+
+/// The shell with `snapshot` open in the main area, as the controller shows it, in a project named jade.
+#[must_use]
+pub fn open(snapshot: SessionSnapshot) -> ShellState {
+	let identifier = snapshot.details.identifier.clone();
+	let project = Project { identifier: snapshot.details.project.clone(), ..project("jade") };
+	let mut state =
+		ShellState { sessions: vec![snapshot.details.clone()], projects: vec![project], ..with_project(Vec::new()) };
+
+	state.open(identifier.clone());
+	state.show_reading(&identifier, SessionReading { state: Some(snapshot), status: SessionStatus::Ready }, NOW);
+
+	return state;
+}
+
+/// Claude Code's session of [`CLAUDE_CODE_EDITS_AND_PLAN`], open.
+#[must_use]
+pub fn claude_code_edits_and_plan() -> ShellState {
+	return open(recorded(CLAUDE_CODE_EDITS_AND_PLAN));
+}
+
+/// Pi's session of [`PI_EDIT_AND_WRITE`], open.
+#[must_use]
+pub fn pi_edit_and_write() -> ShellState {
+	return open(recorded(PI_EDIT_AND_WRITE));
+}
+
+/// Claude Code's session of [`CLAUDE_CODE_REPLY_WITH_TOOL`] while its command runs, before it answers.
+#[must_use]
+pub fn running_turn() -> SessionSnapshot {
+	let mut snapshot = recorded(CLAUDE_CODE_REPLY_WITH_TOOL);
+
+	snapshot.transcript.retain(|entry| return !matches!(entry, TranscriptEntry::Message(message) if message.role == jade_protocol::MessageRole::Assistant));
+
+	for entry in &mut snapshot.transcript {
+		if let TranscriptEntry::ToolCall(tool_call) = entry {
+			tool_call.status = ToolCallStatus::Running;
+		}
+	}
+
+	snapshot.turn = jade_protocol::Turn { state: TurnState::Running, stop_reason: None };
+	snapshot.details.state = SessionState::Working;
+
+	return snapshot;
+}
+
+/// The session of [`running_turn`], open.
+#[must_use]
+pub fn open_running_turn() -> ShellState {
+	return open(running_turn());
 }
 
 /// The long list with a search typed in the field, which keeps the rows whose title or project holds it.

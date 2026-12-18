@@ -1,6 +1,7 @@
 use jade_client::Listing;
 use jade_client::SessionReading;
 use jade_protocol::AgentIdentifier;
+use jade_protocol::MessageIdentifier;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::Session;
@@ -10,6 +11,7 @@ use rune::TextEdit;
 
 use super::Agent;
 use super::ConnectionState;
+use super::DiffStates;
 use super::Intent;
 use super::MainView;
 use super::NewSessionPhase;
@@ -17,6 +19,7 @@ use super::OpenSession;
 use super::Outbox;
 use super::Reply;
 use super::SessionGroup;
+use super::is_running;
 use super::session_title;
 use super::system_now;
 
@@ -57,6 +60,10 @@ pub struct ShellState {
 
 	/// Where the intents of the person go.
 	pub outbox: Outbox,
+
+	/// How the diffs of the open session show. They live here rather than in the open session, so that a diff view
+	/// always finds a state to read.
+	pub diffs: DiffStates,
 }
 
 impl Default for ShellState {
@@ -73,6 +80,7 @@ impl Default for ShellState {
 			now: system_now(),
 			main: MainView::Empty,
 			outbox: Outbox::default(),
+			diffs: DiffStates::default(),
 		};
 	}
 }
@@ -163,19 +171,54 @@ impl ShellState {
 		}
 
 		self.main = MainView::Session(Box::new(OpenSession::new(identifier.clone())));
+		self.diffs = DiffStates::default();
 		self.outbox.send(Intent::Open(identifier));
 	}
 
-	/// Takes the state of the open session, as `jade-client` keeps it now. A reading of a session that is no longer
-	/// open is dropped.
-	pub fn show_reading(&mut self, identifier: &SessionIdentifier, reading: SessionReading) {
+	/// Takes the state of the open session, as `jade-client` keeps it now, which the window saw at `at`. A reading of a
+	/// session that is no longer open is dropped.
+	pub fn show_reading(&mut self, identifier: &SessionIdentifier, reading: SessionReading, at: Timestamp) {
 		let MainView::Session(open) = &mut self.main else {
 			return;
 		};
 
-		if open.identifier == *identifier {
-			open.reading = reading;
+		if open.identifier != *identifier {
+			return;
 		}
+
+		if let Some(state) = &reading.state {
+			open.clock.observe(open.reading.state.as_ref(), state, at);
+			self.diffs.follow(&state.transcript);
+		}
+
+		open.reading = reading;
+	}
+
+	/// Unfolds the tool calls and the thinking of the turn that answers `prompt`, or folds them again.
+	pub fn toggle_turn(&mut self, prompt: Option<MessageIdentifier>) {
+		let MainView::Session(open) = &mut self.main else {
+			return;
+		};
+
+		if !open.unfolded.remove(&prompt) {
+			open.unfolded.insert(prompt);
+		}
+	}
+
+	/// Unfolds the plan of the open session, or folds it again.
+	pub fn toggle_plan(&mut self) {
+		if let MainView::Session(open) = &mut self.main {
+			open.plan_unfolded = !open.plan_unfolded;
+		}
+	}
+
+	/// Whether the open session runs a turn.
+	#[must_use]
+	pub fn is_turn_running(&self) -> bool {
+		return self
+			.open_session()
+			.and_then(|open| return open.reading.state.as_ref())
+			.is_some_and(|state| return is_running(&state.turn));
 	}
 
 	/// Applies how the host answered an intent.
@@ -200,11 +243,12 @@ impl ShellState {
 		}
 	}
 
-	/// Moves the clock of the rows to `now`, and returns whether the view must draw again.
+	/// Moves the clock of the window to `now`, and returns whether the view must draw again.
 	///
-	/// The clock moves only when the rows could read another time, so most ticks change nothing.
-	pub const fn tick(&mut self, now: Timestamp) -> bool {
-		if now.0.saturating_sub(self.now.0) < CLOCK_STEP_MILLISECONDS {
+	/// The clock moves every second while the open session runs a turn, whose time counts up, and otherwise only when
+	/// the rows could read another time, so most ticks change nothing.
+	pub fn tick(&mut self, now: Timestamp) -> bool {
+		if !self.is_turn_running() && now.0.saturating_sub(self.now.0) < CLOCK_STEP_MILLISECONDS {
 			return false;
 		}
 

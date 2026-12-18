@@ -22,7 +22,8 @@ mod tokens;
 mod tests;
 
 /// The top-level groups of the Playground's list, in order.
-const GROUPS: &[&str] = &["Tokens", "Components", "Controls", "Inputs", "Feedback", "Containers", "Shell", "Icons"];
+const GROUPS: &[&str] =
+	&["Tokens", "Components", "Controls", "Inputs", "Feedback", "Containers", "Shell", "Session", "Icons"];
 
 /// Jade's application with the Playground attached.
 #[must_use]

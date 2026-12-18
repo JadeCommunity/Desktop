@@ -9,7 +9,7 @@ workspace = true
 
 [features]
 # Rune's Playground with stories for the theme (T-0031). Off by default, so a normal build holds no story.
-playground = []
+playground = ["dep:serde_json"]
 
 [[bin]]
 name = "jade-playground"
@@ -20,7 +20,8 @@ required-features = ["playground"]
 jade-client.workspace = true
 jade-protocol.workspace = true
 rune.workspace = true
-rune-kit.workspace = true
+rune-kit = { workspace = true, features = ["markdown"] }
+serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["process", "rt-multi-thread", "sync", "time"] }
 
