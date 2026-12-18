@@ -27,6 +27,8 @@ use std::collections::BTreeMap;
 use std::path::Component;
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::PoisonError;
+use std::sync::RwLock;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
 use tokio::sync::Mutex;
@@ -92,7 +94,9 @@ impl From<agents::Status> for AgentStatus {
 /// A plugin that loaded: its manifest, and its component when it has one.
 ///
 /// The host creates the instance on the first call and keeps it (D-0055).
-/// Calls into one plugin run one at a time.
+/// Calls into one plugin run one at a time. Each call reads the settings that
+/// the plugin has when it starts, so a change of a setting reaches the next
+/// call without a new instance.
 pub struct Plugin {
 	manifest: Manifest,
 	origin: PluginOrigin,
@@ -100,7 +104,7 @@ pub struct Plugin {
 	environment: Arc<HostEnvironment>,
 	runtime: Option<Runtime>,
 	icons: BTreeMap<String, String>,
-	settings: PluginSettings,
+	settings: RwLock<Arc<PluginSettings>>,
 	instance: Mutex<Option<Running>>,
 	instantiations: AtomicU64,
 }
@@ -131,7 +135,7 @@ impl Plugin {
 		let runtime = Runtime::load(engine, files, &manifest)?;
 
 		return Ok(Self {
-			settings: PluginSettings::defaults(&manifest),
+			settings: RwLock::new(Arc::new(PluginSettings::defaults(&manifest))),
 			icons: read_icons(files, &manifest),
 			manifest,
 			origin,
@@ -156,18 +160,18 @@ impl Plugin {
 		return self.icons.get(agent).map(String::as_str);
 	}
 
-	/// The settings of the plugin: the defaults until the host reads the
-	/// configuration (see `PluginHost::configure`).
+	/// The settings of the plugin as they are now: the defaults until the host
+	/// reads the configuration (see `PluginHost::configure`).
 	#[must_use]
-	pub const fn settings(&self) -> &PluginSettings {
-		return &self.settings;
+	pub fn settings(&self) -> Arc<PluginSettings> {
+		// A panic cannot leave the settings half written: a write replaces the `Arc` whole.
+		return Arc::clone(&self.settings.read().unwrap_or_else(PoisonError::into_inner));
 	}
 
-	/// Gives the plugin the settings that the host worked out. The plugin drops
-	/// its instance, so that the next call starts one that follows them.
-	pub(super) fn set_settings(&mut self, settings: PluginSettings) {
-		self.settings = settings;
-		*self.instance.get_mut() = None;
+	/// Gives the plugin the settings that the host worked out. The calls that
+	/// start after it read them, and the instance stays.
+	pub(crate) fn set_settings(&self, settings: PluginSettings) {
+		*self.settings.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(settings);
 	}
 
 	/// What starts the agent with this identifier, with the standard settings of
@@ -180,7 +184,7 @@ impl Plugin {
 			.iter()
 			.find(|declaration| return declaration.identifier == agent)?;
 
-		return Some(AgentLaunch::new(declaration, &self.settings.standard()));
+		return Some(AgentLaunch::new(declaration, &self.settings().standard()));
 	}
 
 	/// What starts the agent with this identifier for one session, with what
@@ -194,7 +198,7 @@ impl Plugin {
 			.iter()
 			.find(|declaration| return declaration.identifier == agent)?;
 
-		return Some(AgentLaunch::for_session(declaration, &self.settings.standard(), session));
+		return Some(AgentLaunch::for_session(declaration, &self.settings().standard(), session));
 	}
 
 	/// Whether the plugin can drive the sessions of its agents: it has a
@@ -243,11 +247,15 @@ impl Plugin {
 	/// Returns an error when the plugin has no component, when the call passes
 	/// its memory or time limit, or when the plugin traps.
 	pub async fn detect(&self, agent: &str) -> Result<AgentStatus, CallError> {
-		let settings = self.interface_settings();
+		let current = self.settings();
+		let settings = interface_settings(&current);
+		let replacement = current.program_replacement(&self.manifest);
+		drop(current);
+
 		let mut slot = self.instance.lock().await;
 		let mut running = self.take_instance(&mut slot).await?;
 
-		let status = running.detect(agent, &settings, &self.limits).await?;
+		let status = running.detect(agent, &settings, replacement, &self.limits).await?;
 
 		*slot = Some(running);
 		drop(slot);
@@ -268,7 +276,7 @@ impl Plugin {
 	/// [`detect`](Self::detect) can, or when the host refuses what the driver
 	/// returned.
 	pub async fn start_session(&self, start: &SessionStart) -> Result<SessionLaunch, CallError> {
-		let session = start.to_interface(self.interface_settings());
+		let session = start.to_interface(interface_settings(&self.settings()));
 		let mut slot = self.instance.lock().await;
 		let (mut running, driver) = self.take_driver(&mut slot).await?;
 
@@ -381,37 +389,32 @@ impl Plugin {
 		return Ok((running, driver));
 	}
 
-	/// The settings of the plugin, as the host API passes them.
-	fn interface_settings(&self) -> Vec<settings::Setting> {
-		return self
-			.settings
-			.iter()
-			.filter_map(|(setting, value)| {
-				let value = match value {
-					SettingValue::Text(text) => settings::Value::Text(text.clone()),
-					SettingValue::Number(number) => settings::Value::Number(*number),
-					SettingValue::Integer(integer) => settings::Value::Integer(*integer),
-					SettingValue::Boolean(boolean) => settings::Value::Boolean(*boolean),
-					// Only the standard settings hold lists and tables, and the plugin does not get them.
-					SettingValue::Arguments(_) | SettingValue::Variables(_) => return None,
-				};
-
-				return Some(settings::Setting { key: setting.key.clone(), value });
-			})
-			.collect();
-	}
-
 	async fn start(&self, runtime: &Runtime) -> Result<Running, CallError> {
-		let mut programs = ProgramAccess::new(self.manifest.named_programs(), Arc::clone(&self.environment));
-
-		if let Some((name, replacement)) = self.settings.program_replacement(&self.manifest) {
-			programs = programs.with_replacement(name, replacement);
-		}
+		let programs = ProgramAccess::new(self.manifest.named_programs(), Arc::clone(&self.environment));
 
 		self.instantiations.fetch_add(1, Ordering::Relaxed);
 
 		return runtime.start(PluginState::new(programs, &self.limits), &self.limits).await;
 	}
+}
+
+/// The settings that `settings` gives the plugin, as the host API passes them.
+fn interface_settings(settings: &PluginSettings) -> Vec<settings::Setting> {
+	return settings
+		.iter()
+		.filter_map(|(setting, value)| {
+			let value = match value {
+				SettingValue::Text(text) => settings::Value::Text(text.clone()),
+				SettingValue::Number(number) => settings::Value::Number(*number),
+				SettingValue::Integer(integer) => settings::Value::Integer(*integer),
+				SettingValue::Boolean(boolean) => settings::Value::Boolean(*boolean),
+				// Only the standard settings hold lists and tables, and the plugin does not get them.
+				SettingValue::Arguments(_) | SettingValue::Variables(_) => return None,
+			};
+
+			return Some(settings::Setting { key: setting.key.clone(), value });
+		})
+		.collect();
 }
 
 /// Reads the icon that each agent of `manifest` declares, as SVG documents.

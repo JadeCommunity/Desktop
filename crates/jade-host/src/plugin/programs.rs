@@ -61,6 +61,13 @@ impl ProgramAccess {
 		return self;
 	}
 
+	/// Puts `replacement`, as `(name, program)`, in place of the replacements
+	/// that were set, or removes them all when there is none. The settings of a
+	/// plugin can change between two calls of one instance.
+	pub(super) fn set_replacement(&mut self, replacement: Option<(String, String)>) {
+		self.replacements = replacement.into_iter().collect();
+	}
+
 	fn is_reachable(&self, name: &str) -> bool {
 		return self.available && self.named.contains(name);
 	}
