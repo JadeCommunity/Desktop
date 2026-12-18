@@ -68,9 +68,12 @@ kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scrol
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Fsettled/group-header/count text [220.22 352.0 7.78 16.0] "1"
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Fsettled/group-header/chevron icon [232.0 354.0 12.0 12.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer group [0.0 712.0 260.0 48.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/connection status [8.0 720.0 244.0 32.0] "Connected"
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/connection/#0 group [16.0 732.0 8.0 8.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/connection/#1 text [32.0 728.0 62.15 16.0] "Connected"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom group [8.0 720.0 244.0 32.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/settings button [8.0 722.0 28.0 28.0] "Settings"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/settings/icon icon [14.0 728.0 16.0 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/connection status [36.0 720.0 216.0 32.0] "Connected"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/connection/#0 group [44.0 732.0 8.0 8.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/connection/#1 text [60.0 728.0 62.15 16.0] "Connected"
 kit-root/shell/split/sidebar-region/pane-open-main group [0.0 0.0 0.0 0.0]
 kit-root/shell/split/sidebar-region/pane-open group [0.0 0.0 0.0 0.0]
 kit-root/shell/split/sidebar-region/sidebar-grip separator [254.0 0.0 6.0 760.0] "Resize sidebar"

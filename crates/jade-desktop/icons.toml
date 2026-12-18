@@ -44,10 +44,12 @@ icons = [
 	"reicon:code-file",
 	"reicon:image",
 
-	# The icons of the shell: the new session button, the host of a row and the mark of a session that waits.
+	# The icons of the shell: the new session button, the host of a row, the mark of a session that waits and the
+	# settings button.
 	"reicon:edit",
 	"reicon:monitor",
 	"reicon:alert-circle-filled",
+	"reicon:settings",
 
 	# The icons of the session view: sending a prompt, stopping a turn, and the menu that settles or deletes a session.
 	"reicon:arrow-up",
