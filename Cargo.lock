@@ -782,9 +782,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "jade-plugin-acp"
+name = "jade-plugin-claude-code"
 version = "0.1.0"
 dependencies = [
+ "jade-protocol",
+ "semver",
+ "serde",
+ "serde_json",
  "wit-bindgen",
 ]
 

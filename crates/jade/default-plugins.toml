@@ -7,7 +7,8 @@
 # paths inside the folder.
 
 [[plugin]]
-package = "jade-plugin-acp"
+package = "jade-plugin-claude-code"
+files = ["icon.svg"]
 
 [[plugin]]
 package = "jade-plugin-pi"

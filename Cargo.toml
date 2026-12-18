@@ -4,7 +4,7 @@ members = [
 	"crates/jade-client",
 	"crates/jade-desktop",
 	"crates/jade-host",
-	"crates/jade-plugin-acp",
+	"crates/jade-plugin-claude-code",
 	"crates/jade-plugin-pi",
 	"crates/jade-protocol",
 ]

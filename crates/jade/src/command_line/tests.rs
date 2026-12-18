@@ -15,7 +15,10 @@ fn status() -> HostStatusResult {
 		version: "1.2.3".to_owned(),
 		state_directory: "/state".to_owned(),
 		socket: "/state/host.sock".to_owned(),
-		loaded_plugins: vec![LoadedPlugin { identifier: PluginIdentifier::new("acp"), version: "0.4.0".to_owned() }],
+		loaded_plugins: vec![LoadedPlugin {
+			identifier: PluginIdentifier::new("claude-code"),
+			version: "0.4.0".to_owned(),
+		}],
 		failed_plugins: Vec::new(),
 		configuration_problems: Vec::new(),
 		environment_captured: true,
@@ -30,7 +33,7 @@ fn report_prints_the_version_the_directory_the_socket_and_the_plugins() {
 	assert!(report.contains("Version: 1.2.3"), "{report}");
 	assert!(report.contains("State directory: /state"), "{report}");
 	assert!(report.contains("Socket: /state/host.sock"), "{report}");
-	assert!(report.contains("  acp 0.4.0"), "{report}");
+	assert!(report.contains("  claude-code 0.4.0"), "{report}");
 	assert!(report.contains("Environment: captured from the login shell"), "{report}");
 }
 
