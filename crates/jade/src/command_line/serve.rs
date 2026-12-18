@@ -16,6 +16,8 @@ use jade_host::project::add_project_methods;
 use jade_host::session_store::DATABASE_FILE_NAME;
 use jade_host::session_store::SessionStore;
 use jade_host::session_store::StoredSettings;
+use jade_host::settings::ProfileSettings;
+use jade_host::settings::add_setting_methods;
 use jade_host::socket::Router;
 use jade_host::socket::Server;
 use jade_host::socket::UnixSocketListener;
@@ -88,6 +90,7 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 	let store = Arc::new(SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME))?);
 	let projects = Projects::new(Arc::clone(&store));
 	let stored_settings = store.settings()?;
+	let file_settings = configuration.plugins.clone();
 
 	let loading = tokio::task::spawn_blocking(move || return load(&configuration, &stored_settings));
 
@@ -114,6 +117,8 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 		statuses = AgentStatuses::detect(Arc::clone(&plugins), Arc::clone(&environment)) => statuses,
 	};
 
+	let settings = ProfileSettings::new(Arc::clone(&plugins), file_settings, Arc::clone(&store), statuses.clone());
+
 	let sessions = Sessions::new(
 		plugins,
 		environment,
@@ -124,7 +129,8 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 	)?;
 
 	let router = add_session_methods(add_agent_methods(add_host_status(Router::new(), status), &statuses), &sessions);
-	let server = Server::new(add_project_methods(router, &projects, &sessions));
+	let router = add_setting_methods(add_project_methods(router, &projects, &sessions), &settings);
+	let server = Server::new(router);
 
 	// Dropping the listener when this function returns removes the socket file.
 	let result = tokio::select! {
