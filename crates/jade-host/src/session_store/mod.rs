@@ -27,6 +27,7 @@ pub use self::error::StoreError;
 pub(crate) use self::index::SessionIndex;
 pub use self::projects::StoredProject;
 pub(crate) use self::requests::Ask;
+pub(crate) use self::requests::Requests;
 
 mod cache;
 mod database;

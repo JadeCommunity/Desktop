@@ -1,7 +1,12 @@
 use super::sessions::Sessions;
+use crate::socket::Caller;
 use crate::socket::Router;
 use crate::socket::add_method;
+use crate::socket::add_method_with_caller;
+use jade_protocol::Answerer;
 use jade_protocol::INDEX_TOPIC;
+use jade_protocol::PermissionAnswerParameters;
+use jade_protocol::QuestionAnswerParameters;
 use jade_protocol::SESSION_TOPIC_PREFIX;
 use jade_protocol::SessionCreateParameters;
 use jade_protocol::SessionIdentifier;
@@ -10,6 +15,8 @@ use jade_protocol::SessionPromptParameters;
 use jade_protocol::SessionSetConfigurationOptionParameters;
 use jade_protocol::method::Empty;
 use jade_protocol::method::NoError;
+use jade_protocol::method::PermissionAnswer;
+use jade_protocol::method::QuestionAnswer;
 use jade_protocol::method::SessionCancel;
 use jade_protocol::method::SessionClose;
 use jade_protocol::method::SessionCreate;
@@ -25,9 +32,9 @@ use jade_protocol::method::SessionSettle;
 ///
 /// The methods are `session/list`, `session/create`, `session/open`,
 /// `session/close`, `session/prompt`, `session/cancel`,
-/// `session/set_config_option`, `session/settle` and `session/delete`. The
-/// topic of a session is `session/<identifier>`, and the topic of the index is
-/// `index`.
+/// `session/set_config_option`, `session/settle`, `session/delete`,
+/// `permission/answer` and `question/answer`. The topic of a session is
+/// `session/<identifier>`, and the topic of the index is `index`.
 #[must_use]
 pub fn add_session_methods(router: Router, sessions: &Sessions) -> Router {
 	let topics = sessions.clone();
@@ -77,9 +84,30 @@ pub fn add_session_methods(router: Router, sessions: &Sessions) -> Router {
 			return async move { return sessions.delete(&parameters.session) };
 		});
 
+	let router = add_method_with_caller::<PermissionAnswer, _, _, _, _>(
+		router,
+		sessions,
+		|sessions, parameters: PermissionAnswerParameters, caller: Caller| {
+			return async move { return sessions.answer_permission(parameters, answerer(&caller)).await };
+		},
+	);
+
+	let router = add_method_with_caller::<QuestionAnswer, _, _, _, _>(
+		router,
+		sessions,
+		|sessions, parameters: QuestionAnswerParameters, caller: Caller| {
+			return async move { return sessions.answer_question(parameters, answerer(&caller)).await };
+		},
+	);
+
 	return router
 		.topic(INDEX_TOPIC, sessions.index_topic())
 		.topic_family(SESSION_TOPIC_PREFIX, move |identifier| {
 			return topics.topic(&SessionIdentifier::new(identifier));
 		});
+}
+
+/// The client that answers an ask, by the name it gave (D-0097).
+fn answerer(caller: &Caller) -> Answerer {
+	return Answerer { name: caller.name().map(str::to_owned) };
 }

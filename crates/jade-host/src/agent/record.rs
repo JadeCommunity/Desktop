@@ -1,6 +1,7 @@
 use super::identifier::now;
 use super::identifier::random_identifier;
 use crate::session_store::Ask;
+use crate::session_store::Requests;
 use crate::session_store::SessionCache;
 use crate::session_store::SessionIndex;
 use crate::session_store::SessionStore;
@@ -208,7 +209,7 @@ impl SessionRecord {
 	pub(super) fn end_turn(&self, reason: Option<StopReason>) {
 		let mut state = self.lock();
 
-		self.cancel_asks(&mut state);
+		self.cancel_pending(&mut state);
 		self.publish_turn(&mut state, TurnState::Idle, reason);
 		self.sync_waiting(&mut state);
 
@@ -242,6 +243,36 @@ impl SessionRecord {
 		let mut state = self.lock();
 
 		state.cache.publish(&ask.update(&self.identifier));
+		self.sync_waiting(&mut state);
+		drop(state);
+	}
+
+	/// A client answers an ask of the agent: `resolve` makes the update that
+	/// answers it from the asks of the session, and the record publishes it.
+	/// The asks change under the lock of the record, so of two answers to one
+	/// ask the first wins, and `resolve` refuses the second.
+	///
+	/// # Errors
+	///
+	/// Fails with the error of `resolve`, and publishes nothing then.
+	pub(super) fn answer<E>(&self, resolve: impl FnOnce(&Requests) -> Result<Update, E>) -> Result<(), E> {
+		let mut state = self.lock();
+
+		let update = resolve(state.cache.content().requests())?;
+
+		state.cache.publish(&update);
+		self.sync_waiting(&mut state);
+		drop(state);
+
+		return Ok(());
+	}
+
+	/// Cancels the asks that wait, for every client, because no answer can
+	/// reach the agent any more.
+	pub(super) fn cancel_asks(&self) {
+		let mut state = self.lock();
+
+		self.cancel_pending(&mut state);
 		self.sync_waiting(&mut state);
 		drop(state);
 	}
@@ -345,7 +376,7 @@ impl SessionRecord {
 	}
 
 	/// Cancels the asks that wait, for every client.
-	fn cancel_asks(&self, state: &mut RecordState) {
+	fn cancel_pending(&self, state: &mut RecordState) {
 		for update in state.cache.content().requests().cancellations(&self.identifier) {
 			state.cache.publish(&update);
 		}

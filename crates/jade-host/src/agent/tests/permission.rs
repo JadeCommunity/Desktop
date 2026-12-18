@@ -1,0 +1,268 @@
+//! Permission requests and questions of the agent (T-0012): every client of
+//! the session sees them, the first answer wins and reaches the agent, and
+//! the other clients learn who answered.
+
+use super::script::done;
+use super::script::ends_turn;
+use super::script::print;
+use super::script::texts_of;
+use super::script::turns;
+use super::support::Client;
+use super::support::Fixture;
+use jade_protocol::Answerer;
+use jade_protocol::ChoiceAnswer;
+use jade_protocol::PermissionOptionIdentifier;
+use jade_protocol::PermissionRequestIdentifier;
+use jade_protocol::PermissionRequestStatus;
+use jade_protocol::PermissionRequestUpdate;
+use jade_protocol::QuestionAnswer;
+use jade_protocol::QuestionOptionIdentifier;
+use jade_protocol::QuestionStatus;
+use jade_protocol::QuestionUpdate;
+use jade_protocol::SessionIdentifier;
+use jade_protocol::StopReason;
+use jade_protocol::TurnState;
+use jade_protocol::Update;
+use jade_protocol::error_code;
+use serde_json::Value;
+use serde_json::json;
+
+/// A script whose agent asks with a line of type `kind` on a prompt, then
+/// echoes the line of the answer it gets and ends the turn.
+fn asking(kind: &str) -> Value {
+	return json!({
+		"prompt": [print(&json!({ "type": kind }))],
+		"answer": ["echo", done("turnEnded")],
+	});
+}
+
+fn permission_answer(session: &SessionIdentifier, option: &str) -> Value {
+	return json!({ "session": session, "request": "request", "option": option });
+}
+
+fn question_answer(session: &SessionIdentifier, answer: &Value) -> Value {
+	return json!({ "session": session, "question": "question", "answer": answer });
+}
+
+fn named(name: &str) -> Answerer {
+	return Answerer { name: Some(name.to_owned()) };
+}
+
+/// Reads updates until the permission request has `status`, and returns it.
+async fn permission_request(client: &mut Client, status: PermissionRequestStatus) -> PermissionRequestUpdate {
+	let updates = client
+		.updates_until(|update| {
+			return matches!(update, Update::SessionPermissionRequest(request) if request.status == status);
+		})
+		.await;
+
+	let Some(Update::SessionPermissionRequest(request)) = updates.into_iter().last() else {
+		panic!("the last update is the permission request");
+	};
+
+	return request;
+}
+
+/// Reads updates until the question has `status`, and returns it.
+async fn question(client: &mut Client, status: QuestionStatus) -> QuestionUpdate {
+	let updates = client
+		.updates_until(|update| return matches!(update, Update::SessionQuestion(question) if question.status == status))
+		.await;
+
+	let Some(Update::SessionQuestion(question)) = updates.into_iter().last() else {
+		panic!("the last update is the question");
+	};
+
+	return question;
+}
+
+/// The line that the agent read for the answer, which it echoes as its reply.
+fn received(updates: &[Update]) -> Option<Value> {
+	return texts_of(updates, "reply-0")
+		.last()
+		.map(|line| return serde_json::from_str(line).expect("the agent read a line of JSON"));
+}
+
+#[tokio::test]
+async fn the_first_answer_reaches_the_agent_and_the_other_clients_learn_who_answered() {
+	let fixture = Fixture::new(&asking("ask"));
+	let mut first = fixture.client_named("A").await;
+	let mut second = fixture.client_named("B").await;
+	let session = first.create("first").await;
+
+	second.subscribe(&session.identifier).await;
+	first.prompt(&session.identifier, "Run it").await.expect("the prompt is sent");
+	permission_request(&mut second, PermissionRequestStatus::Pending).await;
+
+	first
+		.call("permission/answer", &permission_answer(&session.identifier, "allow"))
+		.await
+		.expect("the first answer wins");
+
+	let answered = permission_request(&mut second, PermissionRequestStatus::Answered).await;
+	let updates = second.updates_until(ends_turn).await;
+	let details = fixture.sessions.session(&session.identifier).expect("the session exists");
+
+	assert_eq!(answered.answered_by, Some(named("A")));
+	assert_eq!(answered.selected_option, Some(PermissionOptionIdentifier::new("allow")));
+	assert_eq!(received(&updates), Some(json!({ "type": "answer", "request": "request", "option": "allow" })));
+	assert_eq!(turns(&updates), [(TurnState::Running, None), (TurnState::Idle, Some(StopReason::TurnEnded))]);
+	assert!(!details.waiting_for_person);
+}
+
+#[tokio::test]
+async fn a_second_answer_is_refused_because_the_request_was_answered() {
+	let fixture = Fixture::new(&asking("ask"));
+	let mut first = fixture.client_named("A").await;
+	let mut second = fixture.client_named("B").await;
+	let session = first.create("first").await;
+
+	first.prompt(&session.identifier, "Run it").await.expect("the prompt is sent");
+	permission_request(&mut first, PermissionRequestStatus::Pending).await;
+
+	let answer = permission_answer(&session.identifier, "allow");
+
+	first.call("permission/answer", &answer).await.expect("the first answer wins");
+
+	let error = second
+		.call("permission/answer", &answer)
+		.await
+		.expect_err("the request was answered");
+
+	assert_eq!(error.code, error_code::PERMISSION_REQUEST_NOT_PENDING);
+	assert_eq!(error.data.as_ref().map(|data| return &data["status"]), Some(&json!("answered")));
+}
+
+#[tokio::test]
+async fn of_two_answers_at_once_one_wins() {
+	let fixture = Fixture::new(&asking("ask"));
+	let mut first = fixture.client_named("A").await;
+	let mut second = fixture.client_named("B").await;
+	let session = first.create("first").await;
+
+	first.prompt(&session.identifier, "Run it").await.expect("the prompt is sent");
+	permission_request(&mut first, PermissionRequestStatus::Pending).await;
+
+	let answer = permission_answer(&session.identifier, "allow");
+	let (from_first, from_second) =
+		tokio::join!(first.call("permission/answer", &answer), second.call("permission/answer", &answer));
+
+	let answered = permission_request(&mut first, PermissionRequestStatus::Answered).await;
+
+	let (winner, refused) = match (from_first, from_second) {
+		(Ok(_), Err(refused)) => ("A", refused),
+		(Err(refused), Ok(_)) => ("B", refused),
+		results => panic!("exactly one answer wins: {results:?}"),
+	};
+
+	assert_eq!(refused.code, error_code::PERMISSION_REQUEST_NOT_PENDING);
+	assert_eq!(answered.answered_by, Some(named(winner)));
+}
+
+#[tokio::test]
+async fn a_client_that_subscribes_later_receives_the_pending_request() {
+	let fixture = Fixture::new(&asking("ask"));
+	let mut first = fixture.client_named("A").await;
+	let session = first.create("first").await;
+
+	first.prompt(&session.identifier, "Run it").await.expect("the prompt is sent");
+	permission_request(&mut first, PermissionRequestStatus::Pending).await;
+
+	let mut third = fixture.client_named("C").await;
+	third.subscribe_from(&format!("session/{}", session.identifier), None).await;
+
+	let Update::SessionSnapshot(snapshot) = third.next_update().await else {
+		panic!("a subscription without a sequence number starts with a snapshot");
+	};
+
+	let pending: Vec<_> = snapshot
+		.permission_requests
+		.iter()
+		.map(|request| return (request.identifier.clone(), request.status.clone()))
+		.collect();
+
+	assert_eq!(pending, [(PermissionRequestIdentifier::new("request"), PermissionRequestStatus::Pending)]);
+	assert_eq!(snapshot.turn.state, TurnState::WaitingForAnswer);
+	assert!(snapshot.details.waiting_for_person);
+}
+
+#[tokio::test]
+async fn the_first_answer_to_a_question_reaches_the_agent() {
+	let fixture = Fixture::new(&asking("question"));
+	let mut first = fixture.client_named("A").await;
+	let mut second = fixture.client_named("B").await;
+	let session = first.create("first").await;
+
+	second.subscribe(&session.identifier).await;
+	first.prompt(&session.identifier, "Ask me").await.expect("the prompt is sent");
+	question(&mut second, QuestionStatus::Pending).await;
+
+	let yes = json!({ "type": "choice", "options": ["yes"] });
+
+	first
+		.call("question/answer", &question_answer(&session.identifier, &yes))
+		.await
+		.expect("the first answer wins");
+
+	let answered = question(&mut second, QuestionStatus::Answered).await;
+	let updates = second.updates_until(ends_turn).await;
+
+	let expected = QuestionAnswer::Choice(ChoiceAnswer { options: vec![QuestionOptionIdentifier::new("yes")] });
+
+	assert_eq!(answered.answered_by, Some(named("A")));
+	assert_eq!(answered.answer, Some(expected));
+	assert_eq!(received(&updates), Some(json!({ "type": "answer", "question": "question", "answer": yes })));
+}
+
+#[tokio::test]
+async fn an_answer_that_does_not_fit_the_question_is_refused_and_the_question_still_waits() {
+	let fixture = Fixture::new(&asking("question"));
+	let mut client = fixture.client_named("A").await;
+	let session = client.create("first").await;
+
+	client.prompt(&session.identifier, "Ask me").await.expect("the prompt is sent");
+	question(&mut client, QuestionStatus::Pending).await;
+
+	let misfits = [
+		json!({ "type": "choice", "options": ["yes", "no"] }),
+		json!({ "type": "choice", "options": ["maybe"] }),
+		json!({ "type": "text", "text": "yes" }),
+	];
+
+	for answer in misfits {
+		let error = client
+			.call("question/answer", &question_answer(&session.identifier, &answer))
+			.await
+			.expect_err("the answer does not fit");
+
+		assert_eq!(error.code, error_code::ANSWER_INVALID, "{answer}");
+	}
+
+	client
+		.call("question/answer", &question_answer(&session.identifier, &json!({ "type": "dismissed" })))
+		.await
+		.expect("dismissing fits any question");
+}
+
+#[tokio::test]
+async fn an_answer_with_an_option_that_the_request_does_not_offer_is_refused() {
+	let fixture = Fixture::new(&asking("ask"));
+	let mut client = fixture.client_named("A").await;
+	let session = client.create("first").await;
+
+	client.prompt(&session.identifier, "Run it").await.expect("the prompt is sent");
+	permission_request(&mut client, PermissionRequestStatus::Pending).await;
+
+	let unknown_option = client
+		.call("permission/answer", &permission_answer(&session.identifier, "deny"))
+		.await
+		.expect_err("the request offers no such option");
+
+	let unknown_request = client
+		.call("permission/answer", &json!({ "session": session.identifier, "request": "other", "option": "allow" }))
+		.await
+		.expect_err("the session has no such request");
+
+	assert_eq!(unknown_option.code, error_code::PERMISSION_OPTION_NOT_FOUND);
+	assert_eq!(unknown_request.code, error_code::PERMISSION_REQUEST_NOT_FOUND);
+}

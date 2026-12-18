@@ -22,6 +22,7 @@ use crate::test_support::build_test_program;
 use crate::test_support::environment_with_folder;
 use crate::test_support::within;
 use jade_protocol::Capabilities;
+use jade_protocol::ClientInformation;
 use jade_protocol::ErrorObject;
 use jade_protocol::Frame;
 use jade_protocol::INITIALIZE_METHOD;
@@ -173,7 +174,13 @@ impl Fixture {
 
 	/// A client that connected and initialized.
 	pub async fn client(&self) -> Client {
-		return Client::connect(&self.socket).await;
+		return Client::connect(&self.socket, None).await;
+	}
+
+	/// A client that connected and initialized with the name `name`
+	/// (D-0097).
+	pub async fn client_named(&self, name: &str) -> Client {
+		return Client::connect(&self.socket, Some(name)).await;
 	}
 
 	/// Stops serving, and drops the sessions without shutting them down.
@@ -299,8 +306,9 @@ pub struct Client {
 }
 
 impl Client {
-	/// A client of the socket at `socket`, connected and initialized.
-	pub async fn connect(socket: &Path) -> Self {
+	/// A client of the socket at `socket`, connected and initialized, with
+	/// `name` when it gives one.
+	pub async fn connect(socket: &Path, name: Option<&str>) -> Self {
 		let stream = within(UnixStream::connect(socket)).await.expect("the client connects");
 		let (reader, writer) = stream.into_split();
 
@@ -309,7 +317,7 @@ impl Client {
 		let parameters = InitializeParameters {
 			versions: SUPPORTED_VERSIONS,
 			capabilities: Capabilities { streams: false },
-			client: None,
+			client: name.map(|name| return ClientInformation { name: name.to_owned() }),
 		};
 
 		client
