@@ -10,6 +10,7 @@ use super::limits::PluginLimits;
 use super::manifest::Export;
 use super::manifest::Interface;
 use super::manifest::Manifest;
+use super::programs::AgentProgram;
 use super::programs::ProgramAccess;
 use super::source::PluginFiles;
 use tokio::time::error::Elapsed;
@@ -167,18 +168,18 @@ impl Running {
 	}
 
 	/// Calls `agents.detect`. The plugin reaches its programs, and asking for
-	/// the program named `replacement.0` runs `replacement.1` (see
-	/// [`ProgramAccess::with_replacement`]).
+	/// the program of its agent runs `agent_program` (see
+	/// [`ProgramAccess::with_agent`]).
 	pub(super) async fn detect(
 		&mut self,
 		agent: &str,
 		settings: &[Setting],
-		replacement: Option<(String, String)>,
+		agent_program: Option<AgentProgram>,
 		limits: &PluginLimits,
 	) -> Result<agents::Status, CallError> {
 		let programs = &mut self.store.data_mut().programs;
 		programs.set_available(true);
-		programs.set_replacement(replacement);
+		programs.set_agent(agent_program);
 
 		let call = self.agents.call_detect(&mut self.store, agent, settings);
 		let outcome = timeout(limits.call_duration, call).await;

@@ -24,6 +24,7 @@ pub use self::manifest::Interface;
 pub use self::manifest::MANIFEST_FILE_NAME;
 pub use self::manifest::Manifest;
 pub use self::manifest::SUPPORTED_HOST_API;
+pub use self::programs::AgentProgram;
 pub use self::programs::ProgramAccess;
 pub use self::setting::Choice;
 pub use self::setting::RESERVED_SETTING_KEYS;
