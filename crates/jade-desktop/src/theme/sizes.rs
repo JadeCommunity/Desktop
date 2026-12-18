@@ -1,8 +1,14 @@
 /// Fixed sizes of the shell in points: widths of regions, controls and the marks drawn on a row.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sizes {
-	/// The width of the sidebar (D-0091).
+	/// The width of the sidebar when it opens for the first time, and when the person double-clicks its edge (D-0091).
 	pub sidebar_width: f32,
+
+	/// The narrowest the person can drag the sidebar to. Dragging it below half of this hides it.
+	pub sidebar_minimum_width: f32,
+
+	/// The widest the person can drag the sidebar to. The smallest window still leaves the main panel 312 points.
+	pub sidebar_maximum_width: f32,
 
 	/// The widest a message in the middle of an empty area gets.
 	pub message_width: f32,
@@ -60,6 +66,8 @@ impl Sizes {
 	pub(super) const fn standard() -> Self {
 		return Self {
 			sidebar_width: 260.0,
+			sidebar_minimum_width: 220.0,
+			sidebar_maximum_width: 400.0,
 			message_width: 360.0,
 			panel_width: 440.0,
 			header_height: 48.0,

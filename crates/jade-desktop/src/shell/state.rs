@@ -105,16 +105,16 @@ impl Default for ShellState {
 			diffs: DiffStates::default(),
 			asks: BTreeMap::new(),
 			file_dialogs: FileDialogs::System,
-			sidebar: fixed_sidebar(),
+			sidebar: sidebar(),
 		};
 	}
 }
 
-/// The sidebar at the width of D-0091, which its edge does not change yet.
-fn fixed_sidebar() -> PaneState {
-	let width = Theme::dark().sizes.sidebar_width;
+/// The sidebar at the width of D-0091, which a drag of its edge changes between its limits.
+fn sidebar() -> PaneState {
+	let sizes = Theme::dark().sizes;
 
-	return PaneState::new(width).range(width, width).auto_collapse(false);
+	return PaneState::new(sizes.sidebar_width).range(sizes.sidebar_minimum_width, sizes.sidebar_maximum_width);
 }
 
 impl ShellState {

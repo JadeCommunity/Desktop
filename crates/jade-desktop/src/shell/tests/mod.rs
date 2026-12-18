@@ -27,6 +27,7 @@ mod new_session;
 mod options;
 mod permission;
 mod session_actions;
+mod sidebar;
 mod transcript;
 
 const SIZE: (f32, f32) = (1120.0, 760.0);
