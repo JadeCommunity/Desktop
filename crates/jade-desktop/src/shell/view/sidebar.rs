@@ -56,7 +56,7 @@ pub fn sidebar(state: &ShellState, theme: &Theme) -> El {
 			.on_toggle(move |state: &mut ShellState, _: &mut Tx| state.toggle_fold(group));
 
 		if !folded {
-			section = section.rows(state.sessions_in(group).map(|session| session_row(session, state.now, theme)));
+			section = section.rows(state.sessions_in(group).map(|session| session_row(session, state, theme)));
 		}
 
 		list = list.item(section.build());

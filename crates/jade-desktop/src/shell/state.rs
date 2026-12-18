@@ -1,24 +1,36 @@
-use std::time::SystemTime;
-use std::time::UNIX_EPOCH;
-
+use jade_client::Listing;
+use jade_protocol::AgentIdentifier;
+use jade_protocol::Project;
+use jade_protocol::ProjectIdentifier;
+use jade_protocol::Session;
 use jade_protocol::Timestamp;
 use rune::TextEdit;
 
+use super::Agent;
 use super::ConnectionState;
-use super::Project;
 use super::SessionGroup;
-use super::SessionRow;
-use super::TurnState;
+use super::session_title;
+use super::system_now;
 
-/// What the shell draws: the rows of the sidebar, the projects, the search and the state of the connection.
-#[derive(Clone, Debug, PartialEq)]
+/// How much the clock of the rows may lag behind: they read the time since the last activity in whole minutes.
+const CLOCK_STEP_MILLISECONDS: u64 = 30_000;
+
+/// What the shell draws: the rows of the sidebar, the projects, the agents, the search and the state of the
+/// connection.
+///
+/// The sessions, projects and agents mirror the lists of the host (D-0082), and refer to one another by identifier,
+/// so a renamed project shows its new name on every row at once.
+#[derive(Debug)]
 pub struct ShellState {
 	/// The name of the profile whose sessions the sidebar lists.
 	pub profile: String,
 
-	pub sessions: Vec<SessionRow>,
+	/// The sessions of the index, in the order of the host's list.
+	pub sessions: Vec<Session>,
 
 	pub projects: Vec<Project>,
+
+	pub agents: Vec<Agent>,
 
 	pub connection: ConnectionState,
 
@@ -40,19 +52,13 @@ impl Default for ShellState {
 			profile: "Default".to_owned(),
 			sessions: Vec::new(),
 			projects: Vec::new(),
+			agents: Vec::new(),
 			connection: ConnectionState::Connecting,
 			folded: vec![SessionGroup::Settled],
 			search: TextEdit::default(),
 			now: system_now(),
 		};
 	}
-}
-
-/// The system clock as a timestamp. A clock set before 1970 reads as the epoch.
-fn system_now() -> Timestamp {
-	let since_epoch = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
-
-	return Timestamp(u64::try_from(since_epoch.as_millis()).unwrap_or(u64::MAX));
 }
 
 impl ShellState {
@@ -63,13 +69,13 @@ impl ShellState {
 	}
 
 	/// The sessions that show under `group` and match the search, in the order of the list.
-	pub fn sessions_in(&self, group: SessionGroup) -> impl Iterator<Item = &SessionRow> {
+	pub fn sessions_in(&self, group: SessionGroup) -> impl Iterator<Item = &Session> {
 		let query = self.query();
 
 		return self
 			.sessions
 			.iter()
-			.filter(move |session| session.group() == group && session.matches(&query));
+			.filter(move |session| SessionGroup::of(session) == group && self.matches(session, &query));
 	}
 
 	#[must_use]
@@ -88,14 +94,54 @@ impl ShellState {
 		self.folded.remove(index);
 	}
 
-	/// A turn of the session starts. Returns `false` when no session has that identifier.
-	pub fn start_turn(&mut self, identifier: &str) -> bool {
-		return self.set_turn(identifier, TurnState::Running);
+	/// The project with this identifier, or `None` before the list of projects holds it.
+	#[must_use]
+	pub fn project(&self, identifier: &ProjectIdentifier) -> Option<&Project> {
+		return self.projects.iter().find(|project| project.identifier == *identifier);
 	}
 
-	/// The turn of the session ends. Returns `false` when no session has that identifier.
-	pub fn end_turn(&mut self, identifier: &str) -> bool {
-		return self.set_turn(identifier, TurnState::Idle);
+	/// The agent with this identifier, or `None` before the list of agents holds it.
+	#[must_use]
+	pub fn agent(&self, identifier: &AgentIdentifier) -> Option<&Agent> {
+		return self.agents.iter().find(|agent| agent.identifier == *identifier);
+	}
+
+	/// The name of the project that `session` belongs to, or nothing before the list of projects holds it.
+	#[must_use]
+	pub fn project_name(&self, session: &Session) -> &str {
+		return self.project(&session.project).map_or("", |project| project.name.as_str());
+	}
+
+	pub fn show_connection(&mut self, connection: ConnectionState) {
+		self.connection = connection;
+	}
+
+	/// Takes the sessions of the index, as the host's list has them now.
+	pub fn show_sessions(&mut self, listing: Listing<Session>) {
+		self.sessions = listing.entries;
+	}
+
+	/// Takes the projects, as the host's list has them now.
+	pub fn show_projects(&mut self, listing: Listing<Project>) {
+		self.projects = listing.entries;
+	}
+
+	/// Takes the agents, as the host's list has them now, and reads the mark of each.
+	pub fn show_agents(&mut self, listing: Listing<jade_protocol::Agent>) {
+		self.agents = listing.entries.into_iter().map(Agent::from).collect();
+	}
+
+	/// Moves the clock of the rows to `now`, and returns whether the view must draw again.
+	///
+	/// The clock moves only when the rows could read another time, so most ticks change nothing.
+	pub const fn tick(&mut self, now: Timestamp) -> bool {
+		if now.0.saturating_sub(self.now.0) < CLOCK_STEP_MILLISECONDS {
+			return false;
+		}
+
+		self.now = now;
+
+		return true;
 	}
 
 	/// The search in lower case, without the spaces around it.
@@ -103,13 +149,15 @@ impl ShellState {
 		return self.search.text.trim().to_lowercase();
 	}
 
-	fn set_turn(&mut self, identifier: &str, turn: TurnState) -> bool {
-		let Some(session) = self.sessions.iter_mut().find(|session| session.identifier == identifier) else {
-			return false;
-		};
+	/// Whether the title or the project of `session` holds `query`, which is in lower case. Every session matches an
+	/// empty query.
+	fn matches(&self, session: &Session, query: &str) -> bool {
+		if query.is_empty() {
+			return true;
+		}
 
-		session.turn = turn;
-
-		return true;
+		return [session_title(session), self.project_name(session)]
+			.into_iter()
+			.any(|field| field.to_lowercase().contains(query));
 	}
 }

@@ -1,5 +1,6 @@
 //! Stories that show the shell in each state of the scenarios of T-0016, and the rows of D-0091 (T-0055).
 
+use jade_protocol::SessionState;
 use rune::Playground;
 use rune::Stage;
 use rune::Story;
@@ -15,14 +16,14 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 		.story(
 			story("Shell/A turn starts and ends", fixtures::idle_session)
 				.trigger('s', "Start the turn", |state, _| {
-					state.start_turn(fixtures::IDLE_IDENTIFIER);
+					state.show_sessions(fixtures::idle_session_in(SessionState::Working));
 				})
 				.trigger('e', "End the turn", |state, _| {
-					state.end_turn(fixtures::IDLE_IDENTIFIER);
+					state.show_sessions(fixtures::idle_session_in(SessionState::Active));
 				}),
 		)
 		.story(story("Shell/Row", fixtures::row))
-		.story(story("Shell/Row without lines or time", fixtures::quiet_row))
+		.story(story("Shell/Row without lines", fixtures::quiet_row))
 		.story(story("Shell/Long list", fixtures::long_list))
 		.story(story("Shell/Search", fixtures::searching))
 		.story(story("Shell/Waiting for the person", fixtures::waiting_for_person))

@@ -1,18 +1,38 @@
+use jade_client::ListStatus;
+use jade_client::Listing;
+use jade_protocol::AgentState;
+use jade_protocol::Project;
+use jade_protocol::SessionListResult;
+use jade_protocol::SessionState;
 use jade_protocol::Timestamp;
 use rune::ElementInfo;
 use rune::Env;
 use rune::Runtime;
 
+use super::Agent;
 use super::ConnectionState;
-use super::LineCounts;
 use super::SessionGroup;
 use super::ShellState;
 use super::age;
 use super::application;
 use super::fixtures;
+use super::session_title;
 use crate::theme::Theme;
 
 const SIZE: (f32, f32) = (1120.0, 760.0);
+
+/// The lists that the client recorded from a host (T-0041).
+const RECORDED_SESSIONS: &str = include_str!("../../../jade-client/src/lists/tests/fixtures/session-list.json");
+const RECORDED_AGENTS: &str = include_str!("../../../jade-client/src/lists/tests/fixtures/agent-list.json");
+const RECORDED_PROJECTS: &str = include_str!("../../../jade-client/src/lists/tests/fixtures/project-list.json");
+
+/// The project of the recorded list.
+fn recorded_project() -> Project {
+	let recorded: jade_protocol::method::ProjectListResult =
+		serde_json::from_str(RECORDED_PROJECTS).expect("the recorded list of projects reads");
+
+	return recorded.projects.into_iter().next().expect("the recorded list holds a project");
+}
 
 fn runtime_with(state: ShellState) -> Runtime<ShellState> {
 	let mut runtime = application().with_state(state).headless_runtime(SIZE, Env::new(true, 1.0));
@@ -168,9 +188,7 @@ fn shell_moves_a_row_to_working_when_a_turn_starts_and_back_when_it_ends() {
 	assert!(runtime.find("group/active").is_some());
 	assert!(runtime.find("group/working").is_none());
 
-	runtime.update(|state, _| {
-		assert!(state.start_turn(fixtures::IDLE_IDENTIFIER));
-	});
+	runtime.update(|state, _| state.show_sessions(fixtures::idle_session_in(SessionState::Working)));
 
 	runtime.frame(0.0);
 
@@ -178,22 +196,12 @@ fn shell_moves_a_row_to_working_when_a_turn_starts_and_back_when_it_ends() {
 	assert!(runtime.find("group/working").is_some());
 	assert!(runtime.find("session/idle").is_some());
 
-	runtime.update(|state, _| {
-		assert!(state.end_turn(fixtures::IDLE_IDENTIFIER));
-	});
+	runtime.update(|state, _| state.show_sessions(fixtures::idle_session_in(SessionState::Active)));
 
 	runtime.frame(0.0);
 
 	assert!(runtime.find("group/active").is_some());
 	assert!(runtime.find("group/working").is_none());
-}
-
-#[test]
-fn shell_ignores_a_turn_of_a_session_that_does_not_exist() {
-	let mut state = fixtures::idle_session();
-
-	assert!(!state.start_turn("missing"));
-	assert!(!state.end_turn("missing"));
 }
 
 #[test]
@@ -257,12 +265,12 @@ fn shell_row_lines_up_its_three_lines() {
 }
 
 #[test]
-fn shell_row_without_lines_changed_shows_no_counts_and_without_time_shows_none() {
+fn shell_row_without_lines_changed_shows_no_counts() {
 	let runtime = runtime_with(fixtures::quiet_row());
 
 	assert!(element(&runtime, "session/quiet/title").is_some());
 	assert!(element(&runtime, "session/quiet/lines").is_none(), "a row with no line changed shows counts");
-	assert!(element(&runtime, "session/quiet/time").is_none(), "a row with no time shows one");
+	assert!(element(&runtime, "session/quiet/time").is_some());
 	assert!(element(&runtime, "session/quiet/agent").is_some());
 }
 
@@ -289,7 +297,8 @@ fn shell_row_that_waits_shows_the_mark_in_place_of_the_time_and_the_spinner() {
 fn shell_row_counts_only_the_lines_it_added_when_it_removed_none() {
 	let mut state = fixtures::row();
 
-	state.sessions[0].lines = LineCounts { added: 412, removed: 0 };
+	state.sessions[0].lines_added = 412;
+	state.sessions[0].lines_removed = 0;
 
 	let tree = tree(&runtime_with(state));
 
@@ -299,7 +308,7 @@ fn shell_row_counts_only_the_lines_it_added_when_it_removed_none() {
 #[test]
 fn shell_long_list_rows_share_one_height_and_line_up_in_columns() {
 	let state = fixtures::long_list();
-	let runtime = runtime_with(state.clone());
+	let runtime = runtime_with(fixtures::long_list());
 	let height = Theme::dark().sizes.session_row_height;
 	let mut marks = Vec::new();
 	let mut ends = Vec::new();
@@ -377,7 +386,7 @@ fn shell_search_keeps_the_rows_whose_title_or_project_holds_it() {
 	let shown: Vec<&str> = SessionGroup::ORDER
 		.into_iter()
 		.flat_map(|group| runtime.state.sessions_in(group))
-		.map(|session| session.title.as_str())
+		.map(session_title)
 		.collect();
 
 	assert_eq!(shown, ["Review the Effect 4 upgrade"]);
@@ -395,7 +404,12 @@ fn shell_search_matches_the_project_and_ignores_case() {
 		.into_iter()
 		.flat_map(|group| state.sessions_in(group))
 		.count();
-	let in_project = state.sessions.iter().filter(|session| session.project == "relate").count();
+
+	let in_project = state
+		.sessions
+		.iter()
+		.filter(|session| session.project.as_str() == "relate")
+		.count();
 
 	assert_eq!(shown, in_project);
 }
@@ -421,6 +435,110 @@ fn shell_typing_in_the_search_field_filters_the_rows() {
 
 	assert!(runtime.find("session/long-13").is_some());
 	assert!(runtime.find("session/long-1").is_none());
+}
+
+#[test]
+fn shell_rows_follow_the_recorded_list_of_the_index() -> Result<(), serde_json::Error> {
+	let recorded: SessionListResult = serde_json::from_str(RECORDED_SESSIONS)?;
+	let mut state = fixtures::first_open();
+
+	state.show_sessions(Listing { entries: recorded.sessions, status: ListStatus::Ready });
+	state.show_projects(Listing {
+		entries: vec![Project { name: "jade".to_owned(), ..recorded_project() }],
+		status: ListStatus::Ready,
+	});
+
+	let active: Vec<&str> = state
+		.sessions_in(SessionGroup::Active)
+		.map(|session| session.identifier.as_str())
+		.collect();
+
+	assert_eq!(active, ["session-1"]);
+
+	let tree = tree(&runtime_with(state));
+
+	assert!(tree.contains("List the files"));
+	assert!(tree.contains("jade"));
+
+	return Ok(());
+}
+
+#[test]
+fn shell_row_shows_the_new_name_of_a_renamed_project() {
+	let mut state = fixtures::row();
+	let renamed = Project { name: "drive".to_owned(), ..fixtures::project(fixtures::PROJECT) };
+
+	state.show_projects(Listing { entries: vec![renamed], status: ListStatus::Ready });
+
+	let tree = tree(&runtime_with(state));
+
+	assert!(tree.contains("Review the Effect 4 upgrade, drive, Local"));
+}
+
+#[test]
+fn shell_row_of_a_session_without_a_title_calls_it_a_new_session() {
+	let mut state = fixtures::row();
+
+	state.sessions[0].title = None;
+
+	assert!(tree(&runtime_with(state)).contains("New session, monodrive"));
+}
+
+#[test]
+fn shell_agent_keeps_the_state_and_the_hint_of_the_recorded_list() -> Result<(), serde_json::Error> {
+	let recorded: jade_protocol::method::AgentListResult = serde_json::from_str(RECORDED_AGENTS)?;
+	let mut state = fixtures::first_open();
+
+	state.show_agents(Listing { entries: recorded.agents, status: ListStatus::Ready });
+
+	let pi = state.agents.iter().find(|agent| agent.identifier.as_str() == "pi");
+
+	assert_eq!(pi.map(|agent| &agent.state), Some(&AgentState::SignInRequired));
+	assert_eq!(pi.and_then(|agent| agent.hint.as_deref()), Some("Run pi and sign in"));
+	assert!(pi.is_some_and(|agent| agent.icon.is_none()), "an agent without an icon has a mark");
+
+	return Ok(());
+}
+
+#[test]
+fn shell_agent_reads_its_mark_from_the_svg_of_its_plugin() -> Result<(), serde_json::Error> {
+	let agent: jade_protocol::Agent = serde_json::from_value(serde_json::json!({
+		"identifier": "claude-code",
+		"name": "Claude Code",
+		"plugin": "claude-code",
+		"state": "installed",
+		"icon": { "type": "svg", "document": include_str!("../../../jade-plugin-claude-code/icon.svg") },
+	}))?;
+
+	assert!(Agent::from(agent).icon.is_some());
+
+	return Ok(());
+}
+
+#[test]
+fn shell_agent_with_an_svg_that_does_not_read_has_no_mark() -> Result<(), serde_json::Error> {
+	let agent: jade_protocol::Agent = serde_json::from_value(serde_json::json!({
+		"identifier": "broken",
+		"name": "Broken",
+		"plugin": "broken",
+		"state": "installed",
+		"icon": { "type": "svg", "document": "not an svg" },
+	}))?;
+
+	assert!(Agent::from(agent).icon.is_none());
+
+	return Ok(());
+}
+
+#[test]
+fn shell_redraws_the_rows_only_when_their_time_can_change() {
+	let mut state = fixtures::row();
+	let later = |milliseconds: u64| return Timestamp(fixtures::NOW.0 + milliseconds);
+
+	assert!(!state.tick(later(1_000)));
+	assert_eq!(state.now, fixtures::NOW);
+	assert!(state.tick(later(30_000)));
+	assert_eq!(state.now, later(30_000));
 }
 
 #[test]

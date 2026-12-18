@@ -1,3 +1,5 @@
+use jade_protocol::Session;
+use jade_protocol::SessionState;
 use jade_protocol::Timestamp;
 use rune::El;
 use rune::col;
@@ -9,9 +11,10 @@ use rune::text;
 use crate::components::Spinner;
 use crate::icons::generated::REICON_ALERT_CIRCLE_FILLED;
 use crate::icons::generated::REICON_MONITOR;
-use crate::shell::SessionRow;
-use crate::shell::TurnState;
+use crate::shell::LOCAL_HOST;
+use crate::shell::ShellState;
 use crate::shell::age;
+use crate::shell::session_title;
 use crate::theme::Theme;
 
 /// What a screen reader hears for the mark of a session that waits.
@@ -26,12 +29,17 @@ const MINUS: &str = "\u{2212}";
 /// One session in three lines (D-0091): the project's letter mark, its name and the time since the last activity;
 /// the title; the host, the added and removed lines and the agent's mark. The mark that the session waits for the
 /// person, or the spinner of its running turn, takes the place of the time.
-pub fn session_row(session: &SessionRow, now: Timestamp, theme: &Theme) -> El {
+///
+/// The project and the agent are looked up by identifier in `state`.
+pub fn session_row(session: &Session, state: &ShellState, theme: &Theme) -> El {
 	let colors = &theme.colors;
 	let typography = &theme.typography;
 	let spacing = &theme.spacing;
 	let line_height = typography.caption.line_px();
-	let part = |name: &str| return ["session/", session.identifier.as_str(), "/", name].concat();
+	let identifier = session.identifier.as_str();
+	let part = |name: &str| return ["session/", identifier, "/", name].concat();
+	let project = state.project_name(session);
+	let agent = state.agent(&session.agent);
 
 	let first_line = row()
 		.key(part("first-line"))
@@ -39,18 +47,22 @@ pub fn session_row(session: &SessionRow, now: Timestamp, theme: &Theme) -> El {
 		.h(line_height)
 		.gap(spacing.small)
 		.items_center()
-		.child(project_mark(&session.project, theme).key(part("project-mark")))
+		.child(project_mark(project, theme).key(part("project-mark")))
 		.child(
-			text(&session.project)
+			text(project)
 				.font(typography.caption)
 				.color(colors.text_secondary)
 				.truncate()
 				.grow(1.0)
 				.shrink(),
 		)
-		.children(status(session, now, theme).map(|(name, status)| return status.key(part(name))));
+		.child({
+			let (name, status) = status(session, state.now, theme);
 
-	let title = text(&session.title)
+			status.key(part(name))
+		});
+
+	let title = text(session_title(session))
 		.key(part("title"))
 		.font(typography.body)
 		.color(colors.text_primary)
@@ -69,7 +81,7 @@ pub fn session_row(session: &SessionRow, now: Timestamp, theme: &Theme) -> El {
 				.color(colors.text_tertiary),
 		)
 		.child(
-			text(&session.host)
+			text(LOCAL_HOST)
 				.font(typography.caption)
 				.color(colors.text_tertiary)
 				.truncate()
@@ -77,15 +89,17 @@ pub fn session_row(session: &SessionRow, now: Timestamp, theme: &Theme) -> El {
 				.shrink(),
 		)
 		.children(line_counts(session, theme).map(|counts| return counts.key(part("lines"))))
-		.children(session.agent.icon.clone().map(|mark| {
+		.children(agent.and_then(|agent| agent.icon.clone()).map(|mark| {
 			return icon(mark, theme.sizes.row_icon).key(part("agent")).color(colors.text_primary);
 		}));
 
+	let agent_name = agent.map_or("", |agent| agent.name.as_str());
+
 	return col()
-		.key(["session/", session.identifier.as_str()].concat())
+		.key(["session/", identifier].concat())
 		.role("listitem")
-		.label(name(session))
-		.description(description(session, now))
+		.label([session_title(session), project, LOCAL_HOST, agent_name].join(", "))
+		.description(description(session, state.now))
 		.w_full()
 		.h(theme.sizes.session_row_height)
 		.px(spacing.small)
@@ -112,31 +126,28 @@ fn project_mark(project: &str, theme: &Theme) -> El {
 /// What sits at the end of the first line, with the name of its key: the mark that the session waits for the person,
 /// the spinner of a running turn, or the time since the last activity. A session that waits shows the mark only,
 /// because its turn cannot go on.
-fn status(session: &SessionRow, now: Timestamp, theme: &Theme) -> Option<(&'static str, El)> {
+fn status(session: &Session, now: Timestamp, theme: &Theme) -> (&'static str, El) {
 	let colors = &theme.colors;
 	let side = theme.sizes.row_icon;
 
 	if session.waiting_for_person {
-		let mark = icon(&REICON_ALERT_CIRCLE_FILLED, side).color(colors.warning.foreground);
-
-		return Some(("waiting", mark));
+		return ("waiting", icon(&REICON_ALERT_CIRCLE_FILLED, side).color(colors.warning.foreground));
 	}
 
-	if session.turn == TurnState::Running {
-		return Some(("spinner", el().size(side, side).center().child(Spinner::build())));
+	if session.state == SessionState::Working {
+		return ("spinner", el().size(side, side).center().child(Spinner::build()));
 	}
 
-	let since = session.last_activity?;
-	let time = text(age(since, now)).font(theme.typography.figures).color(colors.text_tertiary);
+	let time = text(age(session.updated_at, now))
+		.font(theme.typography.figures)
+		.color(colors.text_tertiary);
 
-	return Some(("time", time));
+	return ("time", time);
 }
 
 /// The lines that the session added, in green, and removed, in red. Nothing when it changed no line.
-fn line_counts(session: &SessionRow, theme: &Theme) -> Option<El> {
-	let lines = session.lines;
-
-	if lines.is_empty() {
+fn line_counts(session: &Session, theme: &Theme) -> Option<El> {
+	if session.lines_added == 0 && session.lines_removed == 0 {
 		return None;
 	}
 
@@ -144,48 +155,38 @@ fn line_counts(session: &SessionRow, theme: &Theme) -> Option<El> {
 	let count = |words: String, color| return text(words).font(theme.typography.figures).color(color);
 	let mut counts = row().gap(theme.spacing.extra_small).items_center();
 
-	if lines.added > 0 {
-		counts = counts.child(count(format!("+{}", lines.added), colors.success.foreground));
+	if session.lines_added > 0 {
+		counts = counts.child(count(format!("+{}", session.lines_added), colors.success.foreground));
 	}
 
-	if lines.removed > 0 {
-		counts = counts.child(count(format!("{MINUS}{}", lines.removed), colors.danger.foreground));
+	if session.lines_removed > 0 {
+		counts = counts.child(count(format!("{MINUS}{}", session.lines_removed), colors.danger.foreground));
 	}
 
 	return Some(counts);
 }
 
-/// The name of the row for a screen reader: the title, the project, the host and the agent.
-fn name(session: &SessionRow) -> String {
-	return [session.title.as_str(), session.project.as_str(), session.host.as_str(), session.agent.name.as_str()]
-		.join(", ");
-}
-
 /// What a screen reader hears after the name: whether the session waits or works, or how long ago it changed, and
 /// the lines it changed.
-fn description(session: &SessionRow, now: Timestamp) -> String {
-	let mut parts = Vec::with_capacity(2);
+fn description(session: &Session, now: Timestamp) -> String {
+	let status = status_words(session, now);
 
-	parts.extend(status_words(session, now));
-
-	let lines = session.lines;
-
-	if !lines.is_empty() {
-		parts.push(format!("{} lines added, {} removed", lines.added, lines.removed));
+	if session.lines_added == 0 && session.lines_removed == 0 {
+		return status;
 	}
 
-	return parts.join(", ");
+	return format!("{status}, {} lines added, {} removed", session.lines_added, session.lines_removed);
 }
 
 /// The words for what the end of the first line shows.
-fn status_words(session: &SessionRow, now: Timestamp) -> Option<String> {
+fn status_words(session: &Session, now: Timestamp) -> String {
 	if session.waiting_for_person {
-		return Some(WAITING_LABEL.to_owned());
+		return WAITING_LABEL.to_owned();
 	}
 
-	if session.turn == TurnState::Running {
-		return Some(WORKING_LABEL.to_owned());
+	if session.state == SessionState::Working {
+		return WORKING_LABEL.to_owned();
 	}
 
-	return session.last_activity.map(|since| return age(since, now));
+	return age(session.updated_at, now);
 }
