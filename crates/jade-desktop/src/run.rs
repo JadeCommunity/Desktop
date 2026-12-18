@@ -1,0 +1,57 @@
+use std::io;
+use std::io::Write;
+use std::process::ExitCode;
+
+use jade_client::ClientConfiguration;
+use jade_protocol::location::default_state_directory;
+use rune::AppHandle;
+use tokio::runtime::Builder;
+
+use crate::host::HostConnection;
+use crate::host::HostProcess;
+use crate::host::forward;
+use crate::shell::ConnectionState;
+use crate::shell::ShellState;
+use crate::shell::application;
+
+/// Opens the window, connects to the local host behind it, and returns when the window closes. A host that
+/// the application started keeps running.
+pub fn run() -> ExitCode {
+	let runtime = match Builder::new_multi_thread().enable_all().build() {
+		Ok(runtime) => runtime,
+		Err(error) => {
+			// Nothing is left to report a failed write to.
+			let _ = writeln!(io::stderr().lock(), "jade-desktop: cannot start the runtime: {error}");
+
+			return ExitCode::FAILURE;
+		}
+	};
+
+	let application = application();
+	let _runtime_context = runtime.enter();
+	let _connection = connect(&application.handle());
+
+	application.run();
+
+	return ExitCode::SUCCESS;
+}
+
+fn connect(shell: &AppHandle<ShellState>) -> Option<HostConnection> {
+	let Some(state_directory) = default_state_directory() else {
+		shell.update(|state, _| {
+			state.connection = ConnectionState::HostDidNotStart {
+				reason: "no state directory: set XDG_STATE_HOME or HOME".to_owned(),
+				log_file: None,
+			};
+		});
+
+		return None;
+	};
+
+	let configuration = ClientConfiguration::in_state_directory(&state_directory);
+	let connection = HostConnection::start(configuration, HostProcess::beside_application(state_directory));
+
+	tokio::spawn(forward(connection.watch(), shell.clone()));
+
+	return Some(connection);
+}

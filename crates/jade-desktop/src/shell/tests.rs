@@ -25,13 +25,16 @@ fn vertical(runtime: &Runtime<ShellState>, key: &str) -> f32 {
 	return runtime.find(key).unwrap_or_else(|| panic!("{key} is not drawn")).1;
 }
 
-fn every_fixture() -> [(&'static str, ShellState); 5] {
+fn every_fixture() -> [(&'static str, ShellState); 8] {
 	return [
 		("first_open", fixtures::first_open()),
 		("groups_by_state", fixtures::groups_by_state()),
 		("row", fixtures::row()),
 		("waiting_for_person", fixtures::waiting_for_person()),
-		("host_not_reachable", fixtures::host_not_reachable()),
+		("connecting", fixtures::connecting()),
+		("reconnecting", fixtures::reconnecting()),
+		("version_not_supported", fixtures::version_not_supported()),
+		("host_did_not_start", fixtures::host_did_not_start()),
 	];
 }
 
@@ -65,6 +68,7 @@ fn shell_groups_sessions_by_state() {
 			.collect::<Vec<_>>(),
 		["running"]
 	);
+
 	assert_eq!(
 		state
 			.sessions_in(SessionGroup::Active)
@@ -72,6 +76,7 @@ fn shell_groups_sessions_by_state() {
 			.collect::<Vec<_>>(),
 		["idle"]
 	);
+
 	assert_eq!(
 		state
 			.sessions_in(SessionGroup::Settled)
@@ -187,12 +192,76 @@ fn shell_row_that_waits_for_the_person_is_under_active_and_shows_the_mark() {
 }
 
 #[test]
-fn shell_says_the_host_is_not_reachable() {
-	let runtime = runtime_with(fixtures::host_not_reachable());
+fn shell_opens_connecting_until_the_host_answers() {
+	assert_eq!(ShellState::default().connection, ConnectionState::Connecting);
+}
 
-	assert_eq!(runtime.state.connection, ConnectionState::HostNotReachable);
-	assert!(tree(&runtime).contains("Host not reachable"));
+#[test]
+fn shell_says_it_is_connecting() {
+	let runtime = runtime_with(fixtures::connecting());
+
+	assert!(runtime.find("main/connecting").is_some());
+	assert!(tree(&runtime).contains("Connecting to the host"));
 	assert!(runtime.find("add-folder").is_none());
+}
+
+#[test]
+fn shell_says_it_is_connected_in_the_sidebar() {
+	let runtime = runtime_with(fixtures::first_open());
+
+	assert_eq!(runtime.state.connection, ConnectionState::Connected);
+	assert!(runtime.find("connection").is_some());
+	assert!(tree(&runtime).contains("Connected"));
+	assert!(runtime.find("main/reconnecting").is_none());
+}
+
+#[test]
+fn shell_says_it_is_reconnecting() {
+	let runtime = runtime_with(fixtures::reconnecting());
+
+	assert!(runtime.find("main/reconnecting").is_some());
+	assert!(tree(&runtime).contains("Reconnecting to the host"));
+	assert!(runtime.find("add-folder").is_none());
+}
+
+#[test]
+fn shell_shows_both_ranges_when_the_version_is_not_supported() {
+	let runtime = runtime_with(fixtures::version_not_supported());
+	let tree = tree(&runtime);
+
+	assert!(runtime.find("main/version-not-supported").is_some());
+	assert!(tree.contains("The application supports protocol version 1."));
+	assert!(tree.contains("The host supports protocol versions 2 to 3."));
+}
+
+#[test]
+fn shell_shows_the_reason_and_the_log_file_when_the_host_did_not_start() {
+	let runtime = runtime_with(fixtures::host_did_not_start());
+	let tree = tree(&runtime);
+
+	assert!(runtime.find("main/host-did-not-start").is_some());
+	assert!(tree.contains("a host is already running"));
+	assert!(tree.contains("Log file: /Users/person/.local/state/jade/logs/host.log"));
+}
+
+#[test]
+fn shell_says_no_log_file_exists_when_the_host_has_no_state_directory() {
+	let state = ShellState {
+		connection: ConnectionState::HostDidNotStart { reason: "no state directory".to_owned(), log_file: None },
+		..ShellState::default()
+	};
+
+	let runtime = runtime_with(state);
+
+	assert!(tree(&runtime).contains("no state directory"));
+	assert!(runtime.find("main/log-file").is_none());
+}
+
+#[test]
+fn shell_names_the_state_of_the_connection_in_the_sidebar() {
+	for (name, state) in every_fixture() {
+		assert!(runtime_with(state).find("connection").is_some(), "{name} shows no state of the connection");
+	}
 }
 
 #[test]
@@ -229,9 +298,10 @@ fn shell_views_use_no_size_literal() {
 	}
 }
 
-fn view_sources() -> [(&'static str, &'static str); 4] {
+fn view_sources() -> [(&'static str, &'static str); 5] {
 	return [
 		("view/mod.rs", include_str!("view/mod.rs")),
+		("view/connection_status.rs", include_str!("view/connection_status.rs")),
 		("view/sidebar.rs", include_str!("view/sidebar.rs")),
 		("view/session_row.rs", include_str!("view/session_row.rs")),
 		("view/main_area.rs", include_str!("view/main_area.rs")),

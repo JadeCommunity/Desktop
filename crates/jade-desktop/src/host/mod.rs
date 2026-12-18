@@ -1,0 +1,26 @@
+//! The connection of the application to the local host (T-0046, D-0086).
+//!
+//! `HostConnection` connects through `jade-client` when the application opens. When no host answers
+//! the first attempt, it starts one with a `HostLauncher`, and the launcher of the application is
+//! `HostProcess`: `jade serve` from the `jade` binary that ships with the application, detached,
+//! so the host keeps running after the application quits. The state of the connection that the shell
+//! draws follows the client's state, plus what became of the host that the application started.
+
+mod connection;
+mod failure;
+mod forward;
+mod launcher;
+mod log;
+mod process;
+mod progress;
+
+#[cfg(test)]
+mod tests;
+
+pub use connection::HostConnection;
+pub use failure::HostFailure;
+pub use forward::forward;
+pub use launcher::HostLauncher;
+pub use log::LOG_FILE_NAME;
+pub use log::log_path;
+pub use process::HostProcess;

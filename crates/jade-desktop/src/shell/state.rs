@@ -21,13 +21,13 @@ pub struct ShellState {
 }
 
 impl Default for ShellState {
-	/// The first open: the Default profile with no project and no session.
+	/// The first open: the Default profile with no project and no session, before the host answers.
 	fn default() -> Self {
 		return Self {
 			profile: "Default".to_owned(),
 			sessions: Vec::new(),
 			projects: Vec::new(),
-			connection: ConnectionState::Connected,
+			connection: ConnectionState::Connecting,
 			folded: vec![SessionGroup::Settled],
 		};
 	}

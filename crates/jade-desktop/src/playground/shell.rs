@@ -23,7 +23,10 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 		)
 		.story(story("Shell/Row", fixtures::row))
 		.story(story("Shell/Waiting for the person", fixtures::waiting_for_person))
-		.story(story("Shell/Host not reachable", fixtures::host_not_reachable));
+		.story(story("Shell/Connecting", fixtures::connecting))
+		.story(story("Shell/Reconnecting", fixtures::reconnecting))
+		.story(story("Shell/Version not supported", fixtures::version_not_supported))
+		.story(story("Shell/Host did not start", fixtures::host_did_not_start));
 }
 
 /// A story the size of a window, with the shell drawn from the fixture.

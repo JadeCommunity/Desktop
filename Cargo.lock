@@ -759,8 +759,14 @@ dependencies = [
 name = "jade-desktop"
 version = "0.1.0"
 dependencies = [
+ "jade-client",
+ "jade-host",
+ "jade-protocol",
  "rune",
  "rune-kit",
+ "tempfile",
+ "thiserror",
+ "tokio",
 ]
 
 [[package]]

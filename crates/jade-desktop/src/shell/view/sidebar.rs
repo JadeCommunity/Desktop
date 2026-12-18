@@ -6,12 +6,13 @@ use rune_kit::Kit;
 use rune_kit::shell::Sidebar;
 use rune_kit::shell::SidebarSection;
 
+use super::connection_status::connection_status;
 use super::session_row::session_row;
 use crate::shell::SessionGroup;
 use crate::shell::ShellState;
 use crate::theme::Theme;
 
-/// The profile at the top and, under it, the sessions grouped by state.
+/// The profile at the top, under it the sessions grouped by state, and at the bottom the state of the connection.
 pub fn sidebar(state: &ShellState, theme: &Theme, kit: &Kit) -> El {
 	let colors = &theme.colors;
 	let profile = text(&state.profile)
@@ -25,7 +26,8 @@ pub fn sidebar(state: &ShellState, theme: &Theme, kit: &Kit) -> El {
 		.label("Sessions")
 		.inset(theme.spacing.small)
 		.header(profile)
-		.header_padding(theme.spacing.large, theme.spacing.small);
+		.header_padding(theme.spacing.large, theme.spacing.small)
+		.footer(connection_status(&state.connection, theme));
 
 	if state.sessions.is_empty() {
 		list = list.child(
