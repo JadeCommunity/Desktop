@@ -25,7 +25,8 @@ required-features = ["playground"]
 [dependencies]
 jade-client.workspace = true
 jade-protocol.workspace = true
-rune.workspace = true
+# Without native-file-dialog, Rune answers every file dialog with an error and shows no panel (T-0073).
+rune = { workspace = true, features = ["native-file-dialog"] }
 rune-kit = { workspace = true, features = ["markdown"] }
 serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
