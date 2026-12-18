@@ -8,6 +8,7 @@ use crate::plugin::CallError;
 use crate::plugin::DriverAction;
 use crate::plugin::DriverCommand;
 use crate::plugin::PluginHost;
+use crate::session_store::Ask;
 use jade_protocol::ConfigurationOptionIdentifier;
 use jade_protocol::ConfigurationOptionValue;
 use jade_protocol::MessageIdentifier;
@@ -356,8 +357,8 @@ impl Run {
 			match action {
 				DriverAction::Emit(update) => self.record.apply_driver_update(&update),
 				DriverAction::Write(bytes) => self.process.write(bytes),
-				DriverAction::AskPermission(request) => self.record.ask_permission(&request),
-				DriverAction::AskQuestion(question) => self.record.ask_question(&question),
+				DriverAction::AskPermission(request) => self.record.ask(&Ask::Permission(*request)),
+				DriverAction::AskQuestion(question) => self.record.ask(&Ask::Question(*question)),
 				DriverAction::EndTurn(reason) => self.record.end_turn(reason),
 				DriverAction::SignInRequired(hint) => self.sign_in_required(hint),
 				DriverAction::Stop => self.end(Ending::Requested),

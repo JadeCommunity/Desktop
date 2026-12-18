@@ -26,6 +26,7 @@ pub(crate) use self::database::StoredSession;
 pub use self::error::StoreError;
 pub(crate) use self::index::SessionIndex;
 pub use self::projects::StoredProject;
+pub(crate) use self::requests::Ask;
 
 mod cache;
 mod database;
@@ -34,6 +35,7 @@ mod index;
 mod lines;
 mod model;
 mod projects;
+mod requests;
 
 #[cfg(test)]
 mod tests;

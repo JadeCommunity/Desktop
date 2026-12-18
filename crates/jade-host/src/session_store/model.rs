@@ -1,4 +1,6 @@
 use super::lines::LineCount;
+use super::requests::Ask;
+use super::requests::Requests;
 use jade_protocol::ConfigurationOption;
 use jade_protocol::ContentBlock;
 use jade_protocol::Diff;
@@ -7,13 +9,7 @@ use jade_protocol::DiffUpdate;
 use jade_protocol::MessageChunk;
 use jade_protocol::MessageIdentifier;
 use jade_protocol::MessageUpdate;
-use jade_protocol::PermissionRequest;
-use jade_protocol::PermissionRequestStatus;
-use jade_protocol::PermissionRequestUpdate;
 use jade_protocol::Plan;
-use jade_protocol::Question;
-use jade_protocol::QuestionStatus;
-use jade_protocol::QuestionUpdate;
 use jade_protocol::Session;
 use jade_protocol::SessionDetailsUpdate;
 use jade_protocol::SessionSnapshot;
@@ -62,8 +58,8 @@ pub enum Change {
 	/// the turn.
 	Extras,
 
-	/// What lasts only while the agent runs: the permission requests and
-	/// questions that wait.
+	/// A permission request or a question of the agent, which the store keeps
+	/// only in the log.
 	Live,
 
 	/// Nothing, as for an update of another topic or of a kind that this host
@@ -91,16 +87,15 @@ impl EntryKey {
 }
 
 /// A session's state besides its details, in the host's session model
-/// (D-0040): the transcript, the parts that an update replaces whole, and what
-/// waits for the person. The updates of the session's topic build it,
-/// as they build a client's copy.
+/// (D-0040): the transcript, the parts that an update replaces whole, and the
+/// asks of the agent. The updates of the session's topic build it, as they
+/// build a client's copy.
 #[derive(Debug, Clone, Default)]
 pub struct SessionContent {
 	transcript: Vec<TranscriptEntry>,
 	positions: HashMap<EntryKey, usize>,
 	extras: Extras,
-	permission_requests: Vec<PermissionRequest>,
-	questions: Vec<Question>,
+	requests: Requests,
 
 	/// The lines of each diff, so that a diff that replaces another counts
 	/// once, and their sum.
@@ -157,18 +152,25 @@ impl SessionContent {
 		return &self.extras.turn;
 	}
 
-	/// The permission requests that wait for an answer.
-	pub fn permission_requests(&self) -> &[PermissionRequest] {
-		return &self.permission_requests;
+	/// The permission requests and questions of the agent.
+	pub const fn requests(&self) -> &Requests {
+		return &self.requests;
 	}
 
-	/// The questions that wait for an answer.
-	pub fn questions(&self) -> &[Question] {
-		return &self.questions;
-	}
-
-	/// The snapshot of the session, with `details` as the index has them.
+	/// The snapshot of the session, with `details` as the index has them. It
+	/// lists the asks that wait, and leaves out those that were answered or
+	/// cancelled.
 	pub fn snapshot(&self, details: Session) -> SessionSnapshot {
+		let mut permission_requests = Vec::new();
+		let mut questions = Vec::new();
+
+		for ask in self.requests.pending() {
+			match ask {
+				Ask::Permission(request) => permission_requests.push(request.clone()),
+				Ask::Question(question) => questions.push(question.clone()),
+			}
+		}
+
 		return SessionSnapshot {
 			details,
 			transcript: self.transcript.clone(),
@@ -177,18 +179,17 @@ impl SessionContent {
 			slash_commands: self.extras.slash_commands.clone(),
 			usage: self.extras.usage.clone(),
 			turn: self.extras.turn.clone(),
-			permission_requests: self.permission_requests.clone(),
-			questions: self.questions.clone(),
+			permission_requests,
+			questions,
 		};
 	}
 
 	/// Ends what the agent left running when the host stopped without ending
 	/// it, as after a crash: the turn ends as interrupted by the host (D-0042),
-	/// and nobody can answer what waited any more. Returns whether the turn
+	/// and what waited for an answer is cancelled. Returns whether the turn
 	/// changed.
 	pub fn interrupt(&mut self) -> bool {
-		self.permission_requests.clear();
-		self.questions.clear();
+		self.requests.cancel_pending();
 
 		if self.extras.turn.state == TurnState::Idle {
 			return false;
@@ -232,13 +233,8 @@ impl SessionContent {
 
 				Change::Extras
 			}
-			Update::SessionPermissionRequest(request) => {
-				self.change_permission_request(request);
-
-				Change::Live
-			}
-			Update::SessionQuestion(question) => {
-				self.change_question(question);
+			Update::SessionPermissionRequest(_) | Update::SessionQuestion(_) => {
+				self.requests.apply(update);
 
 				Change::Live
 			}
@@ -354,41 +350,6 @@ impl SessionContent {
 		self.positions.insert(key, position);
 
 		return Change::Entry(position);
-	}
-
-	/// Keeps a request that waits, and drops one that no longer does.
-	fn change_permission_request(&mut self, update: &PermissionRequestUpdate) {
-		self.permission_requests
-			.retain(|request| return request.identifier != update.request);
-
-		if update.status == PermissionRequestStatus::Pending {
-			self.permission_requests.push(PermissionRequest {
-				identifier: update.request.clone(),
-				tool_call: update.tool_call.clone(),
-				title: update.title.clone(),
-				options: update.options.clone(),
-				status: update.status.clone(),
-				selected_option: update.selected_option.clone(),
-				answered_by: update.answered_by.clone(),
-			});
-		}
-	}
-
-	/// Keeps a question that waits, and drops one that no longer does.
-	fn change_question(&mut self, update: &QuestionUpdate) {
-		self.questions.retain(|question| return question.identifier != update.question);
-
-		if update.status == QuestionStatus::Pending {
-			self.questions.push(Question {
-				identifier: update.question.clone(),
-				title: update.title.clone(),
-				detail: update.detail.clone(),
-				input: update.input.clone(),
-				status: update.status.clone(),
-				answer: update.answer.clone(),
-				answered_by: update.answered_by.clone(),
-			});
-		}
 	}
 }
 
