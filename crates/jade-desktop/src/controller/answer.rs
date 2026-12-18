@@ -1,10 +1,15 @@
 use jade_client::Client;
+use jade_protocol::PromptContent;
+use jade_protocol::TextContent;
 use jade_protocol::method::ProjectAdd;
 use jade_protocol::method::ProjectAddParameters;
+use jade_protocol::method::SessionCancel;
 use jade_protocol::method::SessionCreate;
 use jade_protocol::method::SessionCreateParameters;
 use jade_protocol::method::SessionOpen;
 use jade_protocol::method::SessionParameters;
+use jade_protocol::method::SessionPrompt;
+use jade_protocol::method::SessionPromptParameters;
 use rune::AppHandle;
 
 use super::refusal::refusal;
@@ -33,6 +38,20 @@ pub async fn answer(client: Client, shell: AppHandle<ShellState>, intent: Intent
 			let result = client.request::<ProjectAdd>(&ProjectAddParameters { folder, name: None }).await;
 
 			Reply::ProjectAdded(result.map_err(refusal))
+		}
+		Intent::Prompt { session, text } => {
+			let prompt = vec![PromptContent::Text(TextContent::new(text))];
+			let parameters = SessionPromptParameters { session: session.clone(), prompt };
+			let result = client.request::<SessionPrompt>(&parameters).await;
+
+			Reply::Prompted { session, result: result.map(drop).map_err(refusal) }
+		}
+		Intent::Cancel(session) => {
+			let result = client
+				.request::<SessionCancel>(&SessionParameters { session: session.clone() })
+				.await;
+
+			Reply::Cancelled { session, result: result.map_err(refusal) }
 		}
 	};
 

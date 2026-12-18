@@ -19,6 +19,7 @@ use super::fixtures;
 use super::session_title;
 use crate::theme::Theme;
 
+mod composer;
 mod new_session;
 mod transcript;
 
@@ -678,6 +679,7 @@ const COMPONENT_SOURCES: &[(&str, &str)] = &[
 	("components/choice_group.rs", include_str!("../../components/choice_group.rs")),
 	("components/diff_card.rs", include_str!("../../components/diff_card.rs")),
 	("components/markdown.rs", include_str!("../../components/markdown.rs")),
+	("components/prompt_field.rs", include_str!("../../components/prompt_field.rs")),
 	("components/icon_button.rs", include_str!("../../components/icon_button.rs")),
 	("components/search_field.rs", include_str!("../../components/search_field.rs")),
 	("components/sidebar.rs", include_str!("../../components/sidebar.rs")),
@@ -719,4 +721,5 @@ const VIEW_SOURCES: &[(&str, &str)] = &[
 	("view/session.rs", include_str!("../view/session.rs")),
 	("view/transcript.rs", include_str!("../view/transcript.rs")),
 	("view/plan.rs", include_str!("../view/plan.rs")),
+	("view/composer.rs", include_str!("../view/composer.rs")),
 ];

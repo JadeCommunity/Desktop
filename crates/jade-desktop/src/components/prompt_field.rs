@@ -1,0 +1,79 @@
+use rune::El;
+use rune::TextEdit;
+use rune::Tx;
+use rune_kit::TextArea;
+
+use crate::theme::dark;
+
+/// Gives the field its handlers.
+type Bind = Box<dyn FnOnce(TextArea) -> TextArea>;
+
+/// How many lines the field shows before it scrolls.
+const MAXIMUM_LINES: usize = 8;
+
+/// The field of a composer: text on no box of its own, from one line up to eight, inside the card that the view draws.
+/// Return submits and Shift+Return starts a new line.
+pub struct PromptField<'edit> {
+	edit: &'edit TextEdit,
+	placeholder: String,
+	read_only: bool,
+	binds: Vec<Bind>,
+}
+
+impl<'edit> PromptField<'edit> {
+	/// A field that shows `edit`, and `placeholder` while it is empty, which also names it for a screen reader.
+	#[must_use]
+	pub fn new(edit: &'edit TextEdit, placeholder: impl Into<String>) -> Self {
+		return Self { edit, placeholder: placeholder.into(), read_only: false, binds: Vec::new() };
+	}
+
+	/// Whether the text can be read and not changed, as while it is on its way.
+	#[must_use]
+	pub const fn read_only(mut self, read_only: bool) -> Self {
+		self.read_only = read_only;
+
+		return self;
+	}
+
+	/// Where the typed text goes: `access` finds the `TextEdit` in the state.
+	#[must_use]
+	pub fn on_edit<S, Access>(mut self, access: Access) -> Self
+	where
+		S: 'static,
+		Access: for<'state> Fn(&'state mut S) -> &'state mut TextEdit + 'static,
+	{
+		self.binds.push(Box::new(move |field: TextArea| return field.on_edit(access)));
+
+		return self;
+	}
+
+	/// Called when the person presses Return.
+	#[must_use]
+	pub fn on_submit<S, Submit>(mut self, submit: Submit) -> Self
+	where
+		S: 'static,
+		Submit: Fn(&mut S, &mut Tx) + 'static,
+	{
+		self.binds.push(Box::new(move |field: TextArea| return field.on_submit(submit)));
+
+		return self;
+	}
+
+	#[must_use]
+	pub fn build(self) -> El {
+		let kit = &dark().kit;
+		let mut field = TextArea::new(self.edit)
+			.plain()
+			.auto_grow(1, MAXIMUM_LINES)
+			.width(None)
+			.label(self.placeholder.as_str())
+			.placeholder(self.placeholder)
+			.read_only(self.read_only);
+
+		for bind in self.binds {
+			field = bind(field);
+		}
+
+		return field.build(kit);
+	}
+}

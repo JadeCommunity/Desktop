@@ -7,6 +7,7 @@ use rune::el;
 use rune::row;
 use rune::text;
 
+use super::composer::composer;
 use super::main_area::message;
 use super::plan::plan;
 use super::transcript::transcript;
@@ -16,7 +17,7 @@ use crate::shell::session_title;
 use crate::theme::Theme;
 
 /// The open session: a header with its project and title, the transcript in one centred column that follows what the
-/// agent writes, and the plan under it.
+/// agent writes, and under it the plan and the composer.
 pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
 	let details = state
 		.sessions
@@ -43,7 +44,7 @@ pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
 				.truncate(),
 		);
 
-	let mut view = col()
+	let view = col()
 		.key(["open/", open.identifier.as_str()].concat())
 		.w_full()
 		.h_full()
@@ -54,17 +55,15 @@ pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
 		return view.child(waiting(open, theme));
 	};
 
-	view = view.child(body(state, open, snapshot, theme));
+	let mut bottom = column(theme).pb(theme.spacing.extra_large).gap(theme.spacing.small);
 
 	if !snapshot.plan.entries.is_empty() {
-		view = view.child(column(theme).pb(theme.spacing.medium).child(plan(
-			&snapshot.plan,
-			open.plan_unfolded,
-			theme,
-		)));
+		bottom = bottom.child(plan(&snapshot.plan, open.plan_unfolded, theme));
 	}
 
-	return view;
+	return view
+		.child(body(state, open, snapshot, theme))
+		.child(bottom.child(composer(state, open, theme)));
 }
 
 /// The column that the transcript and what sits under it share: the width of the transcript, centred.

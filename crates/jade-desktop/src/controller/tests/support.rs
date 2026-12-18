@@ -8,6 +8,8 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
 use std::sync::PoisonError;
+use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use jade_client::Client;
@@ -43,6 +45,9 @@ use jade_protocol::method::SessionList;
 use jade_protocol::method::SessionListResult;
 use jade_protocol::method::SessionOpen;
 use jade_protocol::method::SessionOpenError;
+use jade_protocol::method::SessionPrompt;
+use jade_protocol::method::SessionPromptError;
+use jade_protocol::method::SessionPromptResult;
 use jade_protocol::method::reason::FolderNotFound;
 use jade_protocol::method::reason::SessionNotFound;
 use rune::Env;
@@ -122,16 +127,26 @@ impl Host {
 	}
 
 	/// Starts serving on the socket of the state directory. Each call is a new run of the host, as after a restart.
+	///
+	/// A prompt reaches the run, which counts it and never answers, as a host that stops before it does.
 	pub fn serve(&self, state_directory: &Path) -> Result<Serving, Box<dyn Error>> {
 		let state = StateDirectory::open(state_directory)?;
 		let listener = UnixSocketListener::bind_in(&state)?;
-		let server = Server::new(self.router());
+		let prompts = Prompts::default();
+
+		let router = add_method::<SessionPrompt, _, _, _, _>(self.router(), &prompts, |prompts, _| async move {
+			prompts.0.fetch_add(1, Ordering::SeqCst);
+
+			return std::future::pending::<Result<SessionPromptResult, SessionPromptError>>().await;
+		});
+
+		let server = Server::new(router);
 
 		let task = tokio::spawn(async move {
 			let _ = server.serve(listener).await;
 		});
 
-		return Ok(Serving { task });
+		return Ok(Serving { task, prompts });
 	}
 
 	/// Gives an agent of the list its new state, and tells the clients.
@@ -321,9 +336,28 @@ impl Host {
 	}
 }
 
-/// A run of the host. Dropping it ends the run as a crash does.
+/// How many prompts reached a run of the host.
+#[derive(Clone, Debug, Default)]
+pub struct Prompts(Arc<AtomicUsize>);
+
+/// A run of the host. Dropping it, or [`Serving::stop`], ends the run as a crash does.
 pub struct Serving {
 	task: JoinHandle<()>,
+	prompts: Prompts,
+}
+
+impl Serving {
+	/// How many prompts reached this run.
+	pub fn prompts(&self) -> usize {
+		return self.prompts.0.load(Ordering::SeqCst);
+	}
+
+	/// Ends the run, and waits until its socket is gone.
+	pub async fn stop(mut self) {
+		self.task.abort();
+
+		let _ = (&mut self.task).await;
+	}
 }
 
 impl Drop for Serving {
@@ -382,6 +416,23 @@ impl Window {
 }
 
 impl Window {
+	/// Clicks the element keyed `key` and types `words` into it.
+	pub fn type_in(&mut self, key: &str, words: &str) {
+		self.runtime.click(key);
+		self.runtime
+			.key(rune::KeyEvent { key: rune::Key::Text(words.to_owned()), mods: rune::Mods::default() });
+
+		self.runtime.frame(self.seconds);
+	}
+
+	/// Presses Return.
+	pub fn press_return(&mut self) {
+		self.runtime
+			.key(rune::KeyEvent { key: rune::Key::Enter, mods: rune::Mods::default() });
+
+		self.runtime.frame(self.seconds);
+	}
+
 	/// Presses the element keyed `key`, as a click does, and draws the next frame.
 	pub fn press(&mut self, key: &str) {
 		self.runtime.click(key);
