@@ -49,6 +49,13 @@ icons = [
 	"reicon:monitor",
 	"reicon:alert-circle-filled",
 
+	# The icons of the session view: sending a prompt, stopping a turn, and the menu that settles or deletes a session.
+	"reicon:arrow-up",
+	"reicon:stop-filled",
+	"reicon:more-h",
+	"reicon:archive",
+	"reicon:trash",
+
 	# The marks of the agents, which `[[agents]]` writes into their plugins.
 	"simple-icons:claude",
 	"simple-icons:pi",

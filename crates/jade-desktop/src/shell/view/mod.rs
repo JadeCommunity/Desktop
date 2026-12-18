@@ -9,6 +9,7 @@ use rune::row;
 use super::ShellState;
 use crate::theme::dark;
 
+mod composer;
 mod connection_status;
 mod main_area;
 mod new_session;

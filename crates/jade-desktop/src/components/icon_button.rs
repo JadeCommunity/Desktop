@@ -9,10 +9,12 @@ use crate::theme::dark;
 /// Gives the button its press handler.
 type Bind = Box<dyn FnOnce(rune_kit::IconButton) -> rune_kit::IconButton>;
 
-/// A square button that shows a Reicon icon, as high as a field, on the raised surface.
+/// A square button that shows a Reicon icon, as high as a field, on the raised surface or on the accent.
 pub struct IconButton {
 	icon: &'static Icon,
 	label: String,
+	variant: IconButtonVariant,
+	disabled: bool,
 	press: Option<Bind>,
 }
 
@@ -20,7 +22,21 @@ impl IconButton {
 	/// A button that shows `icon`. `label` names it for a screen reader and in its tooltip.
 	#[must_use]
 	pub fn new(icon: &'static Icon, label: impl Into<String>) -> Self {
-		return Self { icon, label: label.into(), press: None };
+		return Self { icon, label: label.into(), variant: IconButtonVariant::Neutral, disabled: false, press: None };
+	}
+
+	/// The primary action of a view, on the accent, such as sending a prompt.
+	#[must_use]
+	pub fn primary(icon: &'static Icon, label: impl Into<String>) -> Self {
+		return Self { variant: IconButtonVariant::Submit, ..Self::new(icon, label) };
+	}
+
+	/// Whether the button can be pressed now.
+	#[must_use]
+	pub const fn disabled(mut self, disabled: bool) -> Self {
+		self.disabled = disabled;
+
+		return self;
 	}
 
 	/// Called when the person presses the button.
@@ -40,7 +56,8 @@ impl IconButton {
 		let Dark { theme, kit } = dark();
 
 		let mut button = rune_kit::IconButton::new(self.icon)
-			.variant(IconButtonVariant::Neutral)
+			.variant(self.variant)
+			.disabled(self.disabled)
 			.label(self.label)
 			.side(theme.sizes.control_height);
 

@@ -26,10 +26,13 @@ use rune::OwnedIcon;
 use rune::TextEdit;
 
 use super::Agent;
+use super::Composer;
 use super::ConnectionState;
+use super::Delivery;
 use super::LOCAL_HOST;
 use super::MainView;
 use super::NewSession;
+use super::Refusal;
 use super::ShellState;
 
 /// The project of the fixtures.
@@ -428,6 +431,20 @@ pub fn running_turn() -> SessionSnapshot {
 #[must_use]
 pub fn open_running_turn() -> ShellState {
 	return open(running_turn());
+}
+
+/// Claude Code's session of [`CLAUDE_CODE_EDITS_AND_PLAN`], with a prompt that the host lost when it restarted.
+#[must_use]
+pub fn prompt_not_sent() -> ShellState {
+	let mut state = claude_code_edits_and_plan();
+	let refusal = Refusal::new("The host restarted before it answered, so this was not sent again");
+
+	if let Some(identifier) = state.open_session().map(|open| return open.identifier.clone()) {
+		*state.composer_mut(&identifier) =
+			Composer { draft: TextEdit::new("Add a third task"), delivery: Delivery::NotSent(refusal) };
+	}
+
+	return state;
 }
 
 /// The long list with a search typed in the field, which keeps the rows whose title or project holds it.

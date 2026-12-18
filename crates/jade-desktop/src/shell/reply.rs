@@ -27,4 +27,10 @@ pub enum Reply {
 
 	/// The host added the folder as a project, or refused to.
 	ProjectAdded(Result<Project, Refusal>),
+
+	/// The host took the prompt, or did not.
+	Prompted { session: SessionIdentifier, result: Result<(), Refusal> },
+
+	/// The host asked the agent to cancel the turn, or refused to.
+	Cancelled { session: SessionIdentifier, result: Result<(), Refusal> },
 }

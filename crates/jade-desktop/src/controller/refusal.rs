@@ -2,8 +2,10 @@
 
 use jade_client::RequestError;
 use jade_protocol::method::ProjectAddError;
+use jade_protocol::method::SessionCancelError;
 use jade_protocol::method::SessionCreateError;
 use jade_protocol::method::SessionOpenError;
+use jade_protocol::method::SessionPromptError;
 use jade_protocol::method::reason::AgentNotFound;
 use jade_protocol::method::reason::AgentNotReady;
 use jade_protocol::method::reason::FolderNotFound;
@@ -11,6 +13,8 @@ use jade_protocol::method::reason::NameEmpty;
 use jade_protocol::method::reason::ProjectFolderMissing;
 use jade_protocol::method::reason::ProjectNotFound;
 use jade_protocol::method::reason::SessionNotFound;
+use jade_protocol::method::reason::SessionNotOpen;
+use jade_protocol::method::reason::TurnRunning;
 
 use crate::shell::Refusal;
 
@@ -22,6 +26,18 @@ pub trait Reason {
 impl Reason for SessionNotFound {
 	fn words(&self) -> String {
 		return "This session is no longer on the host".to_owned();
+	}
+}
+
+impl Reason for SessionNotOpen {
+	fn words(&self) -> String {
+		return "No agent runs this session".to_owned();
+	}
+}
+
+impl Reason for TurnRunning {
+	fn words(&self) -> String {
+		return "The agent is still working on a turn".to_owned();
 	}
 }
 
@@ -83,6 +99,8 @@ reasons! {
 	SessionOpenError { SessionNotFound, ProjectFolderMissing, AgentNotReady }
 	SessionCreateError { ProjectNotFound, ProjectFolderMissing, AgentNotFound, AgentNotReady }
 	ProjectAddError { FolderNotFound, NameEmpty }
+	SessionPromptError { SessionNotFound, SessionNotOpen, TurnRunning, ProjectFolderMissing, AgentNotReady }
+	SessionCancelError { SessionNotFound, SessionNotOpen }
 }
 
 /// Why `error` stopped a request, for the person.

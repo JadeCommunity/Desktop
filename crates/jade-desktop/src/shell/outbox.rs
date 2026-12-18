@@ -17,6 +17,12 @@ pub enum Intent {
 
 	/// Add the folder at this absolute path as a project.
 	AddProject { folder: String },
+
+	/// Send a prompt of text to the agent of the session.
+	Prompt { session: SessionIdentifier, text: String },
+
+	/// Cancel the running turn of the session.
+	Cancel(SessionIdentifier),
 }
 
 /// Where the state of the shell sends its intents: the controller, or nothing in the stories and the tests that have

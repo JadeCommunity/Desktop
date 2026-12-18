@@ -1,4 +1,6 @@
 use jade_client::Listing;
+use std::collections::BTreeMap;
+
 use jade_client::SessionReading;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::MessageIdentifier;
@@ -10,6 +12,7 @@ use jade_protocol::Timestamp;
 use rune::TextEdit;
 
 use super::Agent;
+use super::Composer;
 use super::ConnectionState;
 use super::DiffStates;
 use super::Intent;
@@ -61,6 +64,9 @@ pub struct ShellState {
 	/// Where the intents of the person go.
 	pub outbox: Outbox,
 
+	/// The composer of each session that the person wrote in, so a draft stays while another session shows.
+	pub composers: BTreeMap<SessionIdentifier, Composer>,
+
 	/// How the diffs of the open session show. They live here rather than in the open session, so that a diff view
 	/// always finds a state to read.
 	pub diffs: DiffStates,
@@ -80,6 +86,7 @@ impl Default for ShellState {
 			now: system_now(),
 			main: MainView::Empty,
 			outbox: Outbox::default(),
+			composers: BTreeMap::new(),
 			diffs: DiffStates::default(),
 		};
 	}
@@ -235,6 +242,9 @@ impl ShellState {
 			}
 			Reply::Created(Ok(session)) => self.created(session),
 			Reply::ProjectAdded(Ok(project)) => self.project_added(project),
+			Reply::Prompted { session, result } => self.prompted(&session, result),
+			Reply::Cancelled { session, result: Err(refusal) } => self.not_cancelled(&session, refusal),
+			Reply::Cancelled { result: Ok(()), .. } => {}
 			Reply::Created(Err(refusal)) | Reply::ProjectAdded(Err(refusal)) => {
 				if let MainView::NewSession(new) = &mut self.main {
 					new.phase = NewSessionPhase::Failed(refusal);
