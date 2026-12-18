@@ -26,6 +26,10 @@
 //! [`ProfileLists`] keeps the lists of sessions, agents and projects current
 //! on top of the connection (D-0082). A client has no UI code.
 //!
+//! [`LiveSession`] keeps the state of one session current: its transcript, plan,
+//! configuration options, slash commands, usage, turn, and the permission
+//! requests and questions that wait for an answer (D-0040, D-0041).
+//!
 //! The client depends on `jade-protocol` and not on `jade-host`, so that the
 //! mobile applications do not carry the plugin runtime (D-0031). The path of
 //! the socket comes from [`jade_protocol::location`], which the host uses
@@ -45,6 +49,9 @@ pub use self::lists::ListStatus;
 pub use self::lists::Listing;
 pub use self::lists::Loaded;
 pub use self::lists::ProfileLists;
+pub use self::session::LiveSession;
+pub use self::session::SessionReading;
+pub use self::session::SessionStatus;
 pub use self::state::ConnectionState;
 pub use self::subscription::Subscription;
 pub use self::subscription::TopicUpdate;
@@ -56,5 +63,6 @@ mod configuration;
 mod connection;
 mod error;
 mod lists;
+mod session;
 mod state;
 mod subscription;
