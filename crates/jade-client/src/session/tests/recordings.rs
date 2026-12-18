@@ -451,7 +451,9 @@ fn question_update(session: &SessionIdentifier, question: &Question) -> Update {
 	});
 }
 
-/// The recordings of the plugins of one agent, as `(name, text)`, by name.
+/// The recordings of the sessions of one agent's plugin, as `(name, text)`,
+/// by name. `models.jsonl` lists the models of the agent outside any session
+/// (T-0078), so it is not one of them.
 fn plugin_recordings(folder: &str) -> Result<Vec<(String, String)>, Box<dyn Error>> {
 	let mut recordings = Vec::new();
 
@@ -463,6 +465,10 @@ fn plugin_recordings(folder: &str) -> Result<Vec<(String, String)>, Box<dyn Erro
 				.file_stem()
 				.and_then(|stem| return stem.to_str())
 				.ok_or("a recording has no name")?;
+
+			if name == "models" {
+				continue;
+			}
 
 			recordings.push((name.to_owned(), fs::read_to_string(&path)?));
 		}
@@ -671,6 +677,7 @@ fn a_request_waits_while_the_turn_waits_for_the_answer() -> TestResult {
 	let reading = replay_until("claude-code-permission-allowed", |update| {
 		return matches!(update, Update::SessionPermissionRequest(_));
 	})?;
+
 	let asked = state(&reading)?;
 
 	assert_eq!(asked.permission_requests.len(), 1);

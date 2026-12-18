@@ -1,8 +1,8 @@
 //! The Claude Code plugin, built as a WebAssembly component.
 //!
-//! It declares the agent `claude-code`, reads the version of `claude`, and
-//! translates between Claude Code's stream-json and the session model of
-//! `jade-protocol` (D-0080). The host owns the process: it starts
+//! It declares the agent `claude-code`, reads the version of `claude`, lists
+//! the models it offers, and translates between Claude Code's stream-json and
+//! the session model of `jade-protocol` (D-0080). The host owns the process: it starts
 //! `claude`, passes each line of its output to the driver and writes what
 //! the driver returns.
 //!
@@ -15,6 +15,7 @@ mod component;
 mod configuration;
 mod detection;
 mod frame;
+mod listing;
 mod plan;
 mod request;
 mod session;

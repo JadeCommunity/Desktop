@@ -18,6 +18,8 @@ Each file is a session of Claude Code 2.1.332 in stream-json (`claude -p --outpu
 | `two-step-plan.jsonl` | A task of two steps. Claude Code loads its task tools with `ToolSearch`, then adds both tasks with `TaskCreate` and marks each one in progress and then completed with `TaskUpdate`. The plan ends with both steps completed. |
 | `resumed-plan.jsonl` | A session resumed with `--resume` whose plan has two tasks, the first one completed. Claude Code marks task 2 completed with `TaskUpdate`, without listing its tasks first. The plan ends with both steps completed. |
 
+`models.jsonl` is not a session. It is the run that lists the models of Claude Code 2.1.339 before any session exists (T-0078), recorded on 2026-12-18 in an empty folder: `claude` with the arguments of its first event, and the `initialize` request of its `input` on standard input. Claude Code answered with one line and ended at the end of its input. Its first event holds the `arguments` and the `input` that the driver gives the host, and the second the `line` that Claude Code printed, with the `models` that the driver reads from it. `src/tests/models.rs` replays it.
+
 ## Format
 
 One event for each line. `start` starts the session, or resumes it when it holds the identifier of Claude Code's session. Its `plan`, when it has one, is the plan that the host stored for the session and gives the driver when the session starts. `arguments` and `environment` are the arguments and the variables that the driver asks the host to start `claude` with. `line` is a line that Claude Code printed. `command` is what the person asked of the session, and `sent` is the frame that a working client wrote to Claude Code for it, as the recording harness wrote it. A test checks that the driver still writes exactly that. `actions` is what the driver returns for the event.
@@ -36,6 +38,7 @@ A script started `claude` with the arguments and the variables that the `start` 
 - The answer to `initialize` lost `account`, `pid`, `agents`, the folder of output styles and the custom model of the owner's provider. It keeps three built-in commands, the models of Claude Code, and the permission mode.
 - In `cancelled-while-asking.jsonl`, `cancelled-while-running.jsonl`, `two-step-plan.jsonl` and `resumed-plan.jsonl`, the `init` frames also lost `served_by_anthropic`, which says who served the session, `memory_paths` and `written_at`. Their answers to `initialize` lost four custom models of the owner's provider.
 - In `cancelled-while-running.jsonl`, the `task_id` and `run_id` of the task that runs the command became `task_01` and `run_01`.
+- In `models.jsonl`, the answer to `initialize` lost `account`, which names the provider and the source of the token, `pid`, `agents`, `user_output_styles_dir`, which holds a path of the machine, and four custom models of the owner's provider. It keeps the three built-in commands that the other recordings keep.
 
 ## Recording again
 
