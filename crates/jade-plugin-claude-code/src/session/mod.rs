@@ -13,6 +13,7 @@ use crate::frame::Frame;
 use crate::plan::Plan;
 use crate::request;
 use jade_protocol::ContentBlock;
+use jade_protocol::PlanEntry;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::ToolCallIdentifier;
 use jade_protocol::ToolCallStatus;
@@ -132,9 +133,13 @@ impl Session {
 	}
 
 	/// Starts the session, or resumes it when `agent_session` is the identifier
-	/// that Claude Code gave it.
-	pub fn start(&mut self, agent_session: Option<&str>) -> Launch {
+	/// that Claude Code gave it. `plan` holds the entries of the plan that the
+	/// session showed last, which Claude Code's later changes of its tasks
+	/// apply to. The driver does not show them again, since the host already
+	/// does.
+	pub fn start(&mut self, agent_session: Option<&str>, plan: Vec<PlanEntry>) -> Launch {
 		self.agent_identifier = agent_session.map(str::to_owned);
+		self.plan = Plan::restore(plan);
 
 		let mut arguments: Vec<String> = ARGUMENTS.iter().map(|argument| return (*argument).to_owned()).collect();
 
