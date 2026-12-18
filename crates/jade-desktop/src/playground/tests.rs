@@ -33,13 +33,16 @@ const COMPONENT_STORIES: [&str; 13] = [
 	"Shell/Sidebar",
 ];
 
-const SHELL_STORIES: [&str; 6] = [
+const SHELL_STORIES: [&str; 9] = [
 	"Shell/First open",
 	"Shell/Groups by state",
 	"Shell/A turn starts and ends",
 	"Shell/Row",
 	"Shell/Waiting for the person",
-	"Shell/Host not reachable",
+	"Shell/Connecting",
+	"Shell/Reconnecting",
+	"Shell/Version not supported",
+	"Shell/Host did not start",
 ];
 
 fn runtime_on(story: &str) -> Runtime<()> {
@@ -79,7 +82,10 @@ fn playground_shell_stories_show_what_their_scenario_says() {
 		("Shell/A turn starts and ends", "Review the Effect 4 upgrade"),
 		("Shell/Row", "Claude Code"),
 		("Shell/Waiting for the person", "Delete the build directory"),
-		("Shell/Host not reachable", "Host not reachable"),
+		("Shell/Connecting", "Connecting to the host"),
+		("Shell/Reconnecting", "Reconnecting to the host"),
+		("Shell/Version not supported", "The host supports protocol versions 2 to 3."),
+		("Shell/Host did not start", "Log file: /Users/person/.local/state/jade/logs/host.log"),
 	];
 
 	for (story, label) in labels {

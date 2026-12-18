@@ -17,5 +17,14 @@ path = "src/bin/jade-playground.rs"
 required-features = ["playground"]
 
 [dependencies]
+jade-client.workspace = true
+jade-protocol.workspace = true
 rune.workspace = true
 rune-kit.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["process", "rt-multi-thread", "sync"] }
+
+[dev-dependencies]
+jade-host.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "time"] }

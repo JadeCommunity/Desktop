@@ -9,6 +9,7 @@ use super::ShellState;
 use crate::theme::Dark;
 use crate::theme::dark;
 
+mod connection_status;
 mod main_area;
 mod session_row;
 mod sidebar;

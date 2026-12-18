@@ -1,8 +1,8 @@
 //! The shell of the desktop application: a sidebar with the sessions of the profile grouped by
 //! state, and a main area.
 //!
-//! The views draw `ShellState`, plain data that this crate owns. Until the lists of `jade-client`
-//! fill it (T-0018, T-0046), fixtures do.
+//! The views draw `ShellState`, plain data that this crate owns. `crate::host` fills the state of the
+//! connection. Until the lists of `jade-client` fill the rest (T-0018), fixtures do in the stories and the tests.
 
 mod application;
 mod connection;

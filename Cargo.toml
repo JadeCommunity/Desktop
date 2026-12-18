@@ -18,6 +18,7 @@ license = "MIT"
 
 [workspace.dependencies]
 clap = { version = "4", default-features = false }
+jade-client = { path = "crates/jade-client" }
 jade-host = { path = "crates/jade-host" }
 jade-protocol = { path = "crates/jade-protocol" }
 nix = { version = "0.32", default-features = false }
