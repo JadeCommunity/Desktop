@@ -7,6 +7,7 @@ use rune::el;
 use rune::row;
 use rune::text;
 
+use super::asks::asks;
 use super::composer::composer;
 use super::main_area::message;
 use super::plan::plan;
@@ -19,7 +20,7 @@ use crate::shell::usage_words;
 use crate::theme::Theme;
 
 /// The open session: a header with its project, its title and what it used, the transcript in one centred column that follows what the
-/// agent writes, and under it the plan and the composer.
+/// agent writes, and under it the plan, what the agent asks the person, and the composer.
 pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme, layer: &mut Vec<El>) -> El {
 	let details = state
 		.sessions
@@ -75,6 +76,8 @@ pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme, layer: &mu
 	if !snapshot.plan.entries.is_empty() {
 		bottom = bottom.child(plan(&snapshot.plan, open.plan_unfolded, theme));
 	}
+
+	bottom = bottom.children(asks(state, snapshot, theme));
 
 	return view
 		.child(body(state, open, snapshot, theme))

@@ -22,6 +22,7 @@ use crate::theme::Theme;
 mod composer;
 mod new_session;
 mod options;
+mod permission;
 mod session_actions;
 mod transcript;
 
@@ -90,6 +91,7 @@ fn every_fixture() -> Vec<(&'static str, ShellState)> {
 		("searching", fixtures::searching()),
 		("idle_session", fixtures::idle_session()),
 		("waiting_for_person", fixtures::waiting_for_person()),
+		("claude_code_permission_request", fixtures::claude_code_permission_request()),
 		("connecting", fixtures::connecting()),
 		("reconnecting", fixtures::reconnecting()),
 		("version_not_supported", fixtures::version_not_supported()),
@@ -726,6 +728,7 @@ const VIEW_SOURCES: &[(&str, &str)] = &[
 	("view/main_area.rs", include_str!("../view/main_area.rs")),
 	("view/new_session.rs", include_str!("../view/new_session.rs")),
 	("view/session.rs", include_str!("../view/session.rs")),
+	("view/asks.rs", include_str!("../view/asks.rs")),
 	("view/transcript.rs", include_str!("../view/transcript.rs")),
 	("view/plan.rs", include_str!("../view/plan.rs")),
 	("view/composer.rs", include_str!("../view/composer.rs")),

@@ -4,15 +4,20 @@
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
+use jade_client::Ask;
 use jade_client::ListStatus;
 use jade_client::Listing;
 use jade_client::SessionReading;
 use jade_client::SessionStatus;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentState;
+use jade_protocol::PermissionRequest;
+use jade_protocol::PermissionRequestStatus;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::ProtocolVersion;
+use jade_protocol::Question;
+use jade_protocol::QuestionStatus;
 use jade_protocol::Session;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::SessionSnapshot;
@@ -22,6 +27,7 @@ use jade_protocol::Timestamp;
 use jade_protocol::ToolCallStatus;
 use jade_protocol::TranscriptEntry;
 use jade_protocol::TurnState;
+use jade_protocol::Update;
 use jade_protocol::VersionRange;
 use rune::OwnedIcon;
 use rune::TextEdit;
@@ -378,6 +384,14 @@ pub const CLAUDE_CODE_CANCELLED_WHILE_RUNNING: &str =
 pub const PI_CONFIGURATION: &str =
 	include_str!("../../../jade-client/src/session/tests/recordings/pi-configuration.expected.json");
 
+/// The state of a real session of Claude Code that asked to run a command, which the person allowed.
+pub const CLAUDE_CODE_PERMISSION_ALLOWED: &str =
+	include_str!("../../../jade-client/src/session/tests/recordings/claude-code-permission-allowed.expected.json");
+
+/// The updates of [`CLAUDE_CODE_PERMISSION_ALLOWED`], with its permission request while it waited.
+pub const CLAUDE_CODE_PERMISSION_ALLOWED_UPDATES: &str =
+	include_str!("../../../jade-client/src/session/tests/recordings/claude-code-permission-allowed.jsonl");
+
 /// A recorded state of a session.
 ///
 /// # Panics
@@ -386,6 +400,97 @@ pub const PI_CONFIGURATION: &str =
 #[must_use]
 pub fn recorded(recording: &str) -> SessionSnapshot {
 	return serde_json::from_str(recording).expect("a recording of jade-client holds the state of a session");
+}
+
+/// The asks of a recording of `jade-client` while they waited, in the order the agent asked them.
+///
+/// # Panics
+///
+/// When a line of the recording is not an update, which a test of `jade-client` would catch first.
+#[must_use]
+pub fn recorded_asks(updates: &str) -> Vec<Ask> {
+	return updates
+		.lines()
+		.filter_map(|line| {
+			let step: serde_json::Value = serde_json::from_str(line).expect("a line of a recording is JSON");
+			let update =
+				serde_json::from_value(step["payload"].clone()).expect("a line of a recording holds an update");
+
+			return match update {
+				Update::SessionPermissionRequest(request) if request.status == PermissionRequestStatus::Pending => {
+					Some(Ask::Permission(PermissionRequest {
+						identifier: request.request,
+						tool_call: request.tool_call,
+						title: request.title,
+						options: request.options,
+						status: request.status,
+						selected_option: request.selected_option,
+						answered_by: request.answered_by,
+					}))
+				}
+				Update::SessionQuestion(question) if question.status == QuestionStatus::Pending => {
+					Some(Ask::Question(Question {
+						identifier: question.question,
+						title: question.title,
+						detail: question.detail,
+						input: question.input,
+						status: question.status,
+						answer: question.answer,
+						answered_by: question.answered_by,
+					}))
+				}
+				_ => None,
+			};
+		})
+		.collect();
+}
+
+/// The recorded state `snapshot` at the moment its agent waits for `asks`.
+///
+/// The turn started 42 seconds before the moment of the fixtures and waits, the agent has not answered yet, and the
+/// tool call that a request is about waits too.
+#[must_use]
+pub fn waiting_on(mut snapshot: SessionSnapshot, asks: impl IntoIterator<Item = Ask>) -> SessionSnapshot {
+	snapshot.transcript.retain(|entry| return !matches!(entry, TranscriptEntry::Message(message) if message.role == jade_protocol::MessageRole::Assistant));
+	snapshot.turn = jade_protocol::Turn { state: TurnState::WaitingForAnswer, stop_reason: None };
+	snapshot.details.state = SessionState::Working;
+	snapshot.details.waiting_for_person = true;
+
+	for times in &mut snapshot.turn_times {
+		times.started_at = Timestamp(NOW.0 - 42_000);
+		times.ended_at = None;
+	}
+
+	for ask in asks {
+		match ask {
+			Ask::Permission(request) => {
+				for entry in &mut snapshot.transcript {
+					if let TranscriptEntry::ToolCall(tool_call) = entry
+						&& request.tool_call.as_ref() == Some(&tool_call.identifier)
+					{
+						tool_call.status = ToolCallStatus::Pending;
+					}
+				}
+
+				snapshot.permission_requests.push(request);
+			}
+			Ask::Question(question) => snapshot.questions.push(question),
+		}
+	}
+
+	return snapshot;
+}
+
+/// Claude Code's session of [`CLAUDE_CODE_PERMISSION_ALLOWED`] while its request to run a command waits.
+#[must_use]
+pub fn permission_request() -> SessionSnapshot {
+	return waiting_on(recorded(CLAUDE_CODE_PERMISSION_ALLOWED), recorded_asks(CLAUDE_CODE_PERMISSION_ALLOWED_UPDATES));
+}
+
+/// The session of [`permission_request`], open.
+#[must_use]
+pub fn claude_code_permission_request() -> ShellState {
+	return open(permission_request());
 }
 
 /// The shell with `snapshot` open in the main area, as the controller shows it, in a project named jade.

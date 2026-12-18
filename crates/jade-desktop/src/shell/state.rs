@@ -1,6 +1,7 @@
 use jade_client::Listing;
 use std::collections::BTreeMap;
 
+use jade_client::AskKey;
 use jade_client::SessionReading;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::MessageIdentifier;
@@ -12,6 +13,7 @@ use jade_protocol::Timestamp;
 use rune::TextEdit;
 
 use super::Agent;
+use super::AskForm;
 use super::Composer;
 use super::ConnectionState;
 use super::DiffStates;
@@ -70,6 +72,10 @@ pub struct ShellState {
 	/// How the diffs of the open session show. They live here rather than in the open session, so that a diff view
 	/// always finds a state to read.
 	pub diffs: DiffStates,
+
+	/// What the person did with each permission request and question of the open session. They live here rather than
+	/// in the open session for the same reason as the diffs, and opening a session starts them again.
+	pub asks: BTreeMap<AskKey, AskForm>,
 }
 
 impl Default for ShellState {
@@ -88,6 +94,7 @@ impl Default for ShellState {
 			outbox: Outbox::default(),
 			composers: BTreeMap::new(),
 			diffs: DiffStates::default(),
+			asks: BTreeMap::new(),
 		};
 	}
 }
@@ -179,6 +186,7 @@ impl ShellState {
 
 		self.main = MainView::Session(Box::new(OpenSession::new(identifier.clone())));
 		self.diffs = DiffStates::default();
+		self.asks.clear();
 		self.outbox.send(Intent::Open(identifier));
 	}
 
@@ -246,6 +254,7 @@ impl ShellState {
 			Reply::OptionSet { session, result: Err(refusal) } => self.option_not_set(&session, refusal),
 			Reply::Settled { session, result: Err(refusal) } => self.not_settled(&session, refusal),
 			Reply::Deleted { session, result } => self.deleted(&session, result),
+			Reply::Answered { session, ask, result } => self.answered(&session, ask, result),
 			Reply::Cancelled { result: Ok(()), .. }
 			| Reply::OptionSet { result: Ok(()), .. }
 			| Reply::Settled { result: Ok(()), .. } => {}

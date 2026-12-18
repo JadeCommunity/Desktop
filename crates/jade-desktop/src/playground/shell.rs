@@ -35,6 +35,7 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 		.story(story("Session/Configuration options", fixtures::pi_configuration))
 		.story(story("Session/Slash commands", fixtures::completing_a_command))
 		.story(story("Session/Delete", fixtures::confirming_delete))
+		.story(story("Session/Permission request", fixtures::claude_code_permission_request))
 		.story(story("Shell/Waiting for the person", fixtures::waiting_for_person))
 		.story(story("Shell/Connecting", fixtures::connecting))
 		.story(story("Shell/Reconnecting", fixtures::reconnecting))

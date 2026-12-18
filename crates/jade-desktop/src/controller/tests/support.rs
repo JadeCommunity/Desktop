@@ -13,15 +13,21 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use jade_client::Client;
+use jade_client::ClientConfiguration;
+use jade_host::socket::Caller;
 use jade_host::socket::Router;
 use jade_host::socket::Server;
 use jade_host::socket::Topic;
 use jade_host::socket::UnixSocketListener;
 use jade_host::socket::add_method;
+use jade_host::socket::add_method_with_caller;
 use jade_host::state::StateDirectory;
 use jade_protocol::Agent;
+use jade_protocol::Answerer;
 use jade_protocol::ConfigurationOptionControl;
 use jade_protocol::ConfigurationOptionValue;
+use jade_protocol::PermissionRequestStatus;
+use jade_protocol::PermissionRequestUpdate;
 use jade_protocol::Plan;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
@@ -32,11 +38,15 @@ use jade_protocol::SessionSnapshot;
 use jade_protocol::SessionState;
 use jade_protocol::Timestamp;
 use jade_protocol::Turn;
+use jade_protocol::TurnState;
 use jade_protocol::Update;
 use jade_protocol::Usage;
 use jade_protocol::method::AgentList;
 use jade_protocol::method::AgentListResult;
 use jade_protocol::method::NoError;
+use jade_protocol::method::PermissionAnswer;
+use jade_protocol::method::PermissionAnswerError;
+use jade_protocol::method::PermissionAnswerParameters;
 use jade_protocol::method::ProjectAdd;
 use jade_protocol::method::ProjectAddError;
 use jade_protocol::method::ProjectList;
@@ -54,6 +64,8 @@ use jade_protocol::method::SessionSetConfigurationOption;
 use jade_protocol::method::SessionSetConfigurationOptionError;
 use jade_protocol::method::reason::ConfigurationOptionNotFound;
 use jade_protocol::method::reason::FolderNotFound;
+use jade_protocol::method::reason::PermissionOptionNotFound;
+use jade_protocol::method::reason::PermissionRequestNotFound;
 use jade_protocol::method::reason::SessionNotFound;
 use rune::Env;
 use rune::Runtime;
@@ -62,9 +74,11 @@ use tokio::time::Instant;
 use tokio::time::sleep;
 
 use crate::controller::control;
+use crate::host::CLIENT_NAME;
 use crate::host::tests::support::PATIENCE;
 use crate::host::tests::support::TestResult;
 use crate::host::tests::support::configuration;
+use crate::shell::Answer;
 use crate::shell::ConnectionState;
 use crate::shell::Outbox;
 use crate::shell::ShellState;
@@ -112,6 +126,17 @@ struct Held {
 
 	/// The topic and the state of each session that the host created.
 	states: Mutex<HashMap<SessionIdentifier, (Topic, SessionSnapshot)>>,
+
+	/// The answers that reached the host, in order.
+	answers: Mutex<Vec<Answered>>,
+}
+
+/// An answer that reached the host, with the name of the client that gave it (D-0097).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answered {
+	pub session: SessionIdentifier,
+	pub answer: Answer,
+	pub by: Option<String>,
 }
 
 /// A host that serves from memory. Clones share what it holds.
@@ -185,6 +210,21 @@ impl Host {
 		drop(states);
 
 		return Ok(());
+	}
+
+	/// Adds a session with its state, as when it started before the window opened: it enters the index, and its topic
+	/// sends the state.
+	pub fn add_session(&self, state: SessionSnapshot) -> TestResult {
+		let details = state.details.clone();
+
+		lock(&self.held.states).insert(details.identifier.clone(), (Topic::new(), state));
+
+		return self.upsert_session(details);
+	}
+
+	/// The answers that reached the host, in order.
+	pub fn answers(&self) -> Vec<Answered> {
+		return lock(&self.held.answers).clone();
 	}
 
 	/// Adds a session to the index, or replaces the one with its identifier, and tells the clients.
@@ -265,6 +305,76 @@ impl Host {
 		return Some(topic);
 	}
 
+	/// Answers a permission request that waits, as the host does: the first answer wins and is stamped with the name of
+	/// the client (D-0097). The clients get the answered request, then the state without it, and the index stops
+	/// marking the session once nothing else waits.
+	fn answer_permission(
+		&self,
+		parameters: PermissionAnswerParameters,
+		caller: &Caller,
+	) -> Result<(), PermissionAnswerError> {
+		let PermissionAnswerParameters { session, request, option } = parameters;
+		let not_found = || {
+			return PermissionAnswerError::PermissionRequestNotFound(PermissionRequestNotFound {
+				session: session.clone(),
+				request: request.clone(),
+			});
+		};
+
+		let mut states = lock(&self.held.states);
+		let (topic, state) = states.get_mut(&session).ok_or_else(not_found)?;
+		let position = state
+			.permission_requests
+			.iter()
+			.position(|held| return held.identifier == request)
+			.ok_or_else(not_found)?;
+
+		if !state.permission_requests[position]
+			.options
+			.iter()
+			.any(|held| return held.identifier == option)
+		{
+			return Err(PermissionAnswerError::PermissionOptionNotFound(PermissionOptionNotFound {
+				session: session.clone(),
+				request: request.clone(),
+				option,
+			}));
+		}
+
+		let mut answered = state.permission_requests.remove(position);
+		let by = caller.name().map(str::to_owned);
+
+		answered.status = PermissionRequestStatus::Answered;
+		answered.selected_option = Some(option.clone());
+		answered.answered_by = Some(Answerer { name: by.clone() });
+
+		let update = Update::SessionPermissionRequest(PermissionRequestUpdate {
+			session: session.clone(),
+			request: answered.identifier,
+			tool_call: answered.tool_call,
+			title: answered.title,
+			options: answered.options,
+			status: answered.status,
+			selected_option: answered.selected_option,
+			answered_by: answered.answered_by,
+		});
+
+		stop_waiting(state);
+
+		for update in [update, Update::SessionSnapshot(Box::new(state.clone()))] {
+			topic.publish(serde_json::to_value(update).map_err(|_| return not_found())?);
+		}
+
+		let details = state.details.clone();
+
+		drop(states);
+		self.upsert_session(details).map_err(|_| return not_found())?;
+
+		lock(&self.held.answers).push(Answered { session, answer: Answer::Permission { request, option }, by });
+
+		return Ok(());
+	}
+
 	fn router(&self) -> Router {
 		let topics = self.clone();
 
@@ -309,6 +419,12 @@ impl Host {
 
 				return changed.map_err(|_| return not_found());
 			});
+
+		let router = add_method_with_caller::<PermissionAnswer, _, _, _, _>(
+			router,
+			self,
+			|host, parameters, caller: Caller| async move { return host.answer_permission(parameters, &caller) },
+		);
 
 		let router = add_method::<SessionOpen, _, _, _, _>(router, self, |host, parameters| async move {
 			let found = lock(&host.held.sessions)
@@ -376,6 +492,19 @@ impl Host {
 	}
 }
 
+/// Once nothing waits for the person, the turn goes on and the session stops waiting.
+fn stop_waiting(state: &mut SessionSnapshot) {
+	if !state.permission_requests.is_empty() || !state.questions.is_empty() {
+		return;
+	}
+
+	state.details.waiting_for_person = false;
+
+	if state.turn.state == TurnState::WaitingForAnswer {
+		state.turn.state = TurnState::Running;
+	}
+}
+
 /// How many prompts reached a run of the host.
 #[derive(Clone, Debug, Default)]
 pub struct Prompts(Arc<AtomicUsize>);
@@ -425,7 +554,9 @@ impl Window {
 		let application = application().with_state(ShellState { outbox, ..state });
 		let shell = application.handle();
 		let mut runtime = application.headless_runtime(SIZE, Env::new(true, 1.0));
-		let client = Client::start(configuration(state_directory));
+		let client =
+			Client::start(ClientConfiguration { name: Some(CLIENT_NAME.to_owned()), ..configuration(state_directory) });
+
 		let controller = tokio::spawn(control(client, intents, shell));
 
 		runtime.frame(0.0);

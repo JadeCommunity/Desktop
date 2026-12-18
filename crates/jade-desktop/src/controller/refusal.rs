@@ -1,6 +1,8 @@
 //! The one table that turns what the host answered into the words of the interface.
 
 use jade_client::RequestError;
+use jade_protocol::PermissionRequestStatus;
+use jade_protocol::method::PermissionAnswerError;
 use jade_protocol::method::ProjectAddError;
 use jade_protocol::method::SessionCancelError;
 use jade_protocol::method::SessionCreateError;
@@ -15,6 +17,9 @@ use jade_protocol::method::reason::ConfigurationOptionNotFound;
 use jade_protocol::method::reason::ConfigurationOptionValueInvalid;
 use jade_protocol::method::reason::FolderNotFound;
 use jade_protocol::method::reason::NameEmpty;
+use jade_protocol::method::reason::PermissionOptionNotFound;
+use jade_protocol::method::reason::PermissionRequestNotFound;
+use jade_protocol::method::reason::PermissionRequestNotPending;
 use jade_protocol::method::reason::ProjectFolderMissing;
 use jade_protocol::method::reason::ProjectNotFound;
 use jade_protocol::method::reason::SessionNotFound;
@@ -97,6 +102,28 @@ impl Reason for AgentNotReady {
 	}
 }
 
+impl Reason for PermissionRequestNotFound {
+	fn words(&self) -> String {
+		return "The agent no longer asks this".to_owned();
+	}
+}
+
+impl Reason for PermissionRequestNotPending {
+	fn words(&self) -> String {
+		if self.status == PermissionRequestStatus::Answered {
+			return "Someone answered this first".to_owned();
+		}
+
+		return "The turn ended before this was answered".to_owned();
+	}
+}
+
+impl Reason for PermissionOptionNotFound {
+	fn words(&self) -> String {
+		return "The agent does not offer this option".to_owned();
+	}
+}
+
 /// Gives each error of a method the words of its reasons.
 macro_rules! reasons {
 	($($error:ident { $($reason:ident),+ $(,)? })+) => {
@@ -120,6 +147,7 @@ reasons! {
 	SessionCancelError { SessionNotFound, SessionNotOpen }
 	SessionSettleError { SessionNotFound }
 	SessionDeleteError { SessionNotFound }
+	PermissionAnswerError { SessionNotFound, PermissionRequestNotFound, PermissionRequestNotPending, PermissionOptionNotFound }
 	SessionSetConfigurationOptionError {
 		SessionNotFound,
 		SessionNotOpen,
