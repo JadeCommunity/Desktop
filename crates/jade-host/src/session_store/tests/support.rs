@@ -237,7 +237,12 @@ pub fn chunk(session: &str, message: &str, text: &str) -> Update {
 
 /// The turn of the session changes state.
 pub fn turn(session: &str, state: TurnState) -> Update {
-	return Update::SessionTurn(TurnUpdate { session: SessionIdentifier::new(session), state, stop_reason: None });
+	return Update::SessionTurn(TurnUpdate {
+		session: SessionIdentifier::new(session),
+		state,
+		stop_reason: None,
+		times: None,
+	});
 }
 
 /// The snapshot that `update` carries.

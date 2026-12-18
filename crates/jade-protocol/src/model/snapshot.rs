@@ -8,6 +8,7 @@ use crate::SlashCommand;
 use crate::ToolCall;
 use crate::TranscriptMessage;
 use crate::Turn;
+use crate::TurnTimes;
 use crate::Usage;
 use crate::open::open_union;
 use schemars::JsonSchema;
@@ -45,6 +46,11 @@ pub struct SessionSnapshot {
 	pub slash_commands: Vec<SlashCommand>,
 	pub usage: Usage,
 	pub turn: Turn,
+
+	/// When each turn ran, oldest first. The last one is the turn that runs or
+	/// the one that ended last.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub turn_times: Vec<TurnTimes>,
 
 	/// The permission requests that wait for an answer.
 	pub permission_requests: Vec<PermissionRequest>,

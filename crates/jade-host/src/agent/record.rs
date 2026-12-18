@@ -387,6 +387,7 @@ impl SessionRecord {
 			session: self.identifier.clone(),
 			state: turn,
 			stop_reason: reason,
+			times: None,
 		}));
 	}
 

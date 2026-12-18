@@ -79,6 +79,7 @@ pub use self::tool_call::ToolCallUpdate;
 pub use self::turn::StopReason;
 pub use self::turn::Turn;
 pub use self::turn::TurnState;
+pub use self::turn::TurnTimes;
 pub use self::turn::TurnUpdate;
 pub use self::usage::Cost;
 pub use self::usage::Usage;
