@@ -8,10 +8,12 @@ use rune::App;
 use rune::AppSpec;
 use rune::Playground;
 
+use crate::icons::install;
 use crate::theme::Theme;
 
 mod components;
 mod context;
+mod icons;
 mod shell;
 mod tokens;
 
@@ -19,12 +21,14 @@ mod tokens;
 mod tests;
 
 /// The top-level groups of the Playground's list, in order.
-const GROUPS: &[&str] = &["Tokens", "Controls", "Inputs", "Feedback", "Containers", "Shell"];
+const GROUPS: &[&str] = &["Tokens", "Controls", "Inputs", "Feedback", "Containers", "Shell", "Icons"];
 
 /// Jade's application with the Playground attached.
 #[must_use]
 pub fn application() -> App<()> {
 	let typography = Theme::dark().typography;
+
+	install();
 
 	return App::new(AppSpec {
 		families: (typography.interface_family, typography.monospace_family),
@@ -39,6 +43,7 @@ fn stories() -> Playground<()> {
 	let playground = tokens::add(playground);
 
 	let playground = components::add(playground);
+	let playground = shell::add(playground);
 
-	return shell::add(playground);
+	return icons::add(playground);
 }

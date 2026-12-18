@@ -3,6 +3,7 @@ use rune::Runtime;
 
 use super::application;
 use super::context::dark;
+use crate::icons::generated;
 use crate::theme::Theme;
 
 const SIZE: (f32, f32) = (1120.0, 800.0);
@@ -45,6 +46,8 @@ const SHELL_STORIES: [&str; 9] = [
 	"Shell/Host did not start",
 ];
 
+const ICON_STORIES: [&str; 3] = ["Icons/Listed", "Icons/Controls with the swap", "Icons/Agent marks"];
+
 fn runtime_on(story: &str) -> Runtime<()> {
 	let mut runtime = application().headless_runtime(SIZE, Env::new(true, 1.0));
 
@@ -71,6 +74,43 @@ fn playground_shell_stories_all_open_and_draw() {
 
 		assert!(runtime.playground_env().is_some(), "{story} did not open");
 		assert!(!runtime.instances.is_empty(), "{story} drew nothing");
+	}
+}
+
+#[test]
+fn playground_icon_stories_all_open_and_draw() {
+	for story in ICON_STORIES {
+		let runtime = runtime_on(story);
+
+		assert!(runtime.playground_env().is_some(), "{story} did not open");
+		assert!(!runtime.instances.is_empty(), "{story} drew nothing");
+	}
+}
+
+#[test]
+fn playground_icon_stories_show_what_they_say() {
+	let labels = [
+		("Icons/Listed", "chevron-down"),
+		("Icons/Controls with the swap", "check → check"),
+		("Icons/Controls with the swap", "Reicon has no resize grip."),
+		("Icons/Agent marks", "Claude Code"),
+	];
+
+	for (story, label) in labels {
+		let tree = runtime_on(story).accessibility_json().to_string();
+
+		assert!(tree.contains(label), "{story} does not show {label}");
+	}
+}
+
+#[test]
+fn playground_icon_story_lists_every_generated_icon() {
+	let tree = runtime_on("Icons/Listed").accessibility_json().to_string();
+
+	for icon in generated::ALL {
+		let name = icon.name.split_once(':').map_or(icon.name, |(_, name)| name);
+
+		assert!(tree.contains(name), "Icons/Listed does not show {}", icon.name);
 	}
 }
 
@@ -163,6 +203,7 @@ fn playground_theme_stories_use_no_colour_literal() {
 		("playground/tokens.rs", include_str!("tokens.rs")),
 		("playground/components.rs", include_str!("components.rs")),
 		("playground/shell.rs", include_str!("shell.rs")),
+		("playground/icons.rs", include_str!("icons.rs")),
 	] {
 		for constructor in ["Color::", "srgb", "oklch", "hex(\"", "rgb("] {
 			assert!(!source.contains(constructor), "{file} builds a colour with {constructor}");
