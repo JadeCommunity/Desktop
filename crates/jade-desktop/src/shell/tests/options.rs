@@ -198,6 +198,21 @@ fn session_option_pickers_close_at_once_on_a_pick_on_escape_and_on_a_click_outsi
 }
 
 #[test]
+fn session_option_picker_closes_when_the_window_loses_focus() {
+	let (mut runtime, _) = window(fixtures::pi_configuration());
+
+	runtime.window_focus(true);
+	runtime.frame(0.0);
+
+	let list = open_picker(&mut runtime, "model");
+
+	// What a click in another application does.
+	runtime.window_focus(false);
+	runtime.frame(0.0);
+	assert_closed(&runtime, &list, "the window lost focus");
+}
+
+#[test]
 fn session_slash_lists_the_commands_that_start_with_what_follows_it_and_puts_the_one_picked_in_the_draft() {
 	let (mut runtime, mut intents) = window(fixtures::with_slash_commands());
 
