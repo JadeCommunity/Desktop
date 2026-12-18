@@ -54,17 +54,9 @@ pub enum ServeError {
 	Accept(#[source] io::Error),
 }
 
-/// Why `jade status` could not say what the host is doing.
+/// Why a command could not reach the host of a state directory.
 #[derive(Debug, Error)]
-pub enum StatusError {
-	/// No state directory was given, and the default one cannot be found.
-	#[error("no state directory: set --state-directory, XDG_STATE_HOME or HOME")]
-	NoStateDirectory,
-
-	/// Nothing listens on the socket of the state directory.
-	#[error("no host runs for the state directory {} (nothing listens on {})", state_directory.display(), socket.display())]
-	NoHost { state_directory: PathBuf, socket: PathBuf },
-
+pub enum HostError {
 	#[error("the state directory: {0}")]
 	State(#[from] StateError),
 
@@ -77,6 +69,21 @@ pub enum StatusError {
 
 	#[error("the host on {} did not answer within {seconds} seconds", socket.display())]
 	TimedOut { socket: PathBuf, seconds: u64 },
+}
+
+/// Why `jade status` could not say what the host is doing.
+#[derive(Debug, Error)]
+pub enum StatusError {
+	/// No state directory was given, and the default one cannot be found.
+	#[error("no state directory: set --state-directory, XDG_STATE_HOME or HOME")]
+	NoStateDirectory,
+
+	/// Nothing listens on the socket of the state directory.
+	#[error("no host runs for the state directory {} (nothing listens on {})", state_directory.display(), socket.display())]
+	NoHost { state_directory: PathBuf, socket: PathBuf },
+
+	#[error(transparent)]
+	Host(#[from] HostError),
 
 	#[error("the host answered something that is not valid: {0}")]
 	InvalidAnswer(String),
