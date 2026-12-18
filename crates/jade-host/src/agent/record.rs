@@ -1,5 +1,6 @@
 use super::identifier::now;
 use super::identifier::random_identifier;
+use crate::session_store::Ask;
 use crate::session_store::SessionCache;
 use crate::session_store::SessionIndex;
 use crate::session_store::SessionStore;
@@ -13,13 +14,7 @@ use jade_protocol::ContentBlock;
 use jade_protocol::MessageIdentifier;
 use jade_protocol::MessageRole;
 use jade_protocol::MessageUpdate;
-use jade_protocol::PermissionRequest;
-use jade_protocol::PermissionRequestStatus;
-use jade_protocol::PermissionRequestUpdate;
 use jade_protocol::PromptContent;
-use jade_protocol::Question;
-use jade_protocol::QuestionStatus;
-use jade_protocol::QuestionUpdate;
 use jade_protocol::Session;
 use jade_protocol::SessionDetailsUpdate;
 use jade_protocol::SessionError;
@@ -207,14 +202,15 @@ impl SessionRecord {
 		drop(state);
 	}
 
-	/// The turn ends, with the reason the agent or the host gave. The
-	/// requests to the person that still wait can no longer be answered. A
-	/// session that the person settled during the turn settles now.
+	/// The turn ends, with the reason the agent or the host gave. The asks
+	/// that still wait can no longer be answered. A session that the person
+	/// settled during the turn settles now.
 	pub(super) fn end_turn(&self, reason: Option<StopReason>) {
 		let mut state = self.lock();
 
-		self.cancel_requests(&mut state);
+		self.cancel_asks(&mut state);
 		self.publish_turn(&mut state, TurnState::Idle, reason);
+		self.sync_waiting(&mut state);
 
 		let session_state = state_after_turn(std::mem::take(&mut state.settle_after_turn));
 
@@ -240,23 +236,13 @@ impl SessionRecord {
 		drop(state);
 	}
 
-	/// The driver asks the person for permission. A running turn waits for the
-	/// answer.
-	pub(super) fn ask_permission(&self, request: &PermissionRequest) {
+	/// The driver asks the person for permission or asks a question. A running
+	/// turn waits for the answer.
+	pub(super) fn ask(&self, ask: &Ask) {
 		let mut state = self.lock();
 
-		state.cache.publish(&permission_update(&self.identifier, request));
-		self.wait_for_person(&mut state);
-		drop(state);
-	}
-
-	/// The driver asks the person a question. A running turn waits for the
-	/// answer.
-	pub(super) fn ask_question(&self, question: &Question) {
-		let mut state = self.lock();
-
-		state.cache.publish(&question_update(&self.identifier, question));
-		self.wait_for_person(&mut state);
+		state.cache.publish(&ask.update(&self.identifier));
+		self.sync_waiting(&mut state);
 		drop(state);
 	}
 
@@ -330,14 +316,26 @@ impl SessionRecord {
 		};
 	}
 
-	fn wait_for_person(&self, state: &mut RecordState) {
-		if state.cache.content().turn().state == TurnState::Running {
-			self.publish_turn(state, TurnState::WaitingForAnswer, None);
+	/// Makes the state of the turn and whether the session waits for the
+	/// person follow the asks that wait: a running turn waits for an answer
+	/// while one waits, and runs again when none does.
+	fn sync_waiting(&self, state: &mut RecordState) {
+		let content = state.cache.content();
+		let waiting = content.requests().pending().next().is_some();
+
+		let turn = match (&content.turn().state, waiting) {
+			(TurnState::Running, true) => Some(TurnState::WaitingForAnswer),
+			(TurnState::WaitingForAnswer, false) => Some(TurnState::Running),
+			_ => None,
+		};
+
+		if let Some(turn) = turn {
+			self.publish_turn(state, turn, None);
 		}
 
-		if !state.cache.details().waiting_for_person {
+		if state.cache.details().waiting_for_person != waiting {
 			state.cache.publish(&Update::SessionDetails(SessionDetailsUpdate {
-				waiting_for_person: Some(true),
+				waiting_for_person: Some(waiting),
 				updated_at: Some(now()),
 				lines_added: None,
 				lines_removed: None,
@@ -346,26 +344,10 @@ impl SessionRecord {
 		}
 	}
 
-	fn cancel_requests(&self, state: &mut RecordState) {
-		let content = state.cache.content();
-		let requests = content.permission_requests().to_vec();
-		let questions = content.questions().to_vec();
-
-		for mut request in requests {
-			request.status = PermissionRequestStatus::Cancelled;
-			state.cache.publish(&permission_update(&self.identifier, &request));
-		}
-
-		for mut question in questions {
-			question.status = QuestionStatus::Cancelled;
-			state.cache.publish(&question_update(&self.identifier, &question));
-		}
-
-		if state.cache.details().waiting_for_person {
-			state.cache.publish(&Update::SessionDetails(SessionDetailsUpdate {
-				waiting_for_person: Some(false),
-				..self.empty_details()
-			}));
+	/// Cancels the asks that wait, for every client.
+	fn cancel_asks(&self, state: &mut RecordState) {
+		for update in state.cache.content().requests().cancellations(&self.identifier) {
+			state.cache.publish(&update);
 		}
 	}
 
@@ -424,31 +406,5 @@ fn session_topic(record: &Weak<SessionRecord>, latest: u64, storage: &Storage) -
 
 	return Topic::with_snapshots(storage.store.retention(), latest, move || {
 		return record.upgrade().map(|record| return record.snapshot());
-	});
-}
-
-fn permission_update(session: &SessionIdentifier, request: &PermissionRequest) -> Update {
-	return Update::SessionPermissionRequest(PermissionRequestUpdate {
-		session: session.clone(),
-		request: request.identifier.clone(),
-		tool_call: request.tool_call.clone(),
-		title: request.title.clone(),
-		options: request.options.clone(),
-		status: request.status.clone(),
-		selected_option: request.selected_option.clone(),
-		answered_by: request.answered_by.clone(),
-	});
-}
-
-fn question_update(session: &SessionIdentifier, question: &Question) -> Update {
-	return Update::SessionQuestion(QuestionUpdate {
-		session: session.clone(),
-		question: question.identifier.clone(),
-		title: question.title.clone(),
-		detail: question.detail.clone(),
-		input: question.input.clone(),
-		status: question.status.clone(),
-		answer: question.answer.clone(),
-		answered_by: question.answered_by.clone(),
 	});
 }

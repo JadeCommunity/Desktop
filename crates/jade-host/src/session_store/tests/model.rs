@@ -118,10 +118,10 @@ fn a_permission_request_waits_until_it_is_answered() {
 	let mut content = SessionContent::default();
 
 	content.apply(&permission(PermissionRequestStatus::Pending));
-	let waiting = content.permission_requests().len();
+	let waiting = content.snapshot(details("model")).permission_requests.len();
 
 	content.apply(&permission(PermissionRequestStatus::Answered));
 
 	assert_eq!(waiting, 1);
-	assert_eq!(content.permission_requests(), []);
+	assert_eq!(content.snapshot(details("model")).permission_requests, []);
 }
