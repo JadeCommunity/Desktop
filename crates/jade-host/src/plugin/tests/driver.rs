@@ -22,6 +22,7 @@ use jade_protocol::MessageRole;
 use jade_protocol::PermissionOptionIdentifier;
 use jade_protocol::PermissionRequestIdentifier;
 use jade_protocol::PermissionRequestStatus;
+use jade_protocol::Plan;
 use jade_protocol::PromptContent;
 use jade_protocol::QuestionAnswer;
 use jade_protocol::QuestionIdentifier;
@@ -39,7 +40,7 @@ const DRIVER: &str = r#"
 identifier = "driver"
 name = "Driver"
 version = "0.1.0"
-host_api_version = "0.3.0"
+host_api_version = "0.4.0"
 interfaces = ["programs"]
 programs = ["sh"]
 exports = ["driver"]
@@ -88,6 +89,7 @@ fn start(agent: &str, agent_session: Option<&str>) -> SessionStart {
 		agent: AgentIdentifier::new(agent),
 		folder: "/projects/jade".to_owned(),
 		agent_session: agent_session.map(AgentSessionIdentifier::new),
+		plan: Plan::default(),
 	};
 }
 

@@ -2,7 +2,7 @@
 ///
 /// The version in the package identifier is the version of the host API that a
 /// plugin targets. The host supports a range of versions at once (D-0032).
-package jade:host@0.3.0;
+package jade:host@0.4.0;
 
 /// Finding and running programs on the host.
 ///
@@ -164,6 +164,12 @@ interface driver {
         /// The agent's own identifier of the session, for a session that
         /// resumes. Nothing for a new session.
         agent-session: option<string>,
+        /// The plan that the session showed last, as the JSON of `Plan`, with
+        /// no entries for a new session (D-0098). A driver rebuilds what it
+        /// knows of the plan from it, so that the agent's changes of earlier
+        /// steps apply after a restart. An entry that a host stored before
+        /// this version has no identifier.
+        plan: string,
         /// Every setting that the manifest declares, with its value.
         settings: list<setting>,
     }

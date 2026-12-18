@@ -570,6 +570,7 @@ impl Sessions {
 			agent: details.agent.clone(),
 			folder: record.folder().display().to_string(),
 			agent_session,
+			plan: record.plan(),
 		};
 
 		let launch = match plugin.start_session(&start).await {

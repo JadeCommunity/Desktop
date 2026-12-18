@@ -51,7 +51,7 @@ impl DriverCommand {
 	}
 }
 
-fn json(value: &impl Serialize) -> String {
+pub(super) fn json(value: &impl Serialize) -> String {
 	// The types of the session model hold strings, numbers, lists and objects
 	// with string keys, which serde_json always encodes.
 	return serde_json::to_string(value).expect("a value of the session model encodes as JSON");

@@ -109,6 +109,7 @@ pub use self::model::PermissionRequestStatus;
 pub use self::model::PermissionRequestUpdate;
 pub use self::model::Plan;
 pub use self::model::PlanEntry;
+pub use self::model::PlanEntryIdentifier;
 pub use self::model::PlanEntryPriority;
 pub use self::model::PlanEntryStatus;
 pub use self::model::PlanUpdate;

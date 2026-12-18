@@ -14,6 +14,7 @@ use jade_host::plugin::SessionStart;
 use jade_host::plugin::SignIn;
 use jade_host::plugin::VersionSupport;
 use jade_protocol::AgentIdentifier;
+use jade_protocol::Plan;
 use jade_protocol::PromptContent;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::StopReason;
@@ -155,6 +156,7 @@ async fn driver_of_the_component_starts_pi_and_translates_what_it_prints() {
 		agent: AgentIdentifier::new("pi"),
 		folder: "/projects/jade".to_owned(),
 		agent_session: None,
+		plan: Plan::default(),
 	};
 
 	let launch = tokio::time::timeout(LIMIT, plugin.start_session(&start))

@@ -17,7 +17,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 const HEADER: &str =
-	"identifier = \"my-plugin\"\nname = \"My plugin\"\nversion = \"0.1.0\"\nhost_api_version = \"0.3.0\"\n";
+	"identifier = \"my-plugin\"\nname = \"My plugin\"\nversion = \"0.1.0\"\nhost_api_version = \"0.4.0\"\n";
 
 const VERBOSE: &str = r#"
 [[settings]]
@@ -510,7 +510,7 @@ async fn program_access_does_not_give_the_name_of_the_changed_program_to_the_plu
 #[tokio::test]
 async fn detection_finds_the_program_that_the_settings_name() {
 	let plugins = Plugins::new();
-	plugins.add_with_component("behavior", &behavior_manifest("behavior", "0.3.0", "\"programs\"", ""));
+	plugins.add_with_component("behavior", &behavior_manifest("behavior", "0.4.0", "\"programs\"", ""));
 
 	let mut host = plugins.load();
 

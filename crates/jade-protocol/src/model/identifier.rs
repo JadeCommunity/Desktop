@@ -82,6 +82,12 @@ identifier! {
 }
 
 identifier! {
+	/// The agent's own name for a step of a plan, such as the number of a task
+	/// of Claude Code. Clients may ignore it (D-0098).
+	PlanEntryIdentifier
+}
+
+identifier! {
 	/// The identifier of a configuration option, unique inside its session.
 	ConfigurationOptionIdentifier
 }

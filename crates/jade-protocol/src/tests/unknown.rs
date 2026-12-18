@@ -6,6 +6,7 @@ use super::samples;
 use crate::ContentBlock;
 use crate::Message;
 use crate::MessageRole;
+use crate::PlanEntry;
 use crate::PromptContent;
 use crate::SessionIdentifier;
 use crate::SessionPromptParameters;
@@ -152,6 +153,17 @@ fn a_turn_and_a_snapshot_of_a_host_without_turn_times_decode() -> TestResult {
 
 	assert_eq!(update, expected);
 	assert_eq!(snapshot.turn_times, []);
+
+	return Ok(());
+}
+
+#[test]
+fn a_plan_entry_of_a_host_without_identifiers_decodes_and_encodes_without_one() -> TestResult {
+	let stored = json!({ "content": "Read the files", "priority": "medium", "status": "pending" });
+	let entry: PlanEntry = serde_json::from_value(stored.clone())?;
+
+	assert_eq!(entry.identifier, None);
+	assert_eq!(serde_json::to_value(&entry)?, stored);
 
 	return Ok(());
 }

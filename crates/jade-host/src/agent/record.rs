@@ -16,6 +16,7 @@ use jade_protocol::ContentBlock;
 use jade_protocol::MessageIdentifier;
 use jade_protocol::MessageRole;
 use jade_protocol::MessageUpdate;
+use jade_protocol::Plan;
 use jade_protocol::PromptContent;
 use jade_protocol::SelectValue;
 use jade_protocol::Session;
@@ -134,6 +135,11 @@ impl SessionRecord {
 
 	pub(super) fn turn(&self) -> TurnState {
 		return self.lock().cache.content().turn().state.clone();
+	}
+
+	/// The plan that the session showed last.
+	pub(super) fn plan(&self) -> Plan {
+		return self.lock().cache.content().extras().plan.clone();
 	}
 
 	/// The whole state of the session, with the sequence number of the newest

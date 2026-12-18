@@ -1,3 +1,4 @@
+use crate::PlanEntryIdentifier;
 use crate::SessionIdentifier;
 use crate::open::open_enum;
 use schemars::JsonSchema;
@@ -36,6 +37,12 @@ open_enum! {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct PlanEntry {
+	/// The agent's own name for the step, with which a driver applies the
+	/// agent's later changes of the step after a restart (D-0098). Nothing when
+	/// the agent does not name its steps.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub identifier: Option<PlanEntryIdentifier>,
+
 	/// What the step is, for the person.
 	pub content: String,
 
