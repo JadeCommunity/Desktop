@@ -46,13 +46,27 @@ pub struct Capabilities {
 	pub streams: bool,
 }
 
+/// Who a client says it is (D-0097).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ClientInformation {
+	/// A name for people, such as the name of the device or of the
+	/// application. The host stamps the client's answers to permission
+	/// requests and questions with it. Nothing checks it in M-0001 (D-0048).
+	pub name: String,
+}
+
 /// The parameters of `initialize`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct InitializeParameters {
 	/// The versions the client supports.
 	pub versions: VersionRange,
 	pub capabilities: Capabilities,
+
+	/// Who the client is. A client that leaves it out answers with no name.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub client: Option<ClientInformation>,
 }
 
 /// The identifier of one run of the host, made when the host starts (D-0081).

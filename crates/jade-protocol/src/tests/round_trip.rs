@@ -6,6 +6,8 @@ use super::samples;
 use crate::AgentIdentifier;
 use crate::AgentListResult;
 use crate::AgentState;
+use crate::Capabilities;
+use crate::ClientInformation;
 use crate::ConfigurationOptionCategory;
 use crate::ConfigurationOptionControl;
 use crate::ConfigurationOptionIdentifier;
@@ -14,6 +16,7 @@ use crate::ContentBlock;
 use crate::FailedPlugin;
 use crate::HostStatusResult;
 use crate::Icon;
+use crate::InitializeParameters;
 use crate::LoadedPlugin;
 use crate::MessageIdentifier;
 use crate::MessageRole;
@@ -35,6 +38,7 @@ use crate::QuestionAnswerParameters;
 use crate::QuestionIdentifier;
 use crate::QuestionInput;
 use crate::QuestionStatus;
+use crate::SUPPORTED_VERSIONS;
 use crate::SessionCreateParameters;
 use crate::SessionDeleteOutcome;
 use crate::SessionDeleteResult;
@@ -166,6 +170,14 @@ fn the_parameters_and_results_of_every_method_come_back_the_same() -> TestResult
 
 	assert_round_trip(&Empty {})?;
 	assert_round_trip(&())?;
+
+	for client in [Some(ClientInformation { name: "Phone".to_owned() }), None] {
+		assert_round_trip(&InitializeParameters {
+			versions: SUPPORTED_VERSIONS,
+			capabilities: Capabilities::default(),
+			client,
+		})?;
+	}
 
 	assert_round_trip(&HostStatusResult {
 		version: "0.1.0".to_owned(),

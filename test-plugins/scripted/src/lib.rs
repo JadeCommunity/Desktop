@@ -272,6 +272,7 @@ fn permission_request() -> PermissionRequest {
 		}],
 		status: PermissionRequestStatus::Pending,
 		selected_option: None,
+		answered_by: None,
 	};
 }
 

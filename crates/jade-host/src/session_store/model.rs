@@ -369,6 +369,7 @@ impl SessionContent {
 				options: update.options.clone(),
 				status: update.status.clone(),
 				selected_option: update.selected_option.clone(),
+				answered_by: update.answered_by.clone(),
 			});
 		}
 	}
@@ -385,6 +386,7 @@ impl SessionContent {
 				input: update.input.clone(),
 				status: update.status.clone(),
 				answer: update.answer.clone(),
+				answered_by: update.answered_by.clone(),
 			});
 		}
 	}

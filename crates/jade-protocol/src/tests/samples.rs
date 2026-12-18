@@ -5,6 +5,7 @@ use crate::AgentIdentifier;
 use crate::AgentSessionIdentifier;
 use crate::AgentState;
 use crate::AgentsSnapshot;
+use crate::Answerer;
 use crate::BooleanControl;
 use crate::BooleanValue;
 use crate::ChoiceAnswer;
@@ -358,17 +359,19 @@ pub fn permission_requests() -> Vec<PermissionRequest> {
 		})
 		.collect();
 
+	let answerer = Answerer { name: Some("Phone".to_owned()) };
+
 	let statuses = [
-		(PermissionRequestStatus::Pending, None),
-		(PermissionRequestStatus::Answered, Some(PermissionOptionIdentifier::new("option-0"))),
-		(PermissionRequestStatus::Cancelled, None),
-		(PermissionRequestStatus::Unknown("expired".to_owned()), None),
+		(PermissionRequestStatus::Pending, None, None),
+		(PermissionRequestStatus::Answered, Some(PermissionOptionIdentifier::new("option-0")), Some(answerer)),
+		(PermissionRequestStatus::Cancelled, None, None),
+		(PermissionRequestStatus::Unknown("expired".to_owned()), None, None),
 	];
 
 	return statuses
 		.into_iter()
 		.enumerate()
-		.map(|(index, (status, selected_option))| {
+		.map(|(index, (status, selected_option, answered_by))| {
 			return PermissionRequest {
 				identifier: PermissionRequestIdentifier::new(format!("request-{index}")),
 				tool_call: Some(ToolCallIdentifier::new("tool-call-0")),
@@ -376,6 +379,7 @@ pub fn permission_requests() -> Vec<PermissionRequest> {
 				options: options.clone(),
 				status,
 				selected_option,
+				answered_by,
 			};
 		})
 		.collect();
@@ -417,18 +421,19 @@ pub fn questions() -> Vec<Question> {
 		QuestionInput::Unknown(unknown_variant("date")),
 	];
 
+	// A client that gave no name answers as an answerer with no name.
 	let statuses = [
-		(QuestionStatus::Pending, None),
-		(QuestionStatus::Answered, question_answers().into_iter().next()),
-		(QuestionStatus::Cancelled, None),
-		(QuestionStatus::Unknown("expired".to_owned()), None),
+		(QuestionStatus::Pending, None, None),
+		(QuestionStatus::Answered, question_answers().into_iter().next(), Some(Answerer { name: None })),
+		(QuestionStatus::Cancelled, None, None),
+		(QuestionStatus::Unknown("expired".to_owned()), None, None),
 	];
 
 	return inputs
 		.into_iter()
 		.zip(statuses)
 		.enumerate()
-		.map(|(index, (input, (status, answer)))| {
+		.map(|(index, (input, (status, answer, answered_by)))| {
 			return Question {
 				identifier: QuestionIdentifier::new(format!("question-{index}")),
 				title: "Go on?".to_owned(),
@@ -436,6 +441,7 @@ pub fn questions() -> Vec<Question> {
 				input,
 				status,
 				answer,
+				answered_by,
 			};
 		})
 		.collect();
@@ -629,6 +635,7 @@ pub fn updates() -> Vec<Update> {
 			options: request.options,
 			status: request.status,
 			selected_option: request.selected_option,
+			answered_by: request.answered_by,
 		});
 	}));
 
@@ -641,6 +648,7 @@ pub fn updates() -> Vec<Update> {
 			input: question.input,
 			status: question.status,
 			answer: question.answer,
+			answered_by: question.answered_by,
 		});
 	}));
 

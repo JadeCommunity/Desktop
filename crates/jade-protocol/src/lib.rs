@@ -23,6 +23,7 @@ pub use self::frame::read_frame;
 #[cfg(feature = "framing")]
 pub use self::frame::write_frame;
 pub use self::initialize::Capabilities;
+pub use self::initialize::ClientInformation;
 pub use self::initialize::INITIALIZE_METHOD;
 pub use self::initialize::InitializeParameters;
 pub use self::initialize::InitializeResult;
@@ -74,6 +75,7 @@ pub use self::model::Agent;
 pub use self::model::AgentIdentifier;
 pub use self::model::AgentSessionIdentifier;
 pub use self::model::AgentState;
+pub use self::model::Answerer;
 pub use self::model::BooleanControl;
 pub use self::model::BooleanValue;
 pub use self::model::ChoiceAnswer;

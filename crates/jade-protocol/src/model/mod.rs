@@ -6,6 +6,7 @@ pub use self::agent::Agent;
 pub use self::agent::AgentState;
 pub use self::agent::Icon;
 pub use self::agent::SvgIcon;
+pub use self::answerer::Answerer;
 pub use self::configuration_option::BooleanControl;
 pub use self::configuration_option::BooleanValue;
 pub use self::configuration_option::ConfigurationOption;
@@ -84,6 +85,7 @@ pub use self::usage::Usage;
 pub use self::usage::UsageUpdate;
 
 mod agent;
+mod answerer;
 mod configuration_option;
 mod content;
 mod diff;

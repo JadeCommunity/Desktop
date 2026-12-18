@@ -242,6 +242,7 @@ fn apply_permission_request(requests: &mut Vec<PermissionRequest>, update: Permi
 		options: update.options,
 		status: update.status,
 		selected_option: update.selected_option,
+		answered_by: update.answered_by,
 	};
 
 	let finished = matches!(request.status, PermissionRequestStatus::Answered | PermissionRequestStatus::Cancelled);
@@ -272,6 +273,7 @@ fn apply_question(questions: &mut Vec<Question>, update: QuestionUpdate) -> bool
 		input: update.input,
 		status: update.status,
 		answer: update.answer,
+		answered_by: update.answered_by,
 	};
 
 	let finished = matches!(question.status, QuestionStatus::Answered | QuestionStatus::Cancelled);

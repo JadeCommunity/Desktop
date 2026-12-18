@@ -102,8 +102,11 @@ async fn exchange() {
 	let stream = UnixStream::connect(&socket).await.expect("the client connects");
 	let (mut reader, mut writer) = stream.into_split();
 
-	let initialize =
-		InitializeParameters { versions: SUPPORTED_VERSIONS, capabilities: Capabilities { streams: false } };
+	let initialize = InitializeParameters {
+		versions: SUPPORTED_VERSIONS,
+		capabilities: Capabilities { streams: false },
+		client: None,
+	};
 
 	send(&mut writer, 1, INITIALIZE_METHOD, serde_json::to_value(initialize).expect("the parameters encode")).await;
 	receive(&mut reader).await;
