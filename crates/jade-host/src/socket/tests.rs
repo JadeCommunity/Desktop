@@ -1,8 +1,10 @@
+use super::Caller;
 use super::Router;
 use super::Server;
 use super::SocketError;
 use super::Topic;
 use super::UnixSocketListener;
+use super::add_method_with_caller;
 use super::connection::forward_updates;
 use super::idempotency::IdempotencyStore;
 use super::router::run_handler;
@@ -10,6 +12,7 @@ use super::topic::EndReason;
 use super::topic::StartFailure;
 use crate::state::StateDirectory;
 use jade_protocol::Capabilities;
+use jade_protocol::ClientInformation;
 use jade_protocol::ErrorObject;
 use jade_protocol::Frame;
 use jade_protocol::INITIALIZE_METHOD;
@@ -35,6 +38,9 @@ use jade_protocol::UNSUBSCRIBE_METHOD;
 use jade_protocol::UnsubscribeParameters;
 use jade_protocol::VersionRange;
 use jade_protocol::error_code;
+use jade_protocol::method::Empty;
+use jade_protocol::method::Method;
+use jade_protocol::method::NoError;
 use jade_protocol::read_frame;
 use jade_protocol::write_frame;
 use serde::Serialize;
@@ -890,11 +896,17 @@ async fn socket_idempotency_store_forgets_the_oldest_key_beyond_its_capacity() -
 	let handler = router.find_method("count").ok_or("no method")?.handler.clone();
 
 	for key in ["A", "B", "C"] {
-		store.run(key.to_owned(), "count", None, Arc::clone(&handler)).await?;
+		store
+			.run(key.to_owned(), "count", None, Caller::default(), Arc::clone(&handler))
+			.await?;
 	}
 
-	let newest = store.run("C".to_owned(), "count", None, Arc::clone(&handler)).await?;
-	let forgotten = store.run("A".to_owned(), "count", None, Arc::clone(&handler)).await?;
+	let newest = store
+		.run("C".to_owned(), "count", None, Caller::default(), Arc::clone(&handler))
+		.await?;
+	let forgotten = store
+		.run("A".to_owned(), "count", None, Caller::default(), Arc::clone(&handler))
+		.await?;
 
 	assert_eq!(newest, json!(3));
 	assert_eq!(forgotten, json!(4));
@@ -913,7 +925,8 @@ async fn socket_idempotency_store_evicts_finished_keys_behind_a_request_that_nev
 	let count = router.find_method("count").ok_or("no method")?.handler.clone();
 
 	let hanging = Arc::clone(&store);
-	let hanging_task = tokio::spawn(async move { hanging.run("hang".to_owned(), "hang", None, hang).await });
+	let hanging_task =
+		tokio::spawn(async move { hanging.run("hang".to_owned(), "hang", None, Caller::default(), hang).await });
 
 	timeout(PATIENCE, async {
 		while store.len() < 1 {
@@ -923,7 +936,9 @@ async fn socket_idempotency_store_evicts_finished_keys_behind_a_request_that_nev
 	.await?;
 
 	for key in 0..20 {
-		store.run(format!("key {key}"), "count", None, Arc::clone(&count)).await?;
+		store
+			.run(format!("key {key}"), "count", None, Caller::default(), Arc::clone(&count))
+			.await?;
 	}
 
 	// The request that hangs is the oldest key, and it stays. The finished keys
@@ -935,12 +950,55 @@ async fn socket_idempotency_store_evicts_finished_keys_behind_a_request_that_nev
 	return Ok(());
 }
 
+/// A command that answers with the name of the client that calls it.
+struct CallerName;
+
+impl Method for CallerName {
+	const NAME: &'static str = "callerName";
+	const CHANGES_STATE: bool = true;
+
+	type Parameters = Empty;
+	type Result = Option<String>;
+	type Error = NoError;
+}
+
+#[tokio::test]
+async fn socket_tells_a_command_the_name_that_its_client_gave_at_initialize() -> TestResult {
+	let router = add_method_with_caller::<CallerName, _, _, _, _>(Router::new(), &(), |(), _, caller: Caller| {
+		return async move { Ok::<_, NoError>(caller.name().map(str::to_owned)) };
+	});
+
+	let host = Host::start(router)?;
+	let mut named = host.connect().await?;
+	let mut unnamed = host.connect_initialized().await?;
+
+	let parameters = InitializeParameters {
+		versions: HOST_RANGE,
+		capabilities: Capabilities::default(),
+		client: Some(ClientInformation { name: "Phone".to_owned() }),
+	};
+
+	let _: InitializeResult = success(
+		named
+			.call(INITIALIZE_METHOD, Some(serde_json::to_value(parameters)?), None)
+			.await?,
+	)?;
+
+	let named: Option<String> = success(named.call(CallerName::NAME, Some(json!({})), Some("named")).await?)?;
+	let unnamed: Option<String> = success(unnamed.call(CallerName::NAME, Some(json!({})), Some("unnamed")).await?)?;
+
+	assert_eq!(named.as_deref(), Some("Phone"));
+	assert_eq!(unnamed, None);
+
+	return Ok(());
+}
+
 #[tokio::test]
 async fn socket_handler_that_panics_becomes_an_error() -> TestResult {
 	let router = Router::new().query("explode", |_| async move { panic!("a test handler that fails") });
 	let handler = router.find_method("explode").ok_or("no method")?.handler.clone();
 
-	let outcome = run_handler(&handler, None).await;
+	let outcome = run_handler(&handler, Caller::default(), None).await;
 
 	assert_eq!(outcome.err().map(|error| error.code), Some(error_code::INTERNAL_ERROR));
 
