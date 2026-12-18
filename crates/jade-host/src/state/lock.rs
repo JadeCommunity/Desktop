@@ -22,15 +22,25 @@ const RETRY_INTERVAL: Duration = Duration::from_millis(1);
 
 /// The right to run the host of one state directory.
 ///
-/// The operating system holds the lock for the open file, so it goes away
-/// when this value is dropped and when the process ends, however it ends. A
-/// host that crashed leaves a lock file behind and no lock.
+/// Dropping this value unlocks the file. The operating system also releases
+/// the lock when the process ends, however it ends, so a host that crashed
+/// leaves a lock file behind and no lock.
 ///
 /// Take it before anything else touches the directory, and drop it after the
 /// socket is closed, so that the next host never meets the socket of this one.
 #[derive(Debug)]
 pub struct HostLock {
-	_file: File,
+	file: File,
+}
+
+impl Drop for HostLock {
+	fn drop(&mut self) {
+		// A program that another thread starts at this moment holds a copy of
+		// the open file until it calls exec, and closing the file leaves the
+		// lock with that copy. If unlocking fails, the lock still goes away
+		// once the last copy is closed.
+		let _ = self.file.unlock();
+	}
 }
 
 impl HostLock {
@@ -64,7 +74,7 @@ impl HostLock {
 
 		loop {
 			match file.try_lock() {
-				Ok(()) => return Ok(Self { _file: file }),
+				Ok(()) => return Ok(Self { file }),
 				Err(TryLockError::WouldBlock) => {}
 				Err(TryLockError::Error(source)) => return Err(StateError::io(&path, source)),
 			}
