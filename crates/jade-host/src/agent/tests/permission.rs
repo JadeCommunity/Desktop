@@ -12,6 +12,7 @@ use super::support::Client;
 use super::support::Fixture;
 use jade_protocol::Answerer;
 use jade_protocol::ChoiceAnswer;
+use jade_protocol::ErrorObject;
 use jade_protocol::PermissionOptionIdentifier;
 use jade_protocol::PermissionRequestIdentifier;
 use jade_protocol::PermissionRequestStatus;
@@ -21,6 +22,7 @@ use jade_protocol::QuestionOptionIdentifier;
 use jade_protocol::QuestionStatus;
 use jade_protocol::QuestionUpdate;
 use jade_protocol::SessionIdentifier;
+use jade_protocol::SessionSnapshot;
 use jade_protocol::StopReason;
 use jade_protocol::TurnState;
 use jade_protocol::Update;
@@ -75,6 +77,26 @@ async fn question(client: &mut Client, status: QuestionStatus) -> QuestionUpdate
 	};
 
 	return question;
+}
+
+/// What a client that connects to the host after a restart sees of the
+/// session: its snapshot, and the error of an answer to the request that
+/// waited.
+async fn after_the_restart(fixture: &Fixture, session: &SessionIdentifier) -> (SessionSnapshot, ErrorObject) {
+	let mut client = fixture.client_named("A").await;
+
+	client.subscribe_from(&format!("session/{session}"), None).await;
+
+	let Update::SessionSnapshot(snapshot) = client.next_update().await else {
+		panic!("a subscription without a sequence number starts with a snapshot");
+	};
+
+	let error = client
+		.call("permission/answer", &permission_answer(session, "allow"))
+		.await
+		.expect_err("the request no longer waits");
+
+	return (*snapshot, error);
 }
 
 /// The line that the agent read for the answer, which it echoes as its reply.
@@ -308,4 +330,49 @@ async fn an_answer_with_an_option_that_the_request_does_not_offer_is_refused() {
 
 	assert_eq!(unknown_option.code, error_code::PERMISSION_OPTION_NOT_FOUND);
 	assert_eq!(unknown_request.code, error_code::PERMISSION_REQUEST_NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_request_that_waits_when_the_host_stops_no_longer_waits_after_the_restart() {
+	let mut fixture = Fixture::new(&asking("ask"));
+	let mut client = fixture.client_named("A").await;
+	let session = client.create("first").await;
+
+	client.prompt(&session.identifier, "Run it").await.expect("the prompt is sent");
+	permission_request(&mut client, PermissionRequestStatus::Pending).await;
+	drop(client);
+
+	fixture.restart().await;
+
+	let (snapshot, error) = after_the_restart(&fixture, &session.identifier).await;
+
+	assert_eq!(snapshot.permission_requests, []);
+	assert_eq!(snapshot.turn.state, TurnState::Idle);
+	assert_eq!(snapshot.turn.stop_reason, Some(StopReason::HostStopped));
+	assert!(!snapshot.details.waiting_for_person);
+	assert_eq!(error.code, error_code::PERMISSION_REQUEST_NOT_PENDING);
+	assert_eq!(error.data.as_ref().map(|data| return &data["status"]), Some(&json!("cancelled")));
+}
+
+#[tokio::test]
+async fn a_request_that_waits_when_the_host_crashes_no_longer_waits_after_the_restart() {
+	let mut fixture = Fixture::new(&asking("ask"));
+	let mut client = fixture.client_named("A").await;
+	let session = client.create("first").await;
+
+	client.prompt(&session.identifier, "Run it").await.expect("the prompt is sent");
+	permission_request(&mut client, PermissionRequestStatus::Pending).await;
+	drop(client);
+
+	let crashed = fixture.crash_and_restart().await;
+	let (snapshot, error) = after_the_restart(&fixture, &session.identifier).await;
+
+	drop(crashed);
+
+	assert_eq!(snapshot.permission_requests, []);
+	assert_eq!(snapshot.turn.state, TurnState::Idle);
+	assert_eq!(snapshot.turn.stop_reason, Some(StopReason::HostStopped));
+	assert!(!snapshot.details.waiting_for_person);
+	assert_eq!(error.code, error_code::PERMISSION_REQUEST_NOT_PENDING);
+	assert_eq!(error.data.as_ref().map(|data| return &data["status"]), Some(&json!("cancelled")));
 }

@@ -167,6 +167,23 @@ impl Fixture {
 		self.server = server;
 	}
 
+	/// Starts another host on the same state directory, as one that crashed
+	/// leaves it: this host stops serving, and its sessions neither end their
+	/// turns nor save anything more. Returns those sessions, whose agents run
+	/// until the caller drops them.
+	pub async fn crash_and_restart(&mut self) -> Sessions {
+		self.server.abort();
+		let _ = (&mut self.server).await;
+
+		let (sessions, statuses, socket, server) = serve(self.directory.path(), self.options);
+
+		self.statuses = statuses;
+		self.socket = socket;
+		self.server = server;
+
+		return std::mem::replace(&mut self.sessions, sessions);
+	}
+
 	/// The folder of a project, where its agents run.
 	pub fn folder(&self, project: &str) -> PathBuf {
 		return self.directory.path().join(project);
