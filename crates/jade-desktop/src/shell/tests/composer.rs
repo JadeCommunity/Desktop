@@ -13,6 +13,8 @@ use rune::Runtime;
 use rune::TextEdit;
 use tokio::sync::mpsc;
 
+use super::rect;
+use super::right;
 use super::runtime_with;
 use super::tree;
 use crate::shell::Composer;
@@ -199,4 +201,18 @@ fn composer_keeps_the_draft_of_each_session() {
 	runtime.frame(0.0);
 
 	assert_eq!(draft(&runtime), "Draft of the first");
+}
+
+#[test]
+fn composer_puts_the_line_about_the_prompt_at_the_left_and_the_options_beside_the_button() {
+	let runtime = runtime_with(fixtures::prompt_not_sent());
+	let status = rect(&runtime, "composer/not-sent");
+	let model = rect(&runtime, "option/model-trigger");
+	let mode = rect(&runtime, "option/permissionMode-trigger");
+	let send = rect(&runtime, "composer/send");
+
+	assert!(right(status) < model[0], "the options do not follow the line about the prompt");
+	assert!(right(model) < mode[0], "the model does not come before the mode");
+	assert!(right(mode) < send[0], "the options are not left of the button");
+	assert!(send[0] - right(mode) <= rect(&runtime, "composer/footer")[3], "the options sit away from the button");
 }

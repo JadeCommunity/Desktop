@@ -31,8 +31,9 @@ const PLACEHOLDER_WITH_COMMANDS: &str = "Ask the agent, or type / for a command"
 /// The key of the card of the composer, over which the list of slash commands opens.
 const COMPOSER_KEY: &str = "composer";
 
-/// The composer of the open session: the draft, the configuration options such as the model, and the button that
-/// sends the draft, or stops the turn while one runs. A prompt that did not reach the host stays, marked as not sent
+/// The composer of the open session: the draft, and under it a line about the prompt, then at the right the
+/// configuration options such as the model (D-0100) and the button that sends the draft, or stops the turn while one
+/// runs. A prompt that did not reach the host stays, marked as not sent
 /// (D-0081). While a turn runs the draft waits, since the first milestone has no queue of prompts (D-0086). A slash at
 /// the start of the draft opens the slash commands of the agent.
 pub fn composer(
@@ -66,9 +67,9 @@ pub fn composer(
 		.w_full()
 		.gap(theme.spacing.small)
 		.items_center()
-		.children(options(open, snapshot, layer))
 		.children(status(composer, running, theme))
 		.child(el().grow(1.0))
+		.children(options(open, snapshot, layer))
 		.child(action(composer, running));
 
 	return col()
@@ -163,13 +164,20 @@ fn action(composer: Option<&Composer>, running: bool) -> El {
 		.key("composer/send");
 }
 
-/// A line beside the button about the prompt: that it did not reach the host and why, that it is on its way, or that
-/// it waits for the turn to end.
+/// A line at the left of the footer about the prompt: that it did not reach the host and why, that it is on its way, or
+/// that it waits for the turn to end.
 fn status(composer: Option<&Composer>, running: bool, theme: &Theme) -> Option<El> {
 	let composer = composer?;
 	let colors = &theme.colors;
+
+	// The padding lines the words up with the text of the field above them.
 	let line = |words: String, key: &str| {
-		return text(words).key(key).font(theme.typography.caption).truncate().shrink();
+		return text(words)
+			.key(key)
+			.font(theme.typography.caption)
+			.truncate()
+			.shrink()
+			.pl(theme.spacing.small);
 	};
 
 	return match &composer.delivery {
