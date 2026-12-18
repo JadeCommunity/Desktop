@@ -1,0 +1,12 @@
+{
+	"agents": [
+		{
+			"identifier": "claude-code",
+			"name": "Claude Code",
+			"plugin": "claude-code",
+			"state": "installed",
+			"version": "2.1.332"
+		}
+	],
+	"sequence": 1
+}

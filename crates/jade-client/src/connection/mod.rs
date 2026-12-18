@@ -12,6 +12,7 @@ use crate::ClientConfiguration;
 use crate::ConnectionState;
 use crate::command::Command;
 use jade_protocol::NoCommonVersion;
+use jade_protocol::RunIdentifier;
 use std::time::Duration;
 use tokio::select;
 use tokio::sync::mpsc;
@@ -22,7 +23,7 @@ mod exchange;
 mod link;
 
 #[cfg(test)]
-mod tests;
+pub mod tests;
 
 /// Why a connection ended.
 #[derive(Debug, PartialEq, Eq)]
@@ -40,6 +41,7 @@ pub async fn run(
 	configuration: ClientConfiguration,
 	mut commands: mpsc::UnboundedReceiver<Command>,
 	state: watch::Sender<ConnectionState>,
+	run: watch::Sender<Option<RunIdentifier>>,
 ) {
 	let mut exchange = Exchange::new();
 	let mut failed_attempts: u32 = 0;
@@ -49,6 +51,7 @@ pub async fn run(
 			Ok((link, initialized)) => {
 				failed_attempts = 0;
 
+				run.send_replace(Some(initialized.run.clone()));
 				exchange.resume(initialized.run, &link);
 				state.send_replace(ConnectionState::Connected);
 

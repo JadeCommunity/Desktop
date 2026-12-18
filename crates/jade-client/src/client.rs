@@ -5,6 +5,7 @@ use crate::Subscription;
 use crate::command::Command;
 use crate::command::Failure;
 use crate::connection;
+use jade_protocol::RunIdentifier;
 use jade_protocol::Topic;
 use jade_protocol::method::Method;
 use jade_protocol::method::MethodError;
@@ -27,6 +28,7 @@ use tokio::sync::watch;
 pub struct Client {
 	commands: mpsc::UnboundedSender<Command>,
 	state: watch::Receiver<ConnectionState>,
+	run: watch::Receiver<Option<RunIdentifier>>,
 	counters: Arc<Counters>,
 }
 
@@ -48,7 +50,9 @@ impl Client {
 		let (commands, receiver) = mpsc::unbounded_channel();
 		let (state_sender, state) = watch::channel(ConnectionState::Connecting);
 
-		tokio::spawn(connection::run(configuration, receiver, state_sender));
+		let (run_sender, run) = watch::channel(None);
+
+		tokio::spawn(connection::run(configuration, receiver, state_sender, run_sender));
 
 		let random = || return RandomState::new().hash_one(0_u8);
 		let counters = Counters {
@@ -57,7 +61,7 @@ impl Client {
 			key_prefix: format!("{:016x}{:016x}", random(), random()),
 		};
 
-		return Self { commands, state, counters: Arc::new(counters) };
+		return Self { commands, state, run, counters: Arc::new(counters) };
 	}
 
 	/// The state of the connection now.
@@ -71,6 +75,16 @@ impl Client {
 	#[must_use]
 	pub fn watch_state(&self) -> watch::Receiver<ConnectionState> {
 		return self.state.clone();
+	}
+
+	/// A receiver for the run of the host that the client is connected to
+	/// (D-0081). It holds `None` until the first connection, and a new value
+	/// each time the client connects to a host that restarted. The value stays
+	/// when the connection drops, so a reader compares it with the run it knew.
+	/// It keeps only the newest run.
+	#[must_use]
+	pub fn watch_run(&self) -> watch::Receiver<Option<RunIdentifier>> {
+		return self.run.clone();
 	}
 
 	/// Calls a method of the host and waits for its result.

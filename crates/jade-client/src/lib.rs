@@ -20,7 +20,11 @@
 //!   again without a sequence number.
 //!
 //! [`Client::state`] and [`Client::watch_state`] report the state of the
-//! connection, for a UI to show. A client has no UI code.
+//! connection, for a UI to show. [`Client::watch_run`] reports the run of the
+//! host, so that a reader knows when the host restarted.
+//!
+//! [`ProfileLists`] keeps the lists of sessions, agents and projects current
+//! on top of the connection (D-0082). A client has no UI code.
 //!
 //! The client depends on `jade-protocol` and not on `jade-host`, so that the
 //! mobile applications do not carry the plugin runtime (D-0031). The path of
@@ -33,6 +37,14 @@ pub use self::configuration::ClientConfiguration;
 pub use self::configuration::DEFAULT_HANDSHAKE_TIMEOUT;
 pub use self::error::RequestError;
 pub use self::error::SubscriptionError;
+pub use self::lists::Change;
+pub use self::lists::Entry;
+pub use self::lists::List;
+pub use self::lists::ListError;
+pub use self::lists::ListStatus;
+pub use self::lists::Listing;
+pub use self::lists::Loaded;
+pub use self::lists::ProfileLists;
 pub use self::state::ConnectionState;
 pub use self::subscription::Subscription;
 pub use self::subscription::TopicUpdate;
@@ -43,5 +55,6 @@ mod command;
 mod configuration;
 mod connection;
 mod error;
+mod lists;
 mod state;
 mod subscription;

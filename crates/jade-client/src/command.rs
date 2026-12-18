@@ -28,6 +28,13 @@ pub enum Command {
 		updates: mpsc::UnboundedSender<Result<TopicUpdate, SubscriptionError>>,
 	},
 
+	/// The caller holds the topic up to this sequence number, from a source
+	/// other than the subscription, as a list that a method returned.
+	Acknowledge {
+		local: u64,
+		sequence: u64,
+	},
+
 	Unsubscribe {
 		local: u64,
 	},

@@ -44,6 +44,18 @@ impl Subscription {
 		return &self.topic;
 	}
 
+	/// Tells the client that the caller holds the topic up to `sequence`, from
+	/// a source other than this subscription, such as the result of a list
+	/// method. After a reconnect to the same run of the host, the client then
+	/// asks for the updates after `sequence` when the subscription delivered
+	/// none yet. A lower number than the subscription already saw changes
+	/// nothing.
+	pub(crate) fn acknowledge(&self, sequence: u64) {
+		// The task is gone when the runtime shuts down, and nothing is left to
+		// resume then.
+		let _ = self.commands.send(Command::Acknowledge { local: self.local, sequence });
+	}
+
 	/// Waits for the next update.
 	///
 	/// After a reconnect to a host that restarted, or after the host closed the
