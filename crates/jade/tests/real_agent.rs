@@ -1,9 +1,11 @@
-//! Sends a prompt to the real Claude Code through the host, with the default
-//! plugin of T-0009, and prints the updates as they stream.
+//! Sends prompts to the real Claude Code through the host, with the default
+//! plugin of T-0009: one whose reply streams, and one that asks for
+//! permission, which one client answers while another watches (T-0012).
 //!
-//! The test is ignored: it needs Claude Code installed and signed in, and it
-//! spends the tokens of the person who runs it. The test serves the sessions
-//! itself, with one project in a temporary folder, and no database of projects. Run it with:
+//! The tests are ignored: they need Claude Code installed and signed in, and
+//! they spend the tokens of the person who runs them. Each test serves the
+//! sessions itself, with one project in a temporary folder, and no database of
+//! projects. Run them with:
 //!
 //! ```sh
 //! cargo gc test --package jade --test real_agent -- --ignored --nocapture
@@ -27,12 +29,16 @@ use jade_host::socket::UnixSocketListener;
 use jade_host::state::DEFAULT_PROFILE;
 use jade_host::state::StateDirectory;
 use jade_protocol::Capabilities;
+use jade_protocol::ClientInformation;
 use jade_protocol::ContentBlock;
 use jade_protocol::Frame;
 use jade_protocol::INITIALIZE_METHOD;
 use jade_protocol::InitializeParameters;
 use jade_protocol::Message;
 use jade_protocol::MessageRole;
+use jade_protocol::PermissionOptionKind;
+use jade_protocol::PermissionRequestStatus;
+use jade_protocol::PermissionRequestUpdate;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::Request;
 use jade_protocol::RequestIdentifier;
@@ -49,19 +55,33 @@ use jade_protocol::write_frame;
 use serde_json::Value;
 use serde_json::json;
 use std::collections::BTreeMap;
+use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
+use tempfile::TempDir;
 use tokio::net::UnixStream;
 use tokio::net::unix::OwnedReadHalf;
 use tokio::net::unix::OwnedWriteHalf;
+use tokio::task::JoinHandle;
 use tokio::time::timeout;
 
 /// What the test asks Claude Code. The answer takes several lines, so it
 /// streams in pieces.
 const PROMPT: &str = "Count from one to five in words, one word on each line, and nothing else.";
 
+/// What the test asks Claude Code to do with a command that needs the
+/// person's permission.
+const COMMAND_PROMPT: &str = "Run the shell command `touch marker.txt` and say done. Keep it short.";
+
 /// How long the whole exchange with Claude Code may take.
 const LIMIT: Duration = Duration::from_mins(5);
+
+/// The next idempotency key. The host keeps the keys of every client, so the
+/// clients share the count.
+static NEXT_KEY: AtomicU64 = AtomicU64::new(1);
 
 #[tokio::test]
 #[ignore = "runs Claude Code, signed in, with the tokens of the person who runs it"]
@@ -69,79 +89,31 @@ async fn real_agent_claude_code_streams_a_reply() {
 	timeout(LIMIT, exchange()).await.expect("Claude Code answered within the limit");
 }
 
+#[tokio::test]
+#[ignore = "runs Claude Code, signed in, with the tokens of the person who runs it"]
+async fn real_agent_claude_code_runs_a_command_that_one_client_allows_while_another_watches() {
+	timeout(LIMIT, permission())
+		.await
+		.expect("Claude Code answered within the limit");
+}
+
 async fn exchange() {
-	let directory = tempfile::Builder::new()
-		.prefix("jr")
-		.tempdir_in("/tmp")
-		.expect("a temporary folder");
+	let host = Host::start().await;
+	let mut client = Client::connect(&host, "A").await;
+	let session = client.create().await;
 
-	let project = directory.path().join("project");
-	std::fs::create_dir(&project).expect("the project folder");
-
-	let environment = HostEnvironment::capture(&CaptureOptions::default(), &EnvironmentChanges::default());
-	let plugins = PluginHost::load_with_defaults(DEFAULT_PLUGINS, None, PluginLimits::default(), environment.clone())
-		.expect("the default plugins load");
-
-	let projects = BTreeMap::from([(ProjectIdentifier::new("real"), project)]);
-	let state = StateDirectory::open(directory.path().join("state")).expect("the state directory");
-	let store = SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME)).expect("the store");
-
-	let plugins = Arc::new(plugins);
-	let environment = Arc::new(environment);
-	let statuses = AgentStatuses::detect(Arc::clone(&plugins), Arc::clone(&environment)).await;
-
-	let sessions =
-		Sessions::new(plugins, environment, statuses, Arc::new(projects), SessionOptions::default(), Arc::new(store))
-			.expect("the sessions load");
-
-	let listener = UnixSocketListener::bind_in(&state).expect("the socket");
-	let socket = listener.path().to_path_buf();
-	let server = Server::new(add_session_methods(Router::new(), &sessions));
-	let serving = tokio::spawn(async move { server.serve(listener).await });
-
-	let stream = UnixStream::connect(&socket).await.expect("the client connects");
-	let (mut reader, mut writer) = stream.into_split();
-
-	let initialize = InitializeParameters {
-		versions: SUPPORTED_VERSIONS,
-		capabilities: Capabilities { streams: false },
-		client: None,
-	};
-
-	send(&mut writer, 1, INITIALIZE_METHOD, serde_json::to_value(initialize).expect("the parameters encode")).await;
-	receive(&mut reader).await;
-
-	send(&mut writer, 2, "session/create", json!({ "project": "real", "agent": "claude-code" })).await;
-
-	let Message::Response(response) = receive(&mut reader).await else {
-		panic!("session/create answers");
-	};
-
-	let ResponsePayload::Success { result } = response.payload else {
-		panic!("session/create failed: {:?}", response.payload);
-	};
-
-	let session: Session = serde_json::from_value(result).expect("the session decodes");
-	let topic = json!({ "topic": format!("session/{}", session.identifier), "lastSequence": 0 });
 	let prompt = json!({ "session": session.identifier, "prompt": [{ "type": "text", "text": PROMPT }] });
-
-	send(&mut writer, 3, SUBSCRIBE_METHOD, topic).await;
-	send(&mut writer, 4, "session/prompt", prompt).await;
+	client.call("session/prompt", prompt).await;
 
 	let mut log = Vec::new();
 	let mut reply = Vec::new();
 
 	let stop_reason = loop {
-		let Message::Notification(notification) = receive(&mut reader).await else {
-			continue;
-		};
+		let update = client.next_update().await;
 
-		let update: SubscriptionUpdate<Update> =
-			serde_json::from_value(notification.parameters.expect("an update")).expect("the update decodes");
+		log.push(update.tag().to_owned());
 
-		log.push(update.payload.tag().to_owned());
-
-		match update.payload {
+		match update {
 			Update::SessionMessage(message) if message.role == MessageRole::Assistant => {
 				reply.push(text(message.content.as_deref().unwrap_or_default()));
 			}
@@ -154,8 +126,7 @@ async fn exchange() {
 		}
 	};
 
-	sessions.shutdown().await;
-	serving.abort();
+	host.stop().await;
 
 	let whole = reply.concat().to_lowercase();
 
@@ -164,9 +135,211 @@ async fn exchange() {
 	assert_eq!(stop_reason, Some(StopReason::TurnEnded), "{log:?}");
 }
 
+/// Claude Code asks before it runs a command. Client A allows it, client B
+/// learns that A answered, and the command runs.
+async fn permission() {
+	let host = Host::start().await;
+	let mut first = Client::connect(&host, "A").await;
+	let mut second = Client::connect(&host, "B").await;
+	let session = first.create().await;
+
+	second.subscribe(&session).await;
+
+	let prompt = json!({ "session": session.identifier, "prompt": [{ "type": "text", "text": COMMAND_PROMPT }] });
+	first.call("session/prompt", prompt).await;
+
+	let asked = first.permission_request(&PermissionRequestStatus::Pending).await;
+	let allow = asked
+		.options
+		.iter()
+		.find(|option| return option.kind == PermissionOptionKind::AllowOnce)
+		.expect("the request offers to allow the command once");
+
+	let answer = json!({ "session": session.identifier, "request": asked.request, "option": allow.identifier });
+	first.call("permission/answer", answer).await;
+
+	let answered = second.permission_request(&PermissionRequestStatus::Answered).await;
+	let stop_reason = second.end_of_turn().await;
+	let marker = host.directory.path().join("project/marker.txt").exists();
+
+	host.stop().await;
+
+	assert_eq!(answered.answered_by.and_then(|answerer| return answerer.name).as_deref(), Some("A"));
+	assert_eq!(stop_reason, Some(StopReason::TurnEnded));
+	assert!(marker, "the command that A allowed ran");
+}
+
+/// A host that serves the sessions of the default plugins on a socket in a
+/// temporary folder, with the project `real` in it.
+struct Host {
+	directory: TempDir,
+	sessions: Sessions,
+	socket: PathBuf,
+	serving: JoinHandle<std::io::Result<()>>,
+}
+
+impl Host {
+	async fn start() -> Self {
+		let directory = tempfile::Builder::new()
+			.prefix("jr")
+			.tempdir_in("/tmp")
+			.expect("a temporary folder");
+
+		let project = directory.path().join("project");
+		std::fs::create_dir(&project).expect("the project folder");
+
+		let environment = HostEnvironment::capture(&CaptureOptions::default(), &EnvironmentChanges::default());
+		let plugins =
+			PluginHost::load_with_defaults(DEFAULT_PLUGINS, None, PluginLimits::default(), environment.clone())
+				.expect("the default plugins load");
+
+		let projects = BTreeMap::from([(ProjectIdentifier::new("real"), project)]);
+		let state = StateDirectory::open(directory.path().join("state")).expect("the state directory");
+		let store = SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME)).expect("the store");
+
+		let plugins = Arc::new(plugins);
+		let environment = Arc::new(environment);
+		let statuses = AgentStatuses::detect(Arc::clone(&plugins), Arc::clone(&environment)).await;
+
+		let sessions = Sessions::new(
+			plugins,
+			environment,
+			statuses,
+			Arc::new(projects),
+			SessionOptions::default(),
+			Arc::new(store),
+		)
+		.expect("the sessions load");
+
+		let listener = UnixSocketListener::bind_in(&state).expect("the socket");
+		let socket = listener.path().to_path_buf();
+		let server = Server::new(add_session_methods(Router::new(), &sessions));
+		let serving = tokio::spawn(async move { server.serve(listener).await });
+
+		return Self { directory, sessions, socket, serving };
+	}
+
+	async fn stop(self) {
+		self.sessions.shutdown().await;
+		self.serving.abort();
+	}
+}
+
+/// A client of the host, with the name that it gives in `initialize`
+/// (D-0097). It keeps the updates that arrive while it waits for a response.
+struct Client {
+	reader: OwnedReadHalf,
+	writer: OwnedWriteHalf,
+	next_identifier: i64,
+	updates: VecDeque<Update>,
+}
+
+impl Client {
+	async fn connect(host: &Host, name: &str) -> Self {
+		let stream = UnixStream::connect(&host.socket).await.expect("the client connects");
+		let (reader, writer) = stream.into_split();
+		let mut client = Self { reader, writer, next_identifier: 1, updates: VecDeque::new() };
+
+		let initialize = InitializeParameters {
+			versions: SUPPORTED_VERSIONS,
+			capabilities: Capabilities { streams: false },
+			client: Some(ClientInformation { name: name.to_owned() }),
+		};
+
+		client
+			.call(INITIALIZE_METHOD, serde_json::to_value(initialize).expect("the parameters encode"))
+			.await;
+
+		return client;
+	}
+
+	/// Creates a session of Claude Code in the project `real`, and subscribes
+	/// to it.
+	async fn create(&mut self) -> Session {
+		let result = self
+			.call("session/create", json!({ "project": "real", "agent": "claude-code" }))
+			.await;
+
+		let session: Session = serde_json::from_value(result).expect("the session decodes");
+		self.subscribe(&session).await;
+
+		return session;
+	}
+
+	/// Subscribes to the topic of `session` from its first update.
+	async fn subscribe(&mut self, session: &Session) {
+		let topic = json!({ "topic": format!("session/{}", session.identifier), "lastSequence": 0 });
+
+		self.call(SUBSCRIBE_METHOD, topic).await;
+	}
+
+	/// Calls a method and returns its result. The method must succeed.
+	async fn call(&mut self, method: &str, parameters: Value) -> Value {
+		let identifier = self.next_identifier;
+		self.next_identifier += 1;
+
+		send(&mut self.writer, identifier, method, parameters).await;
+
+		loop {
+			match receive(&mut self.reader).await {
+				Message::Response(response) if response.identifier == Some(RequestIdentifier::Number(identifier)) => {
+					let ResponsePayload::Success { result } = response.payload else {
+						panic!("{method} failed: {:?}", response.payload);
+					};
+
+					return result;
+				}
+				Message::Notification(notification) => self.updates.push_back(update_of(notification.parameters)),
+				_ => {}
+			}
+		}
+	}
+
+	async fn next_update(&mut self) -> Update {
+		if let Some(update) = self.updates.pop_front() {
+			return update;
+		}
+
+		loop {
+			if let Message::Notification(notification) = receive(&mut self.reader).await {
+				return update_of(notification.parameters);
+			}
+		}
+	}
+
+	/// Reads updates until the permission request has `status`.
+	async fn permission_request(&mut self, status: &PermissionRequestStatus) -> PermissionRequestUpdate {
+		loop {
+			if let Update::SessionPermissionRequest(request) = self.next_update().await
+				&& request.status == *status
+			{
+				return request;
+			}
+		}
+	}
+
+	/// Reads updates until the turn ends, and returns its stop reason.
+	async fn end_of_turn(&mut self) -> Option<StopReason> {
+		loop {
+			if let Update::SessionTurn(turn) = self.next_update().await
+				&& turn.state == TurnState::Idle
+			{
+				return turn.stop_reason;
+			}
+		}
+	}
+}
+
+fn update_of(parameters: Option<Value>) -> Update {
+	let update: SubscriptionUpdate<Update> =
+		serde_json::from_value(parameters.expect("an update")).expect("the update decodes");
+
+	return update.payload;
+}
+
 async fn send(writer: &mut OwnedWriteHalf, identifier: i64, method: &str, parameters: Value) {
 	let request = Request::new(RequestIdentifier::Number(identifier), method, Some(parameters))
-		.with_idempotency_key(format!("real-{identifier}"));
+		.with_idempotency_key(format!("real-{}", NEXT_KEY.fetch_add(1, Ordering::Relaxed)));
 
 	let frame = Frame::from_json(&request).expect("the request encodes");
 
