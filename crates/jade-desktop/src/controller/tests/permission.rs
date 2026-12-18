@@ -1,4 +1,5 @@
-//! Permission requests and questions through a host: the scenarios "Answer", "Question" and "Answered elsewhere".
+//! Permission requests and questions through a host: the scenarios "Answer", "Question", "Answered elsewhere", "Reopen
+//! with a pending request" and "Several sessions".
 
 use jade_client::Client;
 use jade_client::ClientConfiguration;
@@ -7,6 +8,7 @@ use jade_protocol::PermissionOptionIdentifier;
 use jade_protocol::PermissionRequestIdentifier;
 use jade_protocol::QuestionAnswer;
 use jade_protocol::QuestionOptionIdentifier;
+use jade_protocol::SessionIdentifier;
 use jade_protocol::method::PermissionAnswer;
 use jade_protocol::method::PermissionAnswerParameters;
 use tempfile::TempDir;
@@ -159,6 +161,74 @@ async fn controller_says_which_client_answered_elsewhere() -> TestResult {
 			return runtime.accessibility_json().to_string().contains("Phone answered: Allow");
 		})
 		.await?;
+
+	return Ok(());
+}
+
+/// The scenario "Reopen with a pending request": the request came while no window was open, so the first window marks
+/// the session in the sidebar and shows the request once the person opens it.
+#[tokio::test]
+async fn controller_shows_a_request_that_came_while_the_window_was_closed() -> TestResult {
+	let directory = TempDir::new()?;
+	let host = Host::recorded()?;
+
+	host.add_session(fixtures::permission_request())?;
+
+	let _serving = host.serve(directory.path())?;
+	let mut window = Window::open(connected(), directory.path());
+
+	window
+		.until("the mark of the session that waits", |runtime| return runtime.find(MARK).is_some())
+		.await?;
+
+	assert!(window.runtime.state.open_session().is_none(), "a session opened by itself");
+
+	window.press("session/session-1");
+	window
+		.until("the card of the request", |runtime| return runtime.find(CARD).is_some())
+		.await?;
+
+	assert!(window.runtime.find(ALLOW).is_some());
+
+	return Ok(());
+}
+
+/// The scenario "Several sessions": two sessions wait, the person answers the request of one, and the other keeps its
+/// mark.
+#[tokio::test]
+async fn controller_keeps_the_mark_of_the_other_session_that_waits() -> TestResult {
+	let directory = TempDir::new()?;
+	let host = Host::recorded()?;
+	let mut other = fixtures::permission_request();
+
+	other.details.identifier = SessionIdentifier::new("session-2");
+	other.details.title = Some("Second session".to_owned());
+	other.permission_requests[0].identifier = PermissionRequestIdentifier::new("request-2");
+
+	host.add_session(fixtures::permission_request())?;
+	host.add_session(other)?;
+
+	let _serving = host.serve(directory.path())?;
+	let mut window = Window::open(connected(), directory.path());
+	let other_mark = "session/session-2/waiting";
+
+	window
+		.until("the marks of both sessions", |runtime| {
+			return runtime.find(MARK).is_some() && runtime.find(other_mark).is_some();
+		})
+		.await?;
+
+	window.press("session/session-1");
+	window
+		.until("the card of the request", |runtime| return runtime.find(CARD).is_some())
+		.await?;
+
+	window.press(ALLOW);
+	window
+		.until("the row of the answered session without its mark", |runtime| return runtime.find(MARK).is_none())
+		.await?;
+
+	assert!(window.runtime.find(other_mark).is_some(), "the other session lost its mark");
 
 	return Ok(());
 }
