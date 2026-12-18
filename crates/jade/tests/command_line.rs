@@ -75,6 +75,34 @@ fn write_configuration(sandbox: &Sandbox, text: &str) {
 	fs::write(configuration.join("config.toml"), text).expect("the configuration file");
 }
 
+/// Leaves a socket file in the state directory that nothing listens on, as a
+/// host that crashed does.
+///
+/// A child that another test spawns while the listener is open holds a copy
+/// of it until it runs its program, so the listener can outlive its drop
+/// (T-0065). The thread below plays that child on every run. It keeps the
+/// listener until a connection closes without sending anything, as a check
+/// for a listener does, and drops the connections of `jade status`.
+fn leave_a_socket_behind(sandbox: &Sandbox) {
+	fs::create_dir_all(sandbox.state()).expect("the state directory");
+
+	let listener = UnixListener::bind(sandbox.socket()).expect("a socket file");
+
+	thread::spawn(move || {
+		for connection in listener.incoming() {
+			let Ok(mut connection) = connection else {
+				return;
+			};
+
+			if matches!(connection.read(&mut [0]), Ok(0)) {
+				return;
+			}
+		}
+	});
+
+	assert!(sandbox.socket().exists(), "the socket file was not left behind");
+}
+
 /// The process that listens on a socket.
 fn host_process(socket: &Path) -> Pid {
 	let runtime = Runtime::new().expect("a Tokio runtime");
@@ -280,9 +308,7 @@ fn command_line_hosts_started_together_leave_exactly_one_running() {
 fn command_line_socket_left_behind() {
 	let sandbox = Sandbox::new();
 
-	fs::create_dir_all(sandbox.state()).expect("the state directory");
-	drop(UnixListener::bind(sandbox.socket()).expect("a socket file"));
-	assert!(sandbox.socket().exists(), "the socket file was not left behind");
+	leave_a_socket_behind(&sandbox);
 
 	let _host = sandbox.start_host();
 	let output = sandbox.run("status");
@@ -392,8 +418,7 @@ fn command_line_status_without_a_host() {
 fn command_line_status_with_a_socket_nobody_listens_on() {
 	let sandbox = Sandbox::new();
 
-	fs::create_dir_all(sandbox.state()).expect("the state directory");
-	drop(UnixListener::bind(sandbox.socket()).expect("a socket file"));
+	leave_a_socket_behind(&sandbox);
 
 	let output = sandbox.run("status");
 
