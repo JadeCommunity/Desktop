@@ -1,6 +1,7 @@
 //! Sends prompts to the real Claude Code through the host, with the default
 //! plugin of T-0009: one whose reply streams, and one that asks for
-//! permission, which one client answers while another watches (T-0012).
+//! permission, which one client answers while another watches (T-0012). A
+//! third changes the model of a session whose agent ended (T-0061).
 //!
 //! The tests are ignored: they need Claude Code installed and signed in, and
 //! they spend the tokens of the person who runs them. Each test serves the
@@ -30,6 +31,7 @@ use jade_host::state::DEFAULT_PROFILE;
 use jade_host::state::StateDirectory;
 use jade_protocol::Capabilities;
 use jade_protocol::ClientInformation;
+use jade_protocol::ConfigurationOptionControl;
 use jade_protocol::ContentBlock;
 use jade_protocol::Frame;
 use jade_protocol::INITIALIZE_METHOD;
@@ -76,6 +78,9 @@ const PROMPT: &str = "Count from one to five in words, one word on each line, an
 /// person's permission.
 const COMMAND_PROMPT: &str = "Run the shell command `touch marker.txt` and say done. Keep it short.";
 
+/// A prompt that Claude Code answers in a word.
+const SHORT_PROMPT: &str = "Reply with the single word ok.";
+
 /// How long the whole exchange with Claude Code may take.
 const LIMIT: Duration = Duration::from_mins(5);
 
@@ -93,6 +98,14 @@ async fn real_agent_claude_code_streams_a_reply() {
 #[ignore = "runs Claude Code, signed in, with the tokens of the person who runs it"]
 async fn real_agent_claude_code_runs_a_command_that_one_client_allows_while_another_watches() {
 	timeout(LIMIT, permission())
+		.await
+		.expect("Claude Code answered within the limit");
+}
+
+#[tokio::test]
+#[ignore = "runs Claude Code, signed in, with the tokens of the person who runs it"]
+async fn real_agent_claude_code_changes_the_model_of_a_session_whose_agent_ended() {
+	timeout(LIMIT, model_change())
 		.await
 		.expect("Claude Code answered within the limit");
 }
@@ -167,6 +180,89 @@ async fn permission() {
 	assert_eq!(answered.answered_by.and_then(|answerer| return answerer.name).as_deref(), Some("A"));
 	assert_eq!(stop_reason, Some(StopReason::TurnEnded));
 	assert!(marker, "the command that A allowed ran");
+}
+
+/// Claude Code names its session in a first turn, and its agent ends. A change
+/// of model starts it again, resuming that session, and the session keeps the
+/// new model through the next turn, whose `init` frame names the model that
+/// Claude Code runs.
+async fn model_change() {
+	let host = Host::start().await;
+	let mut client = Client::connect(&host, "A").await;
+	let session = client.create().await;
+
+	let (current, choices) = loop {
+		if let Some(model) = model_of(&client.next_update().await) {
+			break model;
+		}
+	};
+
+	let picked = choices
+		.iter()
+		.find(|choice| return *choice != &current && choice.contains("haiku"))
+		.or_else(|| return choices.iter().find(|choice| return *choice != &current))
+		.expect("Claude Code offers another model")
+		.clone();
+
+	client.prompt(&session, SHORT_PROMPT).await;
+	assert_eq!(client.end_of_turn().await, Some(StopReason::TurnEnded));
+
+	client.call("session/close", json!({ "session": session.identifier })).await;
+
+	let change = json!({
+		"session": session.identifier,
+		"option": "model",
+		"value": { "type": "select", "value": picked },
+	});
+
+	client.call("session/set_config_option", change).await;
+
+	let mut shown = Vec::new();
+
+	while shown.last() != Some(&picked) {
+		if let Some((model, _)) = model_of(&client.next_update().await) {
+			shown.push(model);
+		}
+	}
+
+	client.prompt(&session, SHORT_PROMPT).await;
+
+	let stop_reason = loop {
+		match client.next_update().await {
+			Update::SessionTurn(turn) if turn.state == TurnState::Idle => break turn.stop_reason,
+			update => {
+				if let Some((model, _)) = model_of(&update) {
+					shown.push(model);
+				}
+			}
+		}
+	};
+
+	host.stop().await;
+
+	assert_eq!(stop_reason, Some(StopReason::TurnEnded));
+	assert_eq!(shown.last(), Some(&picked), "the models that the session showed after the change: {shown:?}");
+}
+
+/// The current model and the models offered, when `update` gives the options.
+fn model_of(update: &Update) -> Option<(String, Vec<String>)> {
+	let Update::SessionConfigurationOptions(options) = update else {
+		return None;
+	};
+
+	return options
+		.configuration_options
+		.iter()
+		.filter(|option| return option.identifier.as_str() == "model")
+		.find_map(|option| {
+			let ConfigurationOptionControl::Select(select) = &option.control else {
+				return None;
+			};
+
+			let choices = select.choices.iter().map(|choice| return choice.value.clone()).collect();
+
+			return Some((select.current_value.clone(), choices));
+		});
 }
 
 /// A host that serves the sessions of the default plugins on a socket in a
@@ -271,6 +367,13 @@ impl Client {
 		let topic = json!({ "topic": format!("session/{}", session.identifier), "lastSequence": 0 });
 
 		self.call(SUBSCRIBE_METHOD, topic).await;
+	}
+
+	/// Sends a prompt with one text block.
+	async fn prompt(&mut self, session: &Session, text: &str) {
+		let prompt = json!({ "session": session.identifier, "prompt": [{ "type": "text", "text": text }] });
+
+		self.call("session/prompt", prompt).await;
 	}
 
 	/// Calls a method and returns its result. The method must succeed.
