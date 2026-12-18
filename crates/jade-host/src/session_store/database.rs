@@ -1,5 +1,6 @@
 use super::error::StoreError;
 use super::model::Extras;
+use super::requests::Ask;
 use crate::socket::DEFAULT_RETENTION;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentSessionIdentifier;
@@ -29,7 +30,7 @@ pub const DATABASE_FILE_NAME: &str = "sessions.sqlite";
 /// in `PRAGMA user_version`, is the number of migrations it has had, so a
 /// migration is only ever added at the end. A host that opens an older database
 /// runs the ones it lacks, and a new database runs all of them.
-const MIGRATIONS: [&str; 3] = [SESSIONS_SCHEMA, LINE_COUNTS_MIGRATION, PROJECTS_SCHEMA];
+const MIGRATIONS: [&str; 4] = [SESSIONS_SCHEMA, LINE_COUNTS_MIGRATION, PROJECTS_SCHEMA, REQUESTS_SCHEMA];
 
 /// How long a write waits for another connection to the file, such as a copy
 /// that a person opened, before it fails.
@@ -94,6 +95,28 @@ CREATE TABLE projects (
 ) STRICT;
 ";
 
+/// The permission requests and questions that the agents asked (D-0041), with
+/// who answered them, for as long as their session lasts. `ask` holds the
+/// JSON of the `PermissionRequest` or the `Question`, and `position` is the
+/// order of the asks of a session.
+const REQUESTS_SCHEMA: &str = "
+CREATE TABLE requests (
+	session TEXT NOT NULL REFERENCES sessions (identifier) ON DELETE CASCADE,
+	kind TEXT NOT NULL,
+	identifier TEXT NOT NULL,
+	position INTEGER NOT NULL,
+	status TEXT NOT NULL,
+	ask TEXT NOT NULL,
+	PRIMARY KEY (session, kind, identifier)
+) STRICT, WITHOUT ROWID;
+";
+
+/// The kind of a row of `requests` that holds a permission request.
+const PERMISSION_KIND: &str = "permission";
+
+/// The kind of a row of `requests` that holds a question.
+const QUESTION_KIND: &str = "question";
+
 /// A session of the index as the store keeps it, with what the host needs to
 /// run its agent again.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,6 +139,9 @@ pub struct StoredCache {
 	pub transcript: Vec<TranscriptEntry>,
 	pub extras: Extras,
 
+	/// Every ask of the session, in the order the agent asked.
+	pub requests: Vec<Ask>,
+
 	/// The updates of the log that came after what the transcript and the
 	/// extras reflect, oldest first.
 	pub updates: Vec<Update>,
@@ -132,6 +158,10 @@ pub struct StoreChange<'a> {
 
 	/// The cache, when it is saved with this write.
 	pub cache: Option<SavedCache<'a>>,
+
+	/// Asks that changed, each at its position among the asks of the
+	/// session. They replace the asks with their keys.
+	pub requests: Vec<(usize, &'a Ask)>,
 }
 
 /// The parts of a cache that changed since it was saved, and the sequence
@@ -333,8 +363,16 @@ impl SessionStore {
 			.query_map(params![session.as_str(), sequence], |row| return row.get::<_, String>(0))?
 			.collect::<Result<Vec<String>, rusqlite::Error>>()?;
 
+		let mut asks =
+			connection.prepare_cached("SELECT kind, ask FROM requests WHERE session = ?1 ORDER BY position")?;
+
+		let requests = asks
+			.query_map([session.as_str()], |row| return Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?
+			.collect::<Result<Vec<(String, String)>, rusqlite::Error>>()?;
+
 		drop(entries);
 		drop(log);
+		drop(asks);
 		drop(connection);
 
 		return Ok(StoredCache {
@@ -343,6 +381,10 @@ impl SessionStore {
 				.map(|entry| return serde_json::from_str(entry))
 				.collect::<Result<_, _>>()?,
 			extras: serde_json::from_str(&extras)?,
+			requests: requests
+				.iter()
+				.map(|(kind, ask)| return decode_ask(kind, ask))
+				.collect::<Result<_, _>>()?,
 			updates: updates
 				.iter()
 				.map(|payload| return serde_json::from_str(payload))
@@ -411,6 +453,32 @@ impl SessionStore {
 				.execute(params![session.as_str(), cache.sequence])?;
 		}
 
+		if !change.requests.is_empty() {
+			let mut insert = transaction.prepare_cached(
+				"INSERT OR REPLACE INTO requests (session, kind, identifier, position, status, ask)
+				VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+			)?;
+
+			for (position, ask) in &change.requests {
+				let (kind, identifier, status, json) = match ask {
+					Ask::Permission(request) => (
+						PERMISSION_KIND,
+						request.identifier.as_str(),
+						request.status.as_str(),
+						serde_json::to_string(request)?,
+					),
+					Ask::Question(question) => (
+						QUESTION_KIND,
+						question.identifier.as_str(),
+						question.status.as_str(),
+						serde_json::to_string(question)?,
+					),
+				};
+
+				insert.execute(params![session.as_str(), kind, identifier, position, status, json])?;
+			}
+		}
+
 		if let Some((sequence, _)) = change.update {
 			let retention = u64::try_from(self.retention).unwrap_or(u64::MAX);
 
@@ -460,6 +528,15 @@ impl SessionStore {
 
 		return Ok(Self { connection: Mutex::new(connection), retention: DEFAULT_RETENTION });
 	}
+}
+
+/// The ask that a row of `requests` holds, from its kind and its JSON.
+fn decode_ask(kind: &str, json: &str) -> Result<Ask, StoreError> {
+	if kind == QUESTION_KIND {
+		return Ok(Ask::Question(serde_json::from_str(json)?));
+	}
+
+	return Ok(Ask::Permission(serde_json::from_str(json)?));
 }
 
 /// A row of `sessions` as SQLite gives it.

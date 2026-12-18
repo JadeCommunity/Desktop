@@ -174,8 +174,20 @@ impl SessionCache {
 				self.unsaved.entries.insert(position);
 			}
 			Change::Extras => self.unsaved.extras = true,
-			Change::Details | Change::Live | Change::Nothing => {}
+			Change::Details | Change::Request(_) | Change::Nothing => {}
 		}
+
+		// An ask is saved with its update, so the store keeps it after the log
+		// drops the update.
+		let requests = match (change, &self.content) {
+			(Change::Request(position), Some(content)) => content
+				.requests()
+				.ask(position)
+				.map(|ask| return (position, ask))
+				.into_iter()
+				.collect(),
+			_ => Vec::new(),
+		};
 
 		let streaming = match update {
 			Update::SessionMessageChunk(chunk) => Some(&chunk.message),
@@ -207,6 +219,7 @@ impl SessionCache {
 			update: Some((sequence, text)),
 			details: (change == Change::Details).then_some(&self.details),
 			cache,
+			requests,
 		};
 
 		match self.store.write(&self.details.identifier, &change) {
@@ -233,7 +246,7 @@ impl SessionCache {
 
 	/// Reads the content from the store, applies the updates of the log that
 	/// it does not reflect yet, and saves it with them. What ran when the host
-	/// stopped no longer runs.
+	/// stopped no longer runs, and what waited for an answer is cancelled.
 	fn read(&mut self) -> SessionContent {
 		let stored = match self.store.cache(&self.details.identifier) {
 			Ok(stored) => stored,
@@ -244,25 +257,31 @@ impl SessionCache {
 			}
 		};
 
-		let mut content = SessionContent::new(stored.transcript, stored.extras);
-		let mut entries = BTreeSet::new();
-		let mut extras = false;
+		let mut content = SessionContent::new(stored.transcript, stored.extras, stored.requests);
 
 		// The store has the newest details already, and an update of the log
 		// would take them back.
-		for update in &stored.updates {
-			match content.apply(update) {
+		let mut changes: Vec<Change> = stored.updates.iter().map(|update| return content.apply(update)).collect();
+		changes.extend(content.interrupt());
+
+		let mut entries = BTreeSet::new();
+		let mut requests = BTreeSet::new();
+		let mut extras = false;
+
+		for change in &changes {
+			match *change {
 				Change::Entry(position) => {
 					entries.insert(position);
 				}
+				Change::Request(position) => {
+					requests.insert(position);
+				}
 				Change::Extras => extras = true,
-				Change::Details | Change::Live | Change::Nothing => {}
+				Change::Details | Change::Nothing => {}
 			}
 		}
 
-		extras |= content.interrupt();
-
-		if !stored.updates.is_empty() || extras {
+		if !changes.is_empty() {
 			let cache = SavedCache {
 				sequence: self.topic.latest_sequence(),
 				entries: entries
@@ -272,7 +291,12 @@ impl SessionCache {
 				extras: extras.then(|| return content.extras()),
 			};
 
-			let change = StoreChange { cache: Some(cache), ..StoreChange::default() };
+			let requests = requests
+				.iter()
+				.filter_map(|&position| return Some((position, content.requests().ask(position)?)))
+				.collect();
+
+			let change = StoreChange { cache: Some(cache), requests, ..StoreChange::default() };
 
 			if let Err(error) = self.store.write(&self.details.identifier, &change) {
 				self.report(&error);

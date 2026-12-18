@@ -102,7 +102,8 @@ impl Ask {
 }
 
 /// Every ask of a session, pending or resolved, in the order the agent asked.
-/// The updates of the session's topic build it, as they build the transcript.
+/// The updates of the session's topic build it, as they build the transcript,
+/// and an ask keeps its position.
 #[derive(Debug, Clone, Default)]
 pub struct Requests {
 	asks: Vec<Ask>,
@@ -110,22 +111,41 @@ pub struct Requests {
 }
 
 impl Requests {
+	/// The asks that the store kept, in their order.
+	pub(super) fn new(asks: Vec<Ask>) -> Self {
+		let positions = asks
+			.iter()
+			.enumerate()
+			.map(|(position, ask)| return (ask.key(), position))
+			.collect();
+
+		return Self { asks, positions };
+	}
+
 	/// Adds the ask that `update` carries, or replaces the one with its key,
-	/// and returns its key. Returns nothing for an update of another kind.
-	pub(super) fn apply(&mut self, update: &Update) -> Option<AskKey> {
+	/// and returns its position. Returns nothing for an update of another
+	/// kind.
+	pub(super) fn apply(&mut self, update: &Update) -> Option<usize> {
 		let ask = Ask::of(update)?;
 		let key = ask.key();
 
 		if let Some(&position) = self.positions.get(&key) {
 			self.asks[position] = ask;
 
-			return Some(key);
+			return Some(position);
 		}
 
-		self.positions.insert(key.clone(), self.asks.len());
+		let position = self.asks.len();
+
+		self.positions.insert(key, position);
 		self.asks.push(ask);
 
-		return Some(key);
+		return Some(position);
+	}
+
+	/// The ask at `position`.
+	pub(super) fn ask(&self, position: usize) -> Option<&Ask> {
+		return self.asks.get(position);
 	}
 
 	/// The asks that wait for an answer, in the order the agent asked them.
@@ -147,10 +167,19 @@ impl Requests {
 	}
 
 	/// Cancels each ask that waits, without an update, as when the host
-	/// stopped while the agent asked.
-	pub(super) fn cancel_pending(&mut self) {
-		for ask in self.asks.iter_mut().filter(|ask| return ask.is_pending()) {
+	/// stopped while the agent asked. Returns their positions.
+	pub(super) fn cancel_pending(&mut self) -> Vec<usize> {
+		let mut cancelled = Vec::new();
+
+		for (position, ask) in self.asks.iter_mut().enumerate() {
+			if !ask.is_pending() {
+				continue;
+			}
+
 			ask.cancel();
+			cancelled.push(position);
 		}
+
+		return cancelled;
 	}
 }
