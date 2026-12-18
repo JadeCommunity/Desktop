@@ -274,6 +274,9 @@ impl Run {
 			Request::Prompt { prompt, reply } => self.prompt(prompt, reply).await,
 			Request::Cancel { reply } => {
 				if self.ending.is_none() && self.record.turn() != TurnState::Idle {
+					// The asks are cancelled for every client before the agent
+					// hears of it, so no answer lands after a cancel.
+					self.record.cancel_asks();
 					self.command(&DriverCommand::Cancel).await;
 				}
 
