@@ -81,6 +81,21 @@ fn session_transcript_of_pi_shows_its_tool_calls_and_both_diffs() {
 }
 
 #[test]
+fn session_transcript_of_claude_code_cancelled_while_a_command_ran_shows_both_turns() {
+	let mut runtime = runtime_with(fixtures::claude_code_cancelled_while_running());
+
+	let tree = tree(&runtime);
+
+	assert!(tree.contains("Worked for 3s, 1 tool call"), "the cancelled turn does not say how long it worked");
+	assert!(tree.contains("Say the word hello and nothing else."));
+	assert!(tree.contains("hello"));
+
+	press(&mut runtime, "turn/prompt-1/fold");
+
+	assert!(super::tree(&runtime).contains("Count 1 to 10 with 3-second pauses"));
+}
+
+#[test]
 fn session_plan_shows_how_far_it_got_and_unfolds_on_its_steps() {
 	let mut runtime = runtime_with(fixtures::claude_code_edits_and_plan());
 

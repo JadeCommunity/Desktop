@@ -29,6 +29,7 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 		.story(story("Shell/New session", fixtures::new_session))
 		.story(story("Session/Claude Code edits and plan", fixtures::claude_code_edits_and_plan))
 		.story(story("Session/Pi edit and write", fixtures::pi_edit_and_write))
+		.story(story("Session/Claude Code cancelled while running", fixtures::claude_code_cancelled_while_running))
 		.story(story("Session/Running turn", fixtures::open_running_turn))
 		.story(story("Session/Prompt not sent", fixtures::prompt_not_sent))
 		.story(story("Session/Configuration options", fixtures::pi_configuration))
