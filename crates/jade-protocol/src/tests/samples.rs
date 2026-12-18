@@ -2,6 +2,7 @@
 
 use crate::Agent;
 use crate::AgentIdentifier;
+use crate::AgentModel;
 use crate::AgentSessionIdentifier;
 use crate::AgentState;
 use crate::AgentsSnapshot;
@@ -509,6 +510,7 @@ pub fn agents() -> Vec<Agent> {
 		.enumerate()
 		.map(|(index, (state, icon))| {
 			let missing = state == AgentState::Missing;
+			let installed = state == AgentState::Installed;
 			let mut searched_path = Vec::new();
 
 			if missing {
@@ -524,9 +526,27 @@ pub fn agents() -> Vec<Agent> {
 				version: (!missing).then(|| "2.1.332".to_owned()),
 				hint: missing.then(|| "Install it with npm".to_owned()),
 				searched_path,
+				models: installed.then(agent_models).unwrap_or_default(),
 			};
 		})
 		.collect();
+}
+
+/// A model with a description and efforts, and one with neither.
+pub fn agent_models() -> Vec<AgentModel> {
+	let effort = |value: &str, name: &str| {
+		return ConfigurationOptionChoice { value: value.to_owned(), name: name.to_owned(), description: None };
+	};
+
+	return vec![
+		AgentModel {
+			value: "opus".to_owned(),
+			name: "Opus".to_owned(),
+			description: Some("Opus 5.5 · Best for everyday, complex tasks".to_owned()),
+			efforts: vec![effort("low", "Low"), effort("high", "High")],
+		},
+		AgentModel { value: "local".to_owned(), name: "Local".to_owned(), description: None, efforts: Vec::new() },
+	];
 }
 
 pub fn project() -> Project {

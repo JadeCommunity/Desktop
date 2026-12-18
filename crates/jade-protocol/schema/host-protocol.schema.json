@@ -23,6 +23,13 @@
 				"identifier": {
 					"$ref": "#/$defs/AgentIdentifier"
 				},
+				"models": {
+					"description": "The models that the agent offers, in its order. Empty until the host\nhas listed them, which it does after it detects an installed agent\n(D-0101, T-0078).",
+					"items": {
+						"$ref": "#/$defs/AgentModel"
+					},
+					"type": "array"
+				},
 				"name": {
 					"description": "The name of the agent, for the person.",
 					"type": "string"
@@ -80,6 +87,37 @@
 			"required": [
 				"agents",
 				"sequence"
+			],
+			"type": "object"
+		},
+		"AgentModel": {
+			"description": "A model that an agent offers, before any session exists (D-0101).",
+			"properties": {
+				"description": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"efforts": {
+					"description": "How much the model can reason, in the agent's order: the values that the\nconfiguration option of category `thinkingLevel` of a session takes for\nthis model. Empty when the agent offers no choice.",
+					"items": {
+						"$ref": "#/$defs/ConfigurationOptionChoice"
+					},
+					"type": "array"
+				},
+				"name": {
+					"description": "The name of the model, for the person.",
+					"type": "string"
+				},
+				"value": {
+					"description": "The model as the agent knows it: the value that the configuration\noption of category `model` of a session of the agent takes for it.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"value",
+				"name"
 			],
 			"type": "object"
 		},
