@@ -8,6 +8,7 @@ pub mod plugin;
 mod process;
 pub mod project;
 pub mod session_store;
+pub mod settings;
 pub mod socket;
 pub mod state;
 pub mod status;
