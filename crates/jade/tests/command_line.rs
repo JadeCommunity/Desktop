@@ -6,6 +6,7 @@ use jade_client::ClientConfiguration;
 use jade_client::LiveSession;
 use jade_client::SessionStatus;
 use jade_host::state::HostLock;
+use jade_host::state::LOCK_FILE_NAME;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::PromptContent;
 use jade_protocol::SessionIdentifier;
@@ -23,6 +24,7 @@ use rustix::process::Pid;
 use rustix::process::getpgid;
 use rustix::process::test_kill_process;
 use std::fs;
+use std::fs::File;
 use std::io::BufRead;
 use std::io::BufReader;
 use std::io::Read;
@@ -415,6 +417,38 @@ fn command_line_status_waits_for_a_host_that_is_starting() {
 
 	assert!(!status.success(), "status succeeded without a host");
 	assert!(rest.contains("no host runs"), "{rest}");
+}
+
+/// `jade status` holds the lock of the state directory for an instant when the
+/// host does not answer, to tell a host that is starting from no host. A host
+/// that starts in that instant waits for the check to end (T-0069).
+///
+/// The test holds the lock as a status check does, for longer than a host
+/// takes to reach it, because nothing tells when the host has tried it.
+#[test]
+fn command_line_status_check_during_the_start_of_a_host_lets_it_start() {
+	const CHECK_DURATION: Duration = Duration::from_secs(2);
+
+	let sandbox = Sandbox::new();
+
+	// The lock file of a host that ran before, which a status check locks.
+	drop(HostLock::acquire(&sandbox.state()).expect("the lock of the state directory"));
+
+	let check = File::open(sandbox.state().join(LOCK_FILE_NAME)).expect("the lock file");
+
+	check.lock_shared().expect("the shared lock of a status check");
+
+	let mut host = sandbox.spawn_host();
+	let end_of_check = Instant::now() + CHECK_DURATION;
+
+	// A host that takes the check for another host exits meanwhile.
+	while Instant::now() < end_of_check && host.child.try_wait().expect("the host can be waited for").is_none() {
+		thread::sleep(Duration::from_millis(20));
+	}
+
+	drop(check);
+
+	sandbox.wait_until_answering(&mut host);
 }
 
 #[test]
