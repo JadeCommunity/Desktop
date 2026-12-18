@@ -1,9 +1,9 @@
 //! Sends prompts to the real Claude Code through the host, with the default
 //! plugin of T-0009: one whose reply streams, and one that asks for
 //! permission, which one client answers while another watches (T-0012). A
-//! third changes the model of a session whose agent ended (T-0061), and a
-//! fourth keeps the permission mode of a session across a restart of the host
-//! (T-0067).
+//! third changes the model of a session whose agent ended (T-0061). A fourth
+//! keeps the permission mode of a session across a restart of the host
+//! (T-0067), and a fifth asks for a plan of two steps (T-0066).
 //!
 //! The tests are ignored: they need Claude Code installed and signed in, and
 //! they spend the tokens of the person who runs them. Each test serves the
@@ -87,6 +87,9 @@ const SHORT_PROMPT: &str = "Reply with the single word ok.";
 /// permission mode `acceptEdits`.
 const EDIT_PROMPT: &str = "Create the file edited.txt containing the word one. Keep it short.";
 
+/// A task of two steps that Claude Code tracks with its task tools.
+const PLAN_PROMPT: &str = "Plan a task with two steps: first write the word one, then write the word two. Track both steps with your task tools, mark each one completed. Use no other tool.";
+
 /// How long the whole exchange with Claude Code may take.
 const LIMIT: Duration = Duration::from_mins(5);
 
@@ -122,6 +125,12 @@ async fn real_agent_claude_code_keeps_the_permission_mode_of_a_session_across_a_
 	timeout(LIMIT, permission_mode_after_restart())
 		.await
 		.expect("Claude Code answered within the limit");
+}
+
+#[tokio::test]
+#[ignore = "runs Claude Code, signed in, with the tokens of the person who runs it"]
+async fn real_agent_claude_code_reports_a_plan() {
+	timeout(LIMIT, plan()).await.expect("Claude Code answered within the limit");
 }
 
 async fn exchange() {
@@ -160,6 +169,31 @@ async fn exchange() {
 	assert!(reply.len() > 1, "the reply came in one update or none: {reply:?}, after {log:?}");
 	assert!(whole.contains("five"), "the reply does not count to five: {reply:?}");
 	assert_eq!(stop_reason, Some(StopReason::TurnEnded), "{log:?}");
+}
+
+/// Claude Code offers its task tools only when the host passes it the
+/// variables of the driver, so a plan proves that the process got them.
+async fn plan() {
+	let host = Host::start().await;
+	let mut client = Client::connect(&host, "A").await;
+	let session = client.create().await;
+
+	client.prompt(&session, PLAN_PROMPT).await;
+
+	let mut entries = Vec::new();
+
+	let stop_reason = loop {
+		match client.next_update().await {
+			Update::SessionPlan(plan) => entries = plan.entries,
+			Update::SessionTurn(turn) if turn.state == TurnState::Idle => break turn.stop_reason,
+			_ => {}
+		}
+	};
+
+	host.stop().await;
+
+	assert_eq!(stop_reason, Some(StopReason::TurnEnded));
+	assert_eq!(entries.len(), 2, "the last plan of the session: {entries:?}");
 }
 
 /// Claude Code asks before it runs a command. Client A allows it, client B
