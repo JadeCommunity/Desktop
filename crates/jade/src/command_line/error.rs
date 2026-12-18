@@ -20,6 +20,9 @@ pub enum CommandLineError {
 
 	#[error(transparent)]
 	Stop(#[from] StopError),
+
+	#[error(transparent)]
+	Restart(#[from] RestartError),
 }
 
 /// Why `jade serve` stopped before it ran, or while it ran.
@@ -126,4 +129,43 @@ pub enum StopError {
 
 	#[error(transparent)]
 	Host(#[from] HostError),
+}
+
+/// Why `jade restart` did not leave a host that answers.
+#[derive(Debug, Error)]
+pub enum RestartError {
+	/// No state directory was given, and the default one cannot be found.
+	#[error("no state directory: set --state-directory, XDG_STATE_HOME or HOME")]
+	NoStateDirectory,
+
+	#[error(transparent)]
+	Host(#[from] HostError),
+
+	#[error("cannot find the jade program to start: {0}")]
+	Program(#[source] io::Error),
+
+	#[error("cannot open the log file {}: {source}", path.display())]
+	Log {
+		path: PathBuf,
+		#[source]
+		source: io::Error,
+	},
+
+	#[error("cannot start {}: {source}", program.display())]
+	Start {
+		program: PathBuf,
+		#[source]
+		source: io::Error,
+	},
+
+	#[error("cannot wait for the new host: {0}")]
+	Wait(#[source] io::Error),
+
+	/// The host that the command started ended, and no other host answers.
+	#[error("the new host did not start (log: {}):\n{reason}", log.display())]
+	NotStarted { reason: String, log: PathBuf },
+
+	/// The new host did not answer `host/status`.
+	#[error(transparent)]
+	Status(#[from] StatusError),
 }

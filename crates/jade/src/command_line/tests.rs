@@ -102,6 +102,21 @@ fn serve_takes_a_state_directory_and_a_configuration_file() -> Result<(), clap::
 }
 
 #[test]
+fn restart_takes_a_state_directory_and_a_configuration_file() -> Result<(), clap::Error> {
+	let command_line =
+		CommandLine::try_parse_from(["jade", "restart", "--state-directory", "/state", "--config", "/file.toml"])?;
+
+	let Command::Restart(arguments) = command_line.command else {
+		panic!("expected the restart command");
+	};
+
+	assert_eq!(arguments.state.state_directory, Some(PathBuf::from("/state")));
+	assert_eq!(arguments.configuration, Some(PathBuf::from("/file.toml")));
+
+	return Ok(());
+}
+
+#[test]
 fn stop_takes_a_state_directory() -> Result<(), clap::Error> {
 	let command_line = CommandLine::try_parse_from(["jade", "stop", "--state-directory", "/state"])?;
 

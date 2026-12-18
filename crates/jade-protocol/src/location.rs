@@ -14,10 +14,24 @@ use std::path::PathBuf;
 /// The name of the socket file in the state directory.
 pub const SOCKET_FILE_NAME: &str = "host.sock";
 
+/// The name of the file that holds what a host started in the background
+/// writes, in the logs folder of the state directory.
+pub const LOG_FILE_NAME: &str = "host.log";
+
+/// The folder of the logs in the state directory.
+const LOGS_DIRECTORY: &str = "logs";
+
 /// The path of the socket in a state directory.
 #[must_use]
 pub fn socket_path_in(state_directory: &Path) -> PathBuf {
 	return state_directory.join(SOCKET_FILE_NAME);
+}
+
+/// The path of the log of a host that the application or `jade restart`
+/// started in the background, in a state directory. Both append to it.
+#[must_use]
+pub fn host_log_path_in(state_directory: &Path) -> PathBuf {
+	return state_directory.join(LOGS_DIRECTORY).join(LOG_FILE_NAME);
 }
 
 /// The default path of the state directory (D-0076): `$XDG_STATE_HOME/jade`,

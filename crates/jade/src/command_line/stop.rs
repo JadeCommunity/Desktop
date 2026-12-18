@@ -5,8 +5,6 @@ use super::host;
 use super::host::Host;
 use super::host::PATIENCE;
 use jade_protocol::location::socket_path_in;
-use std::io;
-use std::io::Write;
 use tokio::time::timeout;
 
 /// Stops the host of a state directory (D-0042): its running turns end with
@@ -19,18 +17,13 @@ pub(super) async fn stop(arguments: &StateDirectoryArguments) -> Result<(), Stop
 	let state_directory = arguments.resolve().ok_or(StopError::NoStateDirectory)?;
 	let socket = socket_path_in(&state_directory);
 
-	let host = timeout(PATIENCE, host::find(&state_directory))
+	let found = timeout(PATIENCE, host::find(&state_directory))
 		.await
 		.map_err(|_| return HostError::TimedOut { socket: socket.clone(), seconds: PATIENCE.as_secs() })??;
 
-	let Host::Serving { process, .. } = host else {
+	let Host::Serving { process, .. } = found else {
 		return Err(StopError::NoHost { state_directory, socket });
 	};
 
-	host::stop(&state_directory, process).await?;
-
-	// The host stopped, which a failed write of this line does not change.
-	let _ = writeln!(io::stdout().lock(), "Stopped the host (process {process}).");
-
-	return Ok(());
+	return Ok(host::stop(&state_directory, process).await?);
 }

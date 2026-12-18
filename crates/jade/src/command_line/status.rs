@@ -65,7 +65,7 @@ async fn fetch(state_directory: &Path) -> Result<HostStatusResult, StatusError> 
 
 /// Agrees on a protocol version with the host at the other end of
 /// `connection` and calls `host/status`.
-async fn ask(connection: UnixStream) -> Result<HostStatusResult, StatusError> {
+pub(super) async fn ask(connection: UnixStream) -> Result<HostStatusResult, StatusError> {
 	let (reader, writer) = connection.into_split();
 	let mut connection = Connection { reader, writer, next_identifier: 1 };
 
