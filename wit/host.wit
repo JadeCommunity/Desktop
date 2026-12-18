@@ -2,7 +2,7 @@
 ///
 /// The version in the package identifier is the version of the host API that a
 /// plugin targets. The host supports a range of versions at once (D-0032).
-package jade:host@0.2.0;
+package jade:host@0.3.0;
 
 /// Finding and running programs on the host.
 ///
@@ -98,12 +98,26 @@ interface agents {
         unsupported(string),
     }
 
+    /// Whether the agent is signed in, as far as the plugin can tell (D-0080).
+    variant sign-in {
+        /// The plugin cannot tell. The host takes the agent as ready, and learns
+        /// otherwise from a session that the agent answers with an
+        /// authentication error (see `driver.action.sign-in-required`).
+        unknown,
+        /// The agent is signed in.
+        signed-in,
+        /// The agent needs the person to sign in to it, on the host, with the
+        /// agent itself. The text is a hint for the person, such as the command
+        /// that signs in.
+        required(string),
+    }
+
     /// What the plugin found out about an agent.
     record status {
         /// The version of the agent, or nothing when the plugin could not read it.
         version: option<string>,
-        /// Whether the agent is signed in, or nothing when the plugin cannot tell.
-        signed-in: option<bool>,
+        /// Whether the agent is signed in.
+        sign-in: sign-in,
         /// Whether the plugin supports the version of the agent.
         support: support,
     }
@@ -238,6 +252,13 @@ interface driver {
         /// Ends the turn, with the JSON of its `StopReason`, or with nothing
         /// when the agent did not say why.
         end-turn(option<string>),
+        /// Tells the host that the agent needs the person to sign in to it, with
+        /// a hint for the person, such as the command that signs in. The agent
+        /// shows as needing a sign-in until the person refreshes the agents
+        /// (D-0080). The host ends the turn as refused, stops the agent's
+        /// process, and shows the hint as the error of the session, so the
+        /// driver returns no `end-turn` and no `stop` for it.
+        sign-in-required(string),
         /// Stops the agent's process. The host then calls `on-exit`.
         stop,
     }

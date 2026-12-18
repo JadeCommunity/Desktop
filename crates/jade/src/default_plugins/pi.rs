@@ -11,6 +11,7 @@ use jade_host::plugin::DriverCommand;
 use jade_host::plugin::PluginHost;
 use jade_host::plugin::PluginLimits;
 use jade_host::plugin::SessionStart;
+use jade_host::plugin::SignIn;
 use jade_host::plugin::VersionSupport;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::PromptContent;
@@ -93,12 +94,13 @@ async fn pi_on_the_path_is_installed_and_shows_its_version() {
 		.plugin("pi")
 		.and_then(|plugin| return plugin.launch("pi"))
 		.expect("the agent");
+
 	let status = detect(&host).await;
 
 	assert!(matches!(launch.availability(&environment(folder.path())), Availability::Found(_)));
 	assert_eq!(status.version.as_deref(), Some("1.8.0"));
 	assert_eq!(status.support, VersionSupport::Supported);
-	assert_eq!(status.signed_in, None);
+	assert_eq!(status.sign_in, SignIn::Unknown, "Pi has no command that says whether it is signed in");
 }
 
 #[test]
@@ -110,6 +112,7 @@ fn pi_missing_from_the_path_shows_as_missing_with_its_install_hint() {
 		.plugin("pi")
 		.and_then(|plugin| return plugin.launch("pi"))
 		.expect("the agent");
+
 	let (_, declaration) = host
 		.agents()
 		.find(|(_, agent)| return agent.identifier == "pi")

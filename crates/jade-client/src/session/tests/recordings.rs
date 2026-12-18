@@ -37,6 +37,7 @@ use jade_protocol::QuestionInput;
 use jade_protocol::QuestionStatus;
 use jade_protocol::QuestionUpdate;
 use jade_protocol::SessionDetailsUpdate;
+use jade_protocol::SessionError;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::SessionSnapshot;
 use jade_protocol::SessionState;
@@ -184,7 +185,24 @@ impl Conversion {
 			self.end_turn(serde_json::from_value(reason.clone())?);
 		}
 
+		if let Some(hint) = action.get("signInRequired") {
+			self.sign_in_required(string(hint)?);
+		}
+
 		return Ok(());
+	}
+
+	/// What the host does when the driver says that the agent needs a sign-in:
+	/// it ends the turn that runs as refused, and shows the hint as the error
+	/// of the session.
+	fn sign_in_required(&mut self, hint: &str) {
+		if self.turn != TurnState::Idle {
+			self.end_turn(Some(StopReason::Refused));
+		}
+
+		self.details(true, |update| {
+			update.error = Some(Some(SessionError { message: hint.to_owned(), standard_error: Vec::new() }));
+		});
 	}
 
 	fn prompt(&mut self, prompt: &Value) -> TestResult {

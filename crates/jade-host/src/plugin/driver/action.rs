@@ -29,6 +29,10 @@ pub enum DriverAction {
 	/// End the turn, with the reason the agent gave, if any.
 	EndTurn(Option<StopReason>),
 
+	/// The agent needs the person to sign in to it. The text is the plugin's
+	/// hint for the person.
+	SignInRequired(String),
+
 	/// Stop the agent's process.
 	Stop,
 }
@@ -108,6 +112,7 @@ fn decode(action: Action, session: &SessionIdentifier) -> Result<DriverAction, R
 
 			Ok(DriverAction::EndTurn(reason))
 		}
+		Action::SignInRequired(hint) => Ok(DriverAction::SignInRequired(hint)),
 		Action::Stop => Ok(DriverAction::Stop),
 	};
 }

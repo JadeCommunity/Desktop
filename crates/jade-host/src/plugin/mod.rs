@@ -16,6 +16,7 @@ pub use self::host::PluginHost;
 pub use self::limits::PluginLimits;
 pub use self::loaded::AgentStatus;
 pub use self::loaded::Plugin;
+pub use self::loaded::SignIn;
 pub use self::loaded::VersionSupport;
 pub use self::manifest::Export;
 pub use self::manifest::Interface;

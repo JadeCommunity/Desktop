@@ -359,9 +359,28 @@ impl Run {
 				DriverAction::AskPermission(request) => self.record.ask_permission(&request),
 				DriverAction::AskQuestion(question) => self.record.ask_question(&question),
 				DriverAction::EndTurn(reason) => self.record.end_turn(reason),
+				DriverAction::SignInRequired(hint) => self.sign_in_required(hint),
 				DriverAction::Stop => self.end(Ending::Requested),
 			}
 		}
+	}
+
+	/// The agent needs the person to sign in (T-0013). The agent shows so in the
+	/// list of agents, the turn that runs ends as refused, and the session
+	/// shows the hint as its error. The agent has nothing more to say, so its
+	/// process ends.
+	fn sign_in_required(&mut self, hint: String) {
+		if let Some(sessions) = self.sessions.upgrade() {
+			sessions.sign_in_required(&self.record.details().agent, &hint);
+		}
+
+		if self.record.turn() != TurnState::Idle {
+			self.record.end_turn(Some(StopReason::Refused));
+		}
+
+		self.record
+			.set_error(Some(SessionError { message: hint, standard_error: Vec::new() }));
+		self.end(Ending::Requested);
 	}
 
 	/// A call into the plugin failed. When the plugin lost its instance, it

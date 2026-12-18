@@ -23,6 +23,9 @@ use super::source::PluginFiles;
 use super::source::PluginOrigin;
 use crate::environment::HostEnvironment;
 use jade_protocol::SessionIdentifier;
+use std::collections::BTreeMap;
+use std::path::Component;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 use std::sync::atomic::Ordering;
@@ -35,11 +38,26 @@ pub struct AgentStatus {
 	/// The version of the agent, or nothing when the plugin could not read it.
 	pub version: Option<String>,
 
-	/// Whether the agent is signed in, or nothing when the plugin cannot tell.
-	pub signed_in: Option<bool>,
+	/// Whether the agent is signed in.
+	pub sign_in: SignIn,
 
 	/// Whether the plugin supports the version of the agent (D-0080).
 	pub support: VersionSupport,
+}
+
+/// Whether an agent is signed in, as far as its plugin can tell (D-0080).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SignIn {
+	/// The plugin cannot tell. A session that the agent answers with an
+	/// authentication error says it later (`driver.action.sign-in-required`).
+	Unknown,
+
+	/// The agent is signed in.
+	SignedIn,
+
+	/// The agent needs the person to sign in to it, on the host, with the agent
+	/// itself. `hint` tells the person how.
+	Required { hint: String },
 }
 
 /// Whether a plugin supports the installed version of its agent (D-0080).
@@ -61,7 +79,13 @@ impl From<agents::Status> for AgentStatus {
 			agents::Support::Unsupported(hint) => VersionSupport::Unsupported { hint },
 		};
 
-		return Self { version: status.version, signed_in: status.signed_in, support };
+		let sign_in = match status.sign_in {
+			agents::SignIn::Unknown => SignIn::Unknown,
+			agents::SignIn::SignedIn => SignIn::SignedIn,
+			agents::SignIn::Required(hint) => SignIn::Required { hint },
+		};
+
+		return Self { version: status.version, sign_in, support };
 	}
 }
 
@@ -75,6 +99,7 @@ pub struct Plugin {
 	limits: PluginLimits,
 	environment: Arc<HostEnvironment>,
 	runtime: Option<Runtime>,
+	icons: BTreeMap<String, String>,
 	settings: PluginSettings,
 	instance: Mutex<Option<Running>>,
 	instantiations: AtomicU64,
@@ -107,6 +132,7 @@ impl Plugin {
 
 		return Ok(Self {
 			settings: PluginSettings::defaults(&manifest),
+			icons: read_icons(files, &manifest),
 			manifest,
 			origin,
 			limits,
@@ -121,6 +147,13 @@ impl Plugin {
 	#[must_use]
 	pub const fn manifest(&self) -> &Manifest {
 		return &self.manifest;
+	}
+
+	/// The SVG document of the icon of the agent with this identifier, when the
+	/// manifest declares an icon and the file could be read at load time.
+	#[must_use]
+	pub fn agent_icon(&self, agent: &str) -> Option<&str> {
+		return self.icons.get(agent).map(String::as_str);
 	}
 
 	/// The settings of the plugin: the defaults until the host reads the
@@ -377,4 +410,35 @@ impl Plugin {
 
 		return runtime.start(PluginState::new(programs, &self.limits), &self.limits).await;
 	}
+}
+
+/// Reads the icon that each agent of `manifest` declares, as SVG documents.
+///
+/// An icon is decoration, so one that cannot be read, is not text, or lies
+/// outside the plugin's folder leaves the agent without an icon and does not
+/// stop the plugin from loading.
+fn read_icons(files: &PluginFiles, manifest: &Manifest) -> BTreeMap<String, String> {
+	let mut icons = BTreeMap::new();
+
+	for agent in &manifest.agents {
+		let Some(icon) = &agent.icon else {
+			continue;
+		};
+
+		let relative = Path::new(icon);
+
+		if !relative.components().all(|part| return matches!(part, Component::Normal(_))) {
+			continue;
+		}
+
+		let Ok(bytes) = files.read(relative) else {
+			continue;
+		};
+
+		if let Ok(document) = String::from_utf8(bytes.into_owned()) {
+			icons.insert(agent.identifier.clone(), document);
+		}
+	}
+
+	return icons;
 }

@@ -2,6 +2,9 @@ use crate::agent::ProjectFolders;
 use crate::agent::SessionOptions;
 use crate::agent::Sessions;
 use crate::agent::add_session_methods;
+use crate::agent_status::AgentStatuses;
+use crate::agent_status::add_agent_methods;
+use crate::environment::HostEnvironment;
 use crate::plugin::PluginHost;
 use crate::plugin::PluginLimits;
 use crate::project::Projects;
@@ -16,7 +19,7 @@ use crate::state::DEFAULT_PROFILE;
 use crate::state::StateDirectory;
 use crate::test_support::build_test_component;
 use crate::test_support::build_test_program;
-use crate::test_support::environment;
+use crate::test_support::environment_with_folder;
 use crate::test_support::within;
 use jade_protocol::Capabilities;
 use jade_protocol::ErrorObject;
@@ -67,6 +70,13 @@ static NEXT_KEY: AtomicU64 = AtomicU64::new(1);
 /// The identifier of the agent of the scripted plugin.
 pub const AGENT: &str = "scripted";
 
+/// The program of the agent `absent`, which is not on the `PATH` until a test
+/// writes it into the folder `bin` of the fixture.
+pub const ABSENT_PROGRAM: &str = "jade-absent-agent";
+
+/// The folder of the fixture that the host searches first for programs.
+const BIN: &str = "bin";
+
 /// The component of `test-plugins/scripted`, built once for all the tests.
 fn scripted_component() -> &'static Path {
 	static COMPONENT: OnceLock<PathBuf> = OnceLock::new();
@@ -84,11 +94,16 @@ fn scripted_agent() -> &'static Path {
 /// A host that serves the sessions of the scripted plugin on a socket, with
 /// two projects. The scripted agent follows `script` (see
 /// `test-plugins/scripted-agent`).
+///
+/// The plugin declares the agents `scripted`, `old`, `signed-out` and
+/// `absent`, which detection tells apart (see `test-plugins/scripted`). The
+/// list of agents is empty until a test calls `statuses.refresh()`.
 pub struct Fixture {
 	directory: TempDir,
 	options: SessionOptions,
 	socket: PathBuf,
 	pub sessions: Sessions,
+	pub statuses: AgentStatuses,
 	server: JoinHandle<()>,
 }
 
@@ -118,9 +133,22 @@ impl Fixture {
 			fs::create_dir_all(root.join(project)).expect("the project folder");
 		}
 
-		let (sessions, socket, server) = serve(root, options);
+		fs::create_dir_all(root.join(BIN)).expect("the folder of programs");
 
-		return Self { directory, options, socket, sessions, server };
+		let (sessions, statuses, socket, server) = serve(root, options);
+
+		return Self { directory, options, socket, sessions, statuses, server };
+	}
+
+	/// The folder on the host's `PATH` where a test installs the agent
+	/// `absent`.
+	pub fn bin(&self) -> PathBuf {
+		return self.directory.path().join(BIN);
+	}
+
+	/// The folders of the host's `PATH`.
+	pub fn search_path(&self) -> Vec<PathBuf> {
+		return environment_with_folder(&self.bin()).search_path();
 	}
 
 	/// Stops the host as `jade serve` does when a signal ends it, and starts
@@ -130,9 +158,10 @@ impl Fixture {
 		self.server.abort();
 		let _ = (&mut self.server).await;
 
-		let (sessions, socket, server) = serve(self.directory.path(), self.options);
+		let (sessions, statuses, socket, server) = serve(self.directory.path(), self.options);
 
 		self.sessions = sessions;
+		self.statuses = statuses;
 		self.socket = socket;
 		self.server = server;
 	}
@@ -164,9 +193,11 @@ const PROJECTS: [&str; 2] = ["first", "second"];
 
 /// Loads the plugins of `root`, opens its state directory and session store,
 /// and serves the sessions on its socket.
-fn serve(root: &Path, options: SessionOptions) -> (Sessions, PathBuf, JoinHandle<()>) {
-	let plugins =
-		PluginHost::load(&root.join("plugins"), PluginLimits::default(), environment()).expect("the plugin host loads");
+fn serve(root: &Path, options: SessionOptions) -> (Sessions, AgentStatuses, PathBuf, JoinHandle<()>) {
+	let environment = environment_with_folder(&root.join(BIN));
+
+	let plugins = PluginHost::load(&root.join("plugins"), PluginLimits::default(), environment.clone())
+		.expect("the plugin host loads");
 
 	assert!(plugins.failures().is_empty(), "{:?}", plugins.failures());
 
@@ -193,9 +224,14 @@ fn serve(root: &Path, options: SessionOptions) -> (Sessions, PathBuf, JoinHandle
 
 	let projects = Projects::new(Arc::clone(&store));
 
+	let plugins = Arc::new(plugins);
+	let environment: Arc<HostEnvironment> = Arc::new(environment);
+	let statuses = AgentStatuses::new(Arc::clone(&plugins), Arc::clone(&environment));
+
 	let sessions = Sessions::new(
-		Arc::new(plugins),
-		Arc::new(environment()),
+		plugins,
+		environment,
+		statuses.clone(),
 		Arc::clone(&projects) as Arc<dyn ProjectFolders>,
 		options,
 		store,
@@ -204,14 +240,14 @@ fn serve(root: &Path, options: SessionOptions) -> (Sessions, PathBuf, JoinHandle
 
 	let listener = UnixSocketListener::bind_in(&state).expect("the socket");
 	let socket = listener.path().to_path_buf();
-	let router = add_session_methods(Router::new(), &sessions);
+	let router = add_session_methods(add_agent_methods(Router::new(), &statuses), &sessions);
 	let server = Server::new(add_project_methods(router, &projects, &sessions));
 
 	let server = tokio::spawn(async move {
 		let _ = server.serve(listener).await;
 	});
 
-	return (sessions, socket, server);
+	return (sessions, statuses, socket, server);
 }
 
 fn manifest(agent: &Path, script: &Path) -> String {
@@ -220,18 +256,36 @@ fn manifest(agent: &Path, script: &Path) -> String {
 identifier = "scripted"
 name = "Scripted"
 version = "0.1.0"
-host_api_version = "0.2.0"
+host_api_version = "0.3.0"
 exports = ["driver"]
 component = "plugin.wasm"
 
 [[agents]]
 identifier = "{AGENT}"
 name = "Scripted agent"
-program = "{}"
-arguments = ["--script", "{}"]
+program = "{program}"
+arguments = ["--script", "{script}"]
+
+[[agents]]
+identifier = "old"
+name = "Old agent"
+program = "{program}"
+arguments = ["--script", "{script}"]
+
+[[agents]]
+identifier = "signed-out"
+name = "Signed-out agent"
+program = "{program}"
+arguments = ["--script", "{script}"]
+
+[[agents]]
+identifier = "absent"
+name = "Absent agent"
+program = "{ABSENT_PROGRAM}"
+install_hint = "Install the absent agent with `install-absent`."
 "#,
-		agent.display(),
-		script.display(),
+		program = agent.display(),
+		script = script.display(),
 	);
 }
 

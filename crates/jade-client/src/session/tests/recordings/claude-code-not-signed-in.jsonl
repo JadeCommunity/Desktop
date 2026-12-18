@@ -4,6 +4,6 @@
 {"payload":{"kind":"session/turn","session":"session-1","state":"running"},"sequence":4}
 {"payload":{"kind":"session/details","session":"session-1","state":"working","updatedAt":1781000001000},"sequence":5}
 {"payload":{"agentSession":"00000000-0000-4000-8000-000000000001","kind":"session/details","session":"session-1"},"sequence":6}
-{"payload":{"content":[{"text":"Claude Code is not signed in. Sign in on the host with `claude auth login`, then start the session again.","type":"text"}],"kind":"session/message","message":"00000000-0000-4000-8000-000000000004","role":"assistant","session":"session-1"},"sequence":7}
-{"payload":{"kind":"session/turn","session":"session-1","state":"idle","stopReason":"refused"},"sequence":8}
-{"payload":{"kind":"session/details","session":"session-1","state":"active","updatedAt":1781000002000},"sequence":9}
+{"payload":{"kind":"session/turn","session":"session-1","state":"idle","stopReason":"refused"},"sequence":7}
+{"payload":{"kind":"session/details","session":"session-1","state":"active","updatedAt":1781000002000},"sequence":8}
+{"payload":{"error":{"message":"Claude Code is not signed in. Sign in on the host with `claude auth login`, then refresh the agents."},"kind":"session/details","session":"session-1","updatedAt":1781000003000},"sequence":9}

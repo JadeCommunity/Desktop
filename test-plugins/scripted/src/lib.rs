@@ -20,10 +20,15 @@
 //! - `{"type":"done","reason":…}` ends the turn, with the reason when there is one;
 //! - `{"type":"options","model":…}` gives the option `model`, `small` or `large`;
 //! - `{"type":"ask"}` asks for permission;
+//! - `{"type":"signIn","hint":…}` says that the agent needs a sign-in;
 //! - `{"type":"stop"}` stops the agent;
 //! - `{"type":"trap"}` panics.
 //!
 //! When the agent ends, the plugin adds the message `exit`, which says how.
+//!
+//! Detection answers by the identifier of the agent: `old` has a version that
+//! the plugin does not support, `signed-out` needs a sign-in, and any other
+//! agent is at version 1.0.0, signed in and supported.
 
 use bindings::exports::jade::host::agents;
 use bindings::exports::jade::host::driver::Action;
@@ -83,6 +88,7 @@ enum Output {
 	Done { reason: Option<StopReason> },
 	Options { model: String },
 	Ask,
+	SignIn { hint: String },
 	Stop,
 	Trap,
 }
@@ -105,8 +111,24 @@ thread_local! {
 struct Plugin;
 
 impl agents::Guest for Plugin {
-	fn detect(_agent: String, _settings: Vec<Setting>) -> agents::Status {
-		return agents::Status { version: None, signed_in: None, support: agents::Support::Supported };
+	fn detect(agent: String, _settings: Vec<Setting>) -> agents::Status {
+		return match agent.as_str() {
+			"old" => agents::Status {
+				version: Some("0.1.0".to_owned()),
+				sign_in: agents::SignIn::Unknown,
+				support: agents::Support::Unsupported("Update the agent to 1.0.0 or later.".to_owned()),
+			},
+			"signed-out" => agents::Status {
+				version: Some("1.0.0".to_owned()),
+				sign_in: agents::SignIn::Required("Sign in with `scripted login`.".to_owned()),
+				support: agents::Support::Supported,
+			},
+			_ => agents::Status {
+				version: Some("1.0.0".to_owned()),
+				sign_in: agents::SignIn::SignedIn,
+				support: agents::Support::Supported,
+			},
+		};
 	}
 }
 
@@ -206,6 +228,7 @@ fn translate(session: &str, state: &mut State, output: Output) -> Vec<Action> {
 			configuration_options: vec![model_option(model)],
 		}))],
 		Output::Ask => vec![Action::AskPermission(to_json(&permission_request()))],
+		Output::SignIn { hint } => vec![Action::SignInRequired(hint)],
 		Output::Stop => vec![Action::Stop],
 		Output::Trap => panic!("the agent asked for a trap"),
 	};
