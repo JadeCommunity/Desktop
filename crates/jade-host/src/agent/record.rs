@@ -8,6 +8,7 @@ use crate::session_store::SessionStore;
 use crate::session_store::StoredSession;
 use crate::socket::Snapshot;
 use crate::socket::Topic;
+use jade_protocol::BooleanValue;
 use jade_protocol::ConfigurationOptionControl;
 use jade_protocol::ConfigurationOptionIdentifier;
 use jade_protocol::ConfigurationOptionValue;
@@ -16,6 +17,7 @@ use jade_protocol::MessageIdentifier;
 use jade_protocol::MessageRole;
 use jade_protocol::MessageUpdate;
 use jade_protocol::PromptContent;
+use jade_protocol::SelectValue;
 use jade_protocol::Session;
 use jade_protocol::SessionDetailsUpdate;
 use jade_protocol::SessionError;
@@ -351,6 +353,34 @@ impl SessionRecord {
 		}
 
 		return Ok(());
+	}
+
+	/// The current value of each configuration option that the driver gave
+	/// last, in the driver's order. An option of a control that the host does
+	/// not know is left out.
+	pub(super) fn configuration_values(&self) -> Vec<(ConfigurationOptionIdentifier, ConfigurationOptionValue)> {
+		let mut state = self.lock();
+
+		return state
+			.cache
+			.content()
+			.extras()
+			.configuration_options
+			.iter()
+			.filter_map(|option| {
+				let value = match &option.control {
+					ConfigurationOptionControl::Select(control) => {
+						ConfigurationOptionValue::Select(SelectValue { value: control.current_value.clone() })
+					}
+					ConfigurationOptionControl::Boolean(control) => {
+						ConfigurationOptionValue::Boolean(BooleanValue { value: control.current_value })
+					}
+					ConfigurationOptionControl::Unknown(_) => return None,
+				};
+
+				return Some((option.identifier.clone(), value));
+			})
+			.collect();
 	}
 
 	fn from_cache(cache: SessionCache, plugin: String, folder: PathBuf, topic: Topic) -> Self {

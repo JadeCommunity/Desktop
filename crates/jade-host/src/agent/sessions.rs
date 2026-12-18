@@ -221,7 +221,8 @@ impl Sessions {
 
 	/// Returns a session of the index. Its transcript comes through its topic,
 	/// from the host's cache, and no agent starts: the first prompt or change
-	/// of option starts it (T-0011, T-0061).
+	/// of option starts it (T-0011, T-0061). The configuration options show
+	/// the values they had last, which the agent gets when it starts (T-0067).
 	///
 	/// # Errors
 	///
@@ -251,8 +252,9 @@ impl Sessions {
 
 	/// Adds a prompt to the transcript and sends it to the agent. The turn runs
 	/// after the call returns. When no agent runs the session, as after it was
-	/// opened or after its agent ended, the agent starts first and resumes the
-	/// agent's own session, when the agent gave one.
+	/// opened or after its agent ended, the agent starts first, resumes the
+	/// agent's own session when the agent gave one, and gets the values of the
+	/// session's configuration options before the prompt.
 	///
 	/// # Errors
 	///
