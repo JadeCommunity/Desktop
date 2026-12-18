@@ -1,4 +1,4 @@
-//! The accessibility audit of the window on an open session with a finished turn (T-0070).
+//! The accessibility audit of the window on an open session with a finished turn (T-0070, T-0072).
 
 use rune::A11yIssue;
 
@@ -8,10 +8,19 @@ use crate::shell::fixtures;
 /// The key that `rune-kit` gives the editor inside a field. The sidebar's search field has it too.
 const FIELD_EDITOR: &str = "input";
 
+/// The role of the editor of a field that takes one line.
+const SINGLE_LINE_EDITOR: &str = "text-input";
+
 /// Whether `issue` is about the field of the composer, the only field of the window that takes several lines.
 fn about_the_composer(issue: &A11yIssue) -> bool {
 	return issue.key.as_deref() == Some(FIELD_EDITOR) && issue.role == "multiline-text-input"
 		|| issue.key.as_deref().is_some_and(|key| return key.starts_with("composer"));
+}
+
+/// Whether `issue` is about the search field of the sidebar, the only field of the window that takes one line.
+fn about_the_search_field(issue: &A11yIssue) -> bool {
+	return issue.key.as_deref() == Some(FIELD_EDITOR) && issue.role == SINGLE_LINE_EDITOR
+		|| issue.key.as_deref().is_some_and(|key| return key.starts_with("search"));
 }
 
 fn about_a_fold_line(issue: &A11yIssue) -> bool {
@@ -33,6 +42,18 @@ fn accessibility_audit_reports_nothing_for_the_composer_or_the_fold_line() {
 		.iter()
 		.filter(|issue| return about_the_composer(issue) || about_a_fold_line(issue))
 		.collect();
+
+	assert!(reported.is_empty(), "the audit reports {reported:#?}");
+}
+
+#[test]
+fn accessibility_audit_reports_nothing_for_the_search_field() {
+	let runtime = runtime_with(fixtures::claude_code_edits_and_plan());
+	let issues = runtime.a11y_audit();
+
+	assert!(runtime.find("search").is_some(), "the sidebar has no search field");
+
+	let reported: Vec<&A11yIssue> = issues.iter().filter(|issue| return about_the_search_field(issue)).collect();
 
 	assert!(reported.is_empty(), "the audit reports {reported:#?}");
 }
