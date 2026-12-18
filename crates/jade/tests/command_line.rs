@@ -1,5 +1,5 @@
-//! `jade serve`, `jade status` and `jade stop`, run as the real binary on a
-//! state directory of their own.
+//! `jade serve`, `jade status`, `jade stop` and `jade restart`, run as the
+//! real binary on a state directory of their own.
 
 use jade_client::Client;
 use jade_client::ClientConfiguration;
@@ -20,6 +20,7 @@ use jade_protocol::method::SessionCreateParameters;
 use jade_protocol::method::SessionPrompt;
 use jade_protocol::method::SessionPromptParameters;
 use rustix::process::Pid;
+use rustix::process::getpgid;
 use rustix::process::test_kill_process;
 use std::fs;
 use std::io::BufRead;
@@ -37,7 +38,9 @@ use std::time::Instant;
 use support::LIMIT;
 use support::RunningHost;
 use support::Sandbox;
+use support::run_within_limit;
 use support::text;
+use tokio::net::UnixStream;
 use tokio::runtime::Runtime;
 use tokio::time::timeout;
 
@@ -53,6 +56,37 @@ fn send_terminate_signal(host: &RunningHost) {
 	assert!(status.success(), "kill failed");
 }
 
+/// Runs `jade stop` when the test ends, also when it fails, for the host that
+/// `jade restart` started in the background.
+struct StopAtEnd<'a>(&'a Sandbox);
+
+impl Drop for StopAtEnd<'_> {
+	fn drop(&mut self) {
+		// Without a host, `jade stop` fails, which changes nothing here.
+		let _ = self.0.command("stop").output();
+	}
+}
+
+/// Writes the configuration file that the hosts of the sandbox read.
+fn write_configuration(sandbox: &Sandbox, text: &str) {
+	let configuration = sandbox.directory.path().join("configuration/jade");
+
+	fs::create_dir_all(&configuration).expect("the configuration folder");
+	fs::write(configuration.join("config.toml"), text).expect("the configuration file");
+}
+
+/// The process that listens on a socket.
+fn host_process(socket: &Path) -> Pid {
+	let runtime = Runtime::new().expect("a Tokio runtime");
+
+	return runtime.block_on(async {
+		let connection = UnixStream::connect(socket).await.expect("a host listens");
+		let credentials = connection.peer_cred().expect("the credentials of the host");
+
+		return credentials.pid().and_then(Pid::from_raw).expect("the process of the host");
+	});
+}
+
 /// Puts a fake `pi` first on the `PATH` of the agents that the hosts of the
 /// sandbox start, through the configuration file, and returns the file in
 /// which the agent writes its process identifier.
@@ -62,11 +96,9 @@ fn send_terminate_signal(host: &RunningHost) {
 /// its input, so only a signal ends it.
 fn install_fake_pi(sandbox: &Sandbox) -> PathBuf {
 	let programs = sandbox.directory.path().join("programs");
-	let configuration = sandbox.directory.path().join("configuration/jade");
 	let process_file = sandbox.directory.path().join("agent.process");
 
 	fs::create_dir_all(&programs).expect("the folder of the programs");
-	fs::create_dir_all(&configuration).expect("the configuration folder");
 
 	let program = programs.join("pi");
 	let script = format!(
@@ -79,8 +111,7 @@ fn install_fake_pi(sandbox: &Sandbox) -> PathBuf {
 
 	let path = format!("{}:/usr/bin:/bin", programs.display());
 
-	fs::write(configuration.join("config.toml"), format!("[environment.replace]\nPATH = \"{path}\"\n"))
-		.expect("the configuration file");
+	write_configuration(sandbox, &format!("[environment.replace]\nPATH = \"{path}\"\n"));
 
 	return process_file;
 }
@@ -419,9 +450,11 @@ fn command_line_stop_during_a_turn_ends_the_agent_and_interrupts_the_session() {
 
 	let session = runtime.block_on(async {
 		let client = Client::start(ClientConfiguration::in_state_directory(&sandbox.state()));
+
 		let session = timeout(LIMIT, start_a_turn(&client, &folder))
 			.await
 			.expect("the turn starts in time");
+
 		let turn = timeout(LIMIT, turn_of(&client, session.clone()))
 			.await
 			.expect("the snapshot comes in time");
@@ -454,14 +487,72 @@ fn command_line_stop_during_a_turn_ends_the_agent_and_interrupts_the_session() {
 #[test]
 fn command_line_configuration_that_is_not_valid_stops_the_host() {
 	let sandbox = Sandbox::new();
-	let configuration = sandbox.directory.path().join("configuration/jade");
 
-	fs::create_dir_all(&configuration).expect("the configuration folder");
-	fs::write(configuration.join("config.toml"), "unknown_key = 1\n").expect("the configuration file");
+	write_configuration(&sandbox, "unknown_key = 1\n");
 
 	let output = sandbox.run("serve");
 
 	assert!(!output.status.success(), "the host ran with a configuration that is not valid");
 	assert!(text(&output.stderr).contains("configuration"), "{}", text(&output.stderr));
 	assert!(!sandbox.socket().exists());
+}
+
+#[test]
+fn command_line_restart_replaces_a_running_host() {
+	let sandbox = Sandbox::new();
+	let _stop = StopAtEnd(&sandbox);
+	let mut old = sandbox.start_host();
+
+	let output = sandbox.run("restart");
+	let report = text(&output.stdout);
+
+	assert!(output.status.success(), "{}", text(&output.stderr));
+	assert!(report.contains(&format!("Stopped the host (process {})", old.child.id())), "{report}");
+	assert!(report.contains(concat!("Version: ", env!("CARGO_PKG_VERSION"))), "{report}");
+	assert!(wait_for_exit(&mut old).success(), "the old host exited with an error");
+
+	let status = sandbox.run("status");
+
+	assert!(status.status.success(), "{}", text(&status.stderr));
+
+	let new = host_process(&sandbox.socket());
+
+	assert_ne!(new.as_raw_pid().cast_unsigned(), old.child.id(), "the old host answers");
+	assert_eq!(getpgid(Some(new)).expect("the process group of the host"), new, "the host shares a process group");
+}
+
+#[test]
+fn command_line_restart_without_a_host_starts_one() {
+	let sandbox = Sandbox::new();
+	let _stop = StopAtEnd(&sandbox);
+
+	let output = sandbox.run("restart");
+
+	assert!(output.status.success(), "{}", text(&output.stderr));
+	assert!(!text(&output.stdout).contains("Stopped"), "{}", text(&output.stdout));
+
+	let status = sandbox.run("status");
+
+	assert!(status.status.success(), "{}", text(&status.stderr));
+}
+
+#[test]
+fn command_line_restart_reports_a_host_that_does_not_start() {
+	let sandbox = Sandbox::new();
+	let _stop = StopAtEnd(&sandbox);
+	let configuration = sandbox.directory.path().join("other.toml");
+
+	fs::write(&configuration, "unknown_key = 1\n").expect("the configuration file");
+
+	let mut command = sandbox.command("restart");
+
+	command.arg("--config").arg(&configuration);
+
+	let output = run_within_limit(command);
+	let message = text(&output.stderr);
+
+	assert_eq!(output.status.code(), Some(1), "{message}");
+	assert!(message.contains("did not start"), "{message}");
+	assert!(message.contains("unknown_key"), "{message}");
+	assert!(!sandbox.socket().exists(), "the socket file is there");
 }

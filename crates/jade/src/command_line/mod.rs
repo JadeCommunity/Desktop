@@ -12,6 +12,7 @@ use std::process::ExitCode;
 
 pub use self::error::CommandLineError;
 pub use self::error::HostError;
+pub use self::error::RestartError;
 pub use self::error::ServeError;
 pub use self::error::StatusError;
 pub use self::error::StopError;
@@ -20,6 +21,7 @@ pub use self::report::StatusReport;
 mod error;
 mod host;
 mod report;
+mod restart;
 mod serve;
 mod status;
 mod stop;
@@ -46,6 +48,9 @@ pub enum Command {
 
 	/// Stop the running host: its turns end as interrupted, and its agents end.
 	Stop(StateDirectoryArguments),
+
+	/// Stop the running host if one runs, and start another in the background.
+	Restart(ServeArguments),
 }
 
 /// Which state directory a command works on.
@@ -70,7 +75,8 @@ impl StateDirectoryArguments {
 	}
 }
 
-/// The arguments of `jade serve`.
+/// The arguments of `jade serve`, which `jade restart` passes on to the host
+/// it starts.
 #[derive(Debug, Args, Clone, Default, PartialEq, Eq)]
 pub struct ServeArguments {
 	/// Which state directory to run on.
@@ -119,6 +125,7 @@ impl CommandLine {
 			Command::Serve(arguments) => Ok(serve::serve(&arguments).await?),
 			Command::Status(arguments) => Ok(status::status(&arguments).await?),
 			Command::Stop(arguments) => Ok(stop::stop(&arguments).await?),
+			Command::Restart(arguments) => Ok(restart::restart(&arguments).await?),
 		};
 	}
 }

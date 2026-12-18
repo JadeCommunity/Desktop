@@ -1,3 +1,4 @@
+use jade_protocol::location::host_log_path_in;
 use std::fs::DirBuilder;
 use std::fs::File;
 use std::fs::OpenOptions;
@@ -11,11 +12,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::process::Stdio;
 
-/// The name of the file that holds what a host that the application started writes.
-pub const LOG_FILE_NAME: &str = "host.log";
-
-/// The folder of the logs in the state directory, where `jade-host` keeps its own logs.
-const LOGS_DIRECTORY: &str = "logs";
+pub use jade_protocol::location::LOG_FILE_NAME;
 
 /// The mode that the host gives the state directory, because the logs and the socket are private to the person.
 const DIRECTORY_MODE: u32 = 0o700;
@@ -28,7 +25,7 @@ const SHOWN_LINES: usize = 20;
 /// The path of the log file of the host whose state directory is `state_directory`.
 #[must_use]
 pub fn log_path(state_directory: &Path) -> PathBuf {
-	return state_directory.join(LOGS_DIRECTORY).join(LOG_FILE_NAME);
+	return host_log_path_in(state_directory);
 }
 
 /// The log file of one host that the application starts. The host's standard output and error go into it.

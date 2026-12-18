@@ -26,7 +26,7 @@ const STOP_LIMIT: Duration = Duration::from_secs(30);
 
 /// How long to wait before looking again for a host that is starting or
 /// stopping.
-const RETRY_INTERVAL: Duration = Duration::from_millis(50);
+pub(super) const RETRY_INTERVAL: Duration = Duration::from_millis(50);
 
 /// The host of a state directory, as a command finds it.
 pub(super) enum Host {
@@ -53,36 +53,43 @@ pub(super) async fn find(state_directory: &Path) -> Result<Host, HostError> {
 	let mut announced = false;
 
 	loop {
-		match UnixStream::connect(&socket).await {
-			Ok(connection) => {
-				let process = process_behind(&connection, &socket)?;
+		if let Some(connection) = connect(&socket).await? {
+			let process = process_behind(&connection, &socket)?;
 
-				return Ok(Host::Serving { connection, process });
-			}
-			Err(source) if matches!(source.kind(), ErrorKind::NotFound | ErrorKind::ConnectionRefused) => {
-				if !HostLock::is_held(state_directory)? {
-					return Ok(Host::Absent);
-				}
-
-				if !announced {
-					announced = true;
-					let _ = writeln!(
-						io::stderr().lock(),
-						"jade: the host for the state directory {} is starting; waiting for it",
-						state_directory.display()
-					);
-				}
-
-				sleep(RETRY_INTERVAL).await;
-			}
-			Err(source) => return Err(HostError::Connection { socket, source }),
+			return Ok(Host::Serving { connection, process });
 		}
+
+		if !HostLock::is_held(state_directory)? {
+			return Ok(Host::Absent);
+		}
+
+		if !announced {
+			announced = true;
+			let _ = writeln!(
+				io::stderr().lock(),
+				"jade: the host for the state directory {} is starting; waiting for it",
+				state_directory.display()
+			);
+		}
+
+		sleep(RETRY_INTERVAL).await;
 	}
 }
 
-/// Sends the host `SIGTERM`, which stops it as D-0042 says, and waits until
-/// it released the lock of the state directory. The host releases the lock
-/// last, after its agents ended and its socket file is gone.
+/// Connects to the socket. Returns `None` when there is no socket file, or
+/// nothing listens on it.
+pub(super) async fn connect(socket: &Path) -> Result<Option<UnixStream>, HostError> {
+	return match UnixStream::connect(socket).await {
+		Ok(connection) => Ok(Some(connection)),
+		Err(source) if matches!(source.kind(), ErrorKind::NotFound | ErrorKind::ConnectionRefused) => Ok(None),
+		Err(source) => Err(HostError::Connection { socket: socket.to_path_buf(), source }),
+	};
+}
+
+/// Sends the host `SIGTERM`, which stops it as D-0042 says, waits until it
+/// released the lock of the state directory, and says so on the standard
+/// output. The host releases the lock last, after its agents ended and its
+/// socket file is gone.
 ///
 /// This never sends `SIGKILL`: the agents run in process groups of their
 /// own, so they would outlive a host that was killed.
@@ -98,6 +105,9 @@ pub(super) async fn stop(state_directory: &Path, process: Pid) -> Result<(), Hos
 
 		sleep(RETRY_INTERVAL).await;
 	}
+
+	// The host stopped, which a failed write of this line does not change.
+	let _ = writeln!(io::stdout().lock(), "Stopped the host (process {process}).");
 
 	return Ok(());
 }
