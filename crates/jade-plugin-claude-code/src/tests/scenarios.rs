@@ -281,6 +281,51 @@ fn edits_become_diffs_and_the_tasks_become_a_plan() {
 }
 
 #[test]
+fn a_two_step_task_becomes_a_plan_with_both_steps() {
+	let steps = play("two-step-plan");
+
+	let plan = actions(&steps)
+		.into_iter()
+		.rev()
+		.find_map(|action| {
+			let Action::Emit(Update::SessionPlan(plan)) = action else {
+				return None;
+			};
+
+			return Some(plan);
+		})
+		.expect("the session reports a plan");
+
+	let entries: Vec<(&str, String)> = plan
+		.entries
+		.iter()
+		.map(|entry| return (entry.content.as_str(), entry.status.to_string()))
+		.collect();
+
+	assert_eq!(
+		entries,
+		[("Write the word one", "completed".to_owned()), ("Write the word two", "completed".to_owned())]
+	);
+}
+
+#[test]
+fn the_search_that_loads_the_task_tools_shows_no_tool_call() {
+	let steps = play("two-step-plan");
+
+	let search = steps
+		.iter()
+		.filter_map(|step| return step.event.pointer("/line/message/content/0"))
+		.find(|content| return content["name"] == "ToolSearch")
+		.and_then(|content| return content["id"].as_str())
+		.expect("Claude Code loads its task tools");
+
+	let shown = tool_call_statuses(&actions(&steps));
+
+	assert_ne!(shown, []);
+	assert!(shown.iter().all(|(identifier, _)| return identifier != search), "{shown:?}");
+}
+
+#[test]
 fn cancel_writes_the_interrupt_ends_the_turn_as_cancelled_and_drops_the_rest_of_the_turn() {
 	let steps = play("cancelled");
 

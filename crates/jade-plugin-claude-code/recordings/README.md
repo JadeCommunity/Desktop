@@ -1,6 +1,6 @@
 # Recordings of Claude Code
 
-Each file is a session of Claude Code 2.1.332 in stream-json (`claude -p --output-format stream-json --input-format stream-json`), recorded on 2026-12-17 with `--model haiku`, the cheapest model that Claude Code offers, and short prompts. `cancelled-while-asking.jsonl` and `cancelled-while-running.jsonl` are sessions of Claude Code 2.1.339, recorded the same way on 2026-12-18. The tests in `src/tests/` replay them through the driver and compare the actions it returns with the `actions` member of each line. The test in `crates/jade/src/default_plugins/claude_code.rs` replays them again through the built component and the plugin host.
+Each file is a session of Claude Code 2.1.332 in stream-json (`claude -p --output-format stream-json --input-format stream-json`), recorded on 2026-12-17 with `--model haiku`, the cheapest model that Claude Code offers, and short prompts. `cancelled-while-asking.jsonl`, `cancelled-while-running.jsonl` and `two-step-plan.jsonl` are sessions of Claude Code 2.1.339, recorded the same way on 2026-12-18. The tests in `src/tests/` replay them through the driver and compare the actions it returns with the `actions` member of each line. The test in `crates/jade/src/default_plugins/claude_code.rs` replays them again through the built component and the plugin host.
 
 | File | What it holds |
 |---|---|
@@ -15,14 +15,15 @@ Each file is a session of Claude Code 2.1.332 in stream-json (`claude -p --outpu
 | `not-signed-in.jsonl` | A configuration folder that is empty. Claude Code answers every prompt with `Not logged in`. |
 | `settings-and-title.jsonl` | A change of the permission mode, a change of the model, and a session renamed with `/rename`. |
 | `resumed.jsonl` | A session started with `--resume`. |
+| `two-step-plan.jsonl` | A task of two steps. Claude Code loads its task tools with `ToolSearch`, then adds both tasks with `TaskCreate` and marks each one in progress and then completed with `TaskUpdate`. The plan ends with both steps completed. |
 
 ## Format
 
-One event for each line. `start` starts the session, or resumes it when it holds the identifier of Claude Code's session, and `arguments` are the ones that the driver asks the host to start `claude` with. `line` is a line that Claude Code printed. `command` is what the person asked of the session, and `sent` is the frame that a working client wrote to Claude Code for it, as the recording harness wrote it. A test checks that the driver still writes exactly that. `actions` is what the driver returns for the event.
+One event for each line. `start` starts the session, or resumes it when it holds the identifier of Claude Code's session. `arguments` and `environment` are the arguments and the variables that the driver asks the host to start `claude` with. `line` is a line that Claude Code printed. `command` is what the person asked of the session, and `sent` is the frame that a working client wrote to Claude Code for it, as the recording harness wrote it. A test checks that the driver still writes exactly that. `actions` is what the driver returns for the event.
 
 ## How they were made
 
-A script started `claude` with the arguments that the driver returns, plus `--model haiku` and `--permission-mode default`, in an empty folder. It wrote the user messages and the control requests, answered each permission request as a person would, and logged both sides in order. `edits-and-plan.jsonl` also passes `--tools`, because this version of Claude Code has no `TodoWrite` and no `TaskCreate` in `-p` mode unless it is named. `not-signed-in.jsonl` runs with `CLAUDE_CONFIG_DIR` pointing at an empty folder.
+A script started `claude` with the arguments and the variables that the `start` event names, plus `--model haiku` and `--permission-mode default`, in an empty folder. It wrote the user messages and the control requests, answered each permission request as a person would, and logged both sides in order. The recordings made before the driver set `CLAUDE_CODE_ENABLE_TODO_TOOLS` ran without it, and `edits-and-plan.jsonl` passed `--tools` instead to get `TaskCreate` and `TaskUpdate`, which Claude Code leaves out in `-p` mode without one or the other. `not-signed-in.jsonl` runs with `CLAUDE_CONFIG_DIR` pointing at an empty folder.
 
 ## What was replaced
 
@@ -32,9 +33,9 @@ A script started `claude` with the arguments that the driver returns, plus `--mo
 - Costs above zero became `0.01`.
 - The `init` frame lost the lists of plugins, skills and agents, the list of MCP servers and the path of its socket. Its lists of slash commands hold only the built-in ones.
 - The answer to `initialize` lost `account`, `pid`, `agents`, the folder of output styles and the custom model of the owner's provider. It keeps three built-in commands, the models of Claude Code, and the permission mode.
-- In `cancelled-while-asking.jsonl` and `cancelled-while-running.jsonl`, the `init` frames also lost `served_by_anthropic`, which says who served the session, `memory_paths` and `written_at`. Their answers to `initialize` lost four custom models of the owner's provider.
+- In `cancelled-while-asking.jsonl`, `cancelled-while-running.jsonl` and `two-step-plan.jsonl`, the `init` frames also lost `served_by_anthropic`, which says who served the session, `memory_paths` and `written_at`. Their answers to `initialize` lost four custom models of the owner's provider.
 - In `cancelled-while-running.jsonl`, the `task_id` and `run_id` of the task that runs the command became `task_01` and `run_01`.
 
 ## Recording again
 
-Run `claude` in a folder of its own, never in a repository, with the arguments that the driver returns. Write the lines of both sides, replace what the list above names, mark the commands of the person, and run the tests with `JADE_BLESS_RECORDINGS=1` to write the `actions` members. Read them before you commit, because a driver that is wrong blesses its own mistakes. When you record an older version of Claude Code, lower `OLDEST_SUPPORTED_VERSION` in `src/detection.rs`.
+Run `claude` in a folder of its own, never in a repository, with the arguments and the variables that the driver returns. Write the lines of both sides, replace what the list above names, mark the commands of the person, and run the tests with `JADE_BLESS_RECORDINGS=1` to write the `actions` members. Read them before you commit, because a driver that is wrong blesses its own mistakes. When you record an older version of Claude Code, lower `OLDEST_SUPPORTED_VERSION` in `src/detection.rs`.

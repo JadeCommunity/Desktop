@@ -13,6 +13,7 @@ use crate::frame::ToolResult;
 use crate::frame::UserFrame;
 use crate::tool::EDIT_TOOL;
 use crate::tool::QUESTION_TOOL;
+use crate::tool::TOOL_SEARCH_TOOL;
 use crate::tool::WRITE_TOOL;
 use crate::tool::describe;
 use jade_protocol::ContentBlock;
@@ -171,7 +172,7 @@ impl Session {
 	/// A call of a tool. Claude Code runs it at once, unless it asks for
 	/// permission first.
 	fn on_tool_use(&mut self, identifier: String, name: String, input: Value) -> Vec<Action> {
-		if name == QUESTION_TOOL {
+		if name == QUESTION_TOOL || name == TOOL_SEARCH_TOOL {
 			return Vec::new();
 		}
 

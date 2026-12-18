@@ -7,6 +7,11 @@ use serde_json::Value;
 /// shows it as a question, so it has no tool call.
 pub const QUESTION_TOOL: &str = "AskUserQuestion";
 
+/// The tool through which Claude Code loads the schemas of deferred tools,
+/// such as its task tools, before it calls them. It does nothing that the
+/// person asked for, so it has no tool call.
+pub const TOOL_SEARCH_TOOL: &str = "ToolSearch";
+
 /// The tool that writes a whole file.
 pub const WRITE_TOOL: &str = "Write";
 
