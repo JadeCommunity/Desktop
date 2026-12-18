@@ -1,0 +1,33 @@
+//! The session store (D-0041): the index of the sessions of a profile, and a
+//! cache of each transcript with the log of its recent updates, in one SQLite
+//! database in the folder of the profile (D-0036).
+//!
+//! The agent's own history is the source of a transcript (D-0041), and
+//! reading it waits for a later milestone (D-0086). Until then the cache is
+//! the transcript of every session, and a client reads it without starting
+//! the agent.
+//!
+//! Every update of a session has a sequence number on the session's topic. A
+//! client that subscribes with the last number it saw gets the updates after
+//! it from the log, and a snapshot when it gives none or the log no longer
+//! reaches back to its number (D-0083). Streamed chunks stay in the log, and
+//! the cache merges them into their message.
+//!
+//! [`SessionIndex`] serves the topic `index`. [`SessionCache`] keeps one
+//! session, under the lock of its owner. [`SessionStore`] is the database.
+
+pub(crate) use self::cache::SessionCache;
+pub use self::database::DATABASE_FILE_NAME;
+pub use self::database::SessionStore;
+pub(crate) use self::database::StoredSession;
+pub use self::error::StoreError;
+pub(crate) use self::index::SessionIndex;
+
+mod cache;
+mod database;
+mod error;
+mod index;
+mod model;
+
+#[cfg(test)]
+mod tests;

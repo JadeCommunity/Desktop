@@ -1,7 +1,11 @@
 use super::identifier::now;
 use super::identifier::random_identifier;
+use crate::session_store::SessionCache;
+use crate::session_store::SessionIndex;
+use crate::session_store::SessionStore;
+use crate::session_store::StoredSession;
+use crate::socket::Snapshot;
 use crate::socket::Topic;
-use jade_protocol::ConfigurationOption;
 use jade_protocol::ConfigurationOptionControl;
 use jade_protocol::ConfigurationOptionIdentifier;
 use jade_protocol::ConfigurationOptionValue;
@@ -30,16 +34,19 @@ use jade_protocol::method::reason::ConfigurationOptionNotFound;
 use jade_protocol::method::reason::ConfigurationOptionValueInvalid;
 use std::path::Path;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
 use std::sync::PoisonError;
+use std::sync::Weak;
 
 /// What the host knows about one session, and the topic that tells its
 /// subscribers. The task of the session's agent changes it, and the methods
 /// read it.
 ///
-/// Every change publishes its update under the lock, so that the updates on
-/// the topic come in the order of the changes.
+/// Every change goes through the session's cache under the lock, so that the
+/// updates on the topic come in the order of the changes, and a snapshot
+/// matches its sequence number.
 pub(super) struct SessionRecord {
 	identifier: SessionIdentifier,
 	plugin: String,
@@ -53,31 +60,53 @@ pub(super) struct SessionRecord {
 }
 
 struct RecordState {
-	details: Session,
-	turn: TurnState,
-	configuration_options: Vec<ConfigurationOption>,
-	permission_requests: Vec<PermissionRequest>,
-	questions: Vec<Question>,
+	cache: SessionCache,
+
+	/// The person settled the session while a turn ran, so it settles when the
+	/// turn ends.
+	settle_after_turn: bool,
+}
+
+/// Where the records of a host keep their sessions (T-0011).
+pub(super) struct Storage {
+	pub store: Arc<SessionStore>,
+	pub index: Arc<SessionIndex>,
 }
 
 impl SessionRecord {
-	pub(super) fn new(details: Session, plugin: String, folder: PathBuf) -> Self {
-		let state = RecordState {
-			details,
-			turn: TurnState::Idle,
-			configuration_options: Vec::new(),
-			permission_requests: Vec::new(),
-			questions: Vec::new(),
-		};
+	/// A session that enters the index now, with an empty transcript.
+	pub(super) fn create(details: Session, plugin: String, folder: PathBuf, storage: &Storage) -> Arc<Self> {
+		return Arc::new_cyclic(|record| {
+			let topic = session_topic(record, 0, storage);
 
-		return Self {
-			identifier: state.details.identifier.clone(),
-			plugin,
-			folder,
-			topic: Topic::new(),
-			state: Mutex::new(state),
-			starting: tokio::sync::Mutex::new(()),
-		};
+			let cache = SessionCache::create(
+				details,
+				&plugin,
+				&folder,
+				topic.clone(),
+				Arc::clone(&storage.store),
+				Arc::clone(&storage.index),
+			);
+
+			return Self::from_cache(cache, plugin, folder, topic);
+		});
+	}
+
+	/// A session that the store kept. Its topic goes on from its newest
+	/// sequence number, and its transcript loads when something needs it.
+	pub(super) fn restore(stored: StoredSession, storage: &Storage) -> Arc<Self> {
+		return Arc::new_cyclic(|record| {
+			let topic = session_topic(record, stored.sequence, storage);
+
+			let cache = SessionCache::restore(
+				stored.details,
+				topic.clone(),
+				Arc::clone(&storage.store),
+				Arc::clone(&storage.index),
+			);
+
+			return Self::from_cache(cache, stored.plugin, stored.folder, topic);
+		});
 	}
 
 	pub(super) const fn identifier(&self) -> &SessionIdentifier {
@@ -101,36 +130,42 @@ impl SessionRecord {
 
 	/// The session as the index has it.
 	pub(super) fn details(&self) -> Session {
-		return self.lock().details.clone();
+		return self.lock().cache.details().clone();
 	}
 
 	pub(super) fn turn(&self) -> TurnState {
-		return self.lock().turn.clone();
+		return self.lock().cache.content().turn().state.clone();
 	}
 
-	/// Keeps what the host needs from an update of the driver, then publishes it.
+	/// The whole state of the session, with the sequence number of the newest
+	/// update that it reflects.
+	pub(super) fn snapshot(&self) -> Snapshot {
+		return self.lock().cache.snapshot();
+	}
+
+	/// Keeps what the host needs from an update of the driver, then publishes
+	/// it.
+	///
+	/// From the details, the host takes the agent's session and the title. The
+	/// state of the session, its error and whether it waits for the person are
+	/// the host's own.
 	pub(super) fn apply_driver_update(&self, update: &Update) {
 		let mut state = self.lock();
 
 		match update {
 			Update::SessionDetails(details) => {
-				if let Some(agent_session) = &details.agent_session {
-					state.details.agent_session = Some(agent_session.clone());
-				}
+				let update = SessionDetailsUpdate {
+					agent_session: details.agent_session.clone(),
+					title: details.title.clone(),
+					updated_at: Some(details.updated_at.unwrap_or_else(now)),
+					..self.empty_details()
+				};
 
-				if let Some(title) = &details.title {
-					state.details.title = Some(title.clone());
-				}
-
-				state.details.updated_at = details.updated_at.unwrap_or_else(now);
+				state.cache.publish(&Update::SessionDetails(update));
 			}
-			Update::SessionConfigurationOptions(options) => {
-				state.configuration_options.clone_from(&options.configuration_options);
-			}
-			_ => {}
+			_ => state.cache.publish(update),
 		}
 
-		self.publish(update);
 		drop(state);
 	}
 
@@ -149,61 +184,76 @@ impl SessionRecord {
 			})
 			.collect();
 
-		let state = self.lock();
-
-		self.publish(&Update::SessionMessage(MessageUpdate {
+		self.lock().cache.publish(&Update::SessionMessage(MessageUpdate {
 			session: self.identifier.clone(),
 			message: message.clone(),
 			role: MessageRole::User,
 			content: Some(content),
 		}));
 
-		drop(state);
-
 		return message;
 	}
 
-	/// A turn starts.
+	/// A turn starts. A settled session becomes active again.
 	pub(super) fn start_turn(&self) {
 		let mut state = self.lock();
 
-		state.turn = TurnState::Running;
-		self.publish_turn(&state, None);
+		state.settle_after_turn = false;
+
+		self.publish_turn(&mut state, TurnState::Running, None);
 		self.change_state(&mut state, SessionState::Working);
 		drop(state);
 	}
 
 	/// The turn ends, with the reason the agent or the host gave. The
-	/// requests to the person that still wait can no longer be answered.
+	/// requests to the person that still wait can no longer be answered. A
+	/// session that the person settled during the turn settles now.
 	pub(super) fn end_turn(&self, reason: Option<StopReason>) {
 		let mut state = self.lock();
 
 		self.cancel_requests(&mut state);
+		self.publish_turn(&mut state, TurnState::Idle, reason);
 
-		state.turn = TurnState::Idle;
-		self.publish_turn(&state, reason);
-		self.change_state(&mut state, SessionState::Active);
+		let session_state = state_after_turn(std::mem::take(&mut state.settle_after_turn));
+
+		self.change_state(&mut state, session_state);
+		drop(state);
+	}
+
+	/// Marks the session as settled in the index (D-0069), at once when no
+	/// turn runs, and when the turn ends otherwise.
+	pub(super) fn settle(&self) {
+		let mut state = self.lock();
+
+		if state.cache.content().turn().state != TurnState::Idle {
+			state.settle_after_turn = true;
+
+			return;
+		}
+
+		if state.cache.details().state != SessionState::Settled {
+			self.change_state(&mut state, SessionState::Settled);
+		}
+
 		drop(state);
 	}
 
 	/// The driver asks the person for permission. A running turn waits for the
 	/// answer.
-	pub(super) fn ask_permission(&self, request: PermissionRequest) {
+	pub(super) fn ask_permission(&self, request: &PermissionRequest) {
 		let mut state = self.lock();
 
-		self.publish(&permission_update(&self.identifier, &request));
-		state.permission_requests.push(request);
+		state.cache.publish(&permission_update(&self.identifier, request));
 		self.wait_for_person(&mut state);
 		drop(state);
 	}
 
 	/// The driver asks the person a question. A running turn waits for the
 	/// answer.
-	pub(super) fn ask_question(&self, question: Question) {
+	pub(super) fn ask_question(&self, question: &Question) {
 		let mut state = self.lock();
 
-		self.publish(&question_update(&self.identifier, &question));
-		state.questions.push(question);
+		state.cache.publish(&question_update(&self.identifier, question));
 		self.wait_for_person(&mut state);
 		drop(state);
 	}
@@ -213,16 +263,13 @@ impl SessionRecord {
 	pub(super) fn set_error(&self, error: Option<SessionError>) {
 		let mut state = self.lock();
 
-		if state.details.error == error {
+		if state.cache.details().error == error {
 			return;
 		}
 
-		state.details.error.clone_from(&error);
-		state.details.updated_at = now();
-
-		self.publish(&Update::SessionDetails(SessionDetailsUpdate {
+		state.cache.publish(&Update::SessionDetails(SessionDetailsUpdate {
 			error: Some(error),
-			updated_at: Some(state.details.updated_at),
+			updated_at: Some(now()),
 			..self.empty_details()
 		}));
 
@@ -236,9 +283,12 @@ impl SessionRecord {
 		option: &ConfigurationOptionIdentifier,
 		value: &ConfigurationOptionValue,
 	) -> Result<(), SessionSetConfigurationOptionError> {
-		let state = self.lock();
+		let mut state = self.lock();
 
 		let Some(found) = state
+			.cache
+			.content()
+			.extras()
 			.configuration_options
 			.iter()
 			.find(|known| return known.identifier == *option)
@@ -265,60 +315,66 @@ impl SessionRecord {
 		return Ok(());
 	}
 
+	fn from_cache(cache: SessionCache, plugin: String, folder: PathBuf, topic: Topic) -> Self {
+		return Self {
+			identifier: cache.details().identifier.clone(),
+			plugin,
+			folder,
+			topic,
+			state: Mutex::new(RecordState { cache, settle_after_turn: false }),
+			starting: tokio::sync::Mutex::new(()),
+		};
+	}
+
 	fn wait_for_person(&self, state: &mut RecordState) {
-		if state.turn == TurnState::Running {
-			state.turn = TurnState::WaitingForAnswer;
-			self.publish_turn(state, None);
+		if state.cache.content().turn().state == TurnState::Running {
+			self.publish_turn(state, TurnState::WaitingForAnswer, None);
 		}
 
-		if !state.details.waiting_for_person {
-			state.details.waiting_for_person = true;
-			state.details.updated_at = now();
-
-			self.publish(&Update::SessionDetails(SessionDetailsUpdate {
+		if !state.cache.details().waiting_for_person {
+			state.cache.publish(&Update::SessionDetails(SessionDetailsUpdate {
 				waiting_for_person: Some(true),
-				updated_at: Some(state.details.updated_at),
+				updated_at: Some(now()),
 				..self.empty_details()
 			}));
 		}
 	}
 
 	fn cancel_requests(&self, state: &mut RecordState) {
-		for mut request in state.permission_requests.drain(..) {
+		let content = state.cache.content();
+		let requests = content.permission_requests().to_vec();
+		let questions = content.questions().to_vec();
+
+		for mut request in requests {
 			request.status = PermissionRequestStatus::Cancelled;
-			self.publish(&permission_update(&self.identifier, &request));
+			state.cache.publish(&permission_update(&self.identifier, &request));
 		}
 
-		for mut question in state.questions.drain(..) {
+		for mut question in questions {
 			question.status = QuestionStatus::Cancelled;
-			self.publish(&question_update(&self.identifier, &question));
+			state.cache.publish(&question_update(&self.identifier, &question));
 		}
 
-		if state.details.waiting_for_person {
-			state.details.waiting_for_person = false;
-
-			self.publish(&Update::SessionDetails(SessionDetailsUpdate {
+		if state.cache.details().waiting_for_person {
+			state.cache.publish(&Update::SessionDetails(SessionDetailsUpdate {
 				waiting_for_person: Some(false),
 				..self.empty_details()
 			}));
 		}
 	}
 
-	fn publish_turn(&self, state: &RecordState, reason: Option<StopReason>) {
-		self.publish(&Update::SessionTurn(TurnUpdate {
+	fn publish_turn(&self, state: &mut RecordState, turn: TurnState, reason: Option<StopReason>) {
+		state.cache.publish(&Update::SessionTurn(TurnUpdate {
 			session: self.identifier.clone(),
-			state: state.turn.clone(),
+			state: turn,
 			stop_reason: reason,
 		}));
 	}
 
 	fn change_state(&self, state: &mut RecordState, session_state: SessionState) {
-		state.details.state = session_state.clone();
-		state.details.updated_at = now();
-
-		self.publish(&Update::SessionDetails(SessionDetailsUpdate {
+		state.cache.publish(&Update::SessionDetails(SessionDetailsUpdate {
 			state: Some(session_state),
-			updated_at: Some(state.details.updated_at),
+			updated_at: Some(now()),
 			..self.empty_details()
 		}));
 	}
@@ -335,19 +391,30 @@ impl SessionRecord {
 		};
 	}
 
-	fn publish(&self, update: &Update) {
-		// The updates of the session model hold strings, numbers, lists and
-		// objects with string keys, which serde_json always encodes.
-		let payload = serde_json::to_value(update).expect("an update of the session model encodes as JSON");
-
-		self.topic.publish(payload);
-	}
-
 	fn lock(&self) -> MutexGuard<'_, RecordState> {
-		// Each change under the lock is a few assignments and publications, so
-		// a panic leaves the state usable.
+		// Each change under the lock is a few publications through the cache,
+		// so a panic leaves the state usable.
 		return self.state.lock().unwrap_or_else(PoisonError::into_inner);
 	}
+}
+
+/// The state of a session whose turn ended: settled when the person settled it
+/// during the turn, and active otherwise.
+const fn state_after_turn(settles: bool) -> SessionState {
+	if settles {
+		return SessionState::Settled;
+	}
+
+	return SessionState::Active;
+}
+
+/// The topic of a session, whose snapshots `record` takes.
+fn session_topic(record: &Weak<SessionRecord>, latest: u64, storage: &Storage) -> Topic {
+	let record = record.clone();
+
+	return Topic::with_snapshots(storage.store.retention(), latest, move || {
+		return record.upgrade().map(|record| return record.snapshot());
+	});
 }
 
 fn permission_update(session: &SessionIdentifier, request: &PermissionRequest) -> Update {

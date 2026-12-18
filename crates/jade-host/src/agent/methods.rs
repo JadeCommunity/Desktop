@@ -2,6 +2,7 @@ use super::sessions::Sessions;
 use crate::socket::MethodFuture;
 use crate::socket::Router;
 use jade_protocol::ErrorObject;
+use jade_protocol::INDEX_TOPIC;
 use jade_protocol::SESSION_TOPIC_PREFIX;
 use jade_protocol::SessionCreateParameters;
 use jade_protocol::SessionIdentifier;
@@ -9,33 +10,44 @@ use jade_protocol::SessionParameters;
 use jade_protocol::SessionPromptParameters;
 use jade_protocol::SessionSetConfigurationOptionParameters;
 use jade_protocol::error_code;
+use jade_protocol::method::Empty;
 use jade_protocol::method::Method;
 use jade_protocol::method::MethodError;
+use jade_protocol::method::NoError;
 use jade_protocol::method::SessionCancel;
 use jade_protocol::method::SessionClose;
 use jade_protocol::method::SessionCreate;
+use jade_protocol::method::SessionDelete;
+use jade_protocol::method::SessionList;
 use jade_protocol::method::SessionOpen;
 use jade_protocol::method::SessionPrompt;
 use jade_protocol::method::SessionSetConfigurationOption;
+use jade_protocol::method::SessionSettle;
 use serde_json::Value;
 use std::future::Future;
 
-/// Adds the methods that run sessions to `router`, and the topic of each
-/// session.
+/// Adds the methods that run sessions to `router`, the topic of each session
+/// and the topic of the index.
 ///
-/// The methods are `session/create`, `session/open`, `session/close`,
-/// `session/prompt`, `session/cancel` and `session/set_config_option`. The
-/// topic of a session is `session/<identifier>`.
+/// The methods are `session/list`, `session/create`, `session/open`,
+/// `session/close`, `session/prompt`, `session/cancel`,
+/// `session/set_config_option`, `session/settle` and `session/delete`. The
+/// topic of a session is `session/<identifier>`, and the topic of the index is
+/// `index`.
 #[must_use]
 pub fn add_session_methods(router: Router, sessions: &Sessions) -> Router {
 	let topics = sessions.clone();
+
+	let router = add::<SessionList, _, _>(router, sessions, |sessions, _: Empty| {
+		return async move { return Ok::<_, NoError>(sessions.list()) };
+	});
 
 	let router = add::<SessionCreate, _, _>(router, sessions, |sessions, parameters: SessionCreateParameters| {
 		return async move { return sessions.create(&parameters).await };
 	});
 
 	let router = add::<SessionOpen, _, _>(router, sessions, |sessions, parameters: SessionParameters| {
-		return async move { return sessions.open(&parameters.session).await };
+		return async move { return sessions.open(&parameters.session) };
 	});
 
 	let router = add::<SessionClose, _, _>(router, sessions, |sessions, parameters: SessionParameters| {
@@ -58,9 +70,19 @@ pub fn add_session_methods(router: Router, sessions: &Sessions) -> Router {
 		},
 	);
 
-	return router.topic_family(SESSION_TOPIC_PREFIX, move |identifier| {
-		return topics.topic(&SessionIdentifier::new(identifier));
+	let router = add::<SessionSettle, _, _>(router, sessions, |sessions, parameters: SessionParameters| {
+		return async move { return sessions.settle(&parameters.session) };
 	});
+
+	let router = add::<SessionDelete, _, _>(router, sessions, |sessions, parameters: SessionParameters| {
+		return async move { return sessions.delete(&parameters.session) };
+	});
+
+	return router
+		.topic(INDEX_TOPIC, sessions.index_topic())
+		.topic_family(SESSION_TOPIC_PREFIX, move |identifier| {
+			return topics.topic(&SessionIdentifier::new(identifier));
+		});
 }
 
 /// Adds the method `M`, which `call` runs with the decoded parameters. A

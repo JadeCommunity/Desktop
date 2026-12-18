@@ -1,0 +1,420 @@
+use jade_protocol::ConfigurationOption;
+use jade_protocol::ContentBlock;
+use jade_protocol::Diff;
+use jade_protocol::DiffIdentifier;
+use jade_protocol::DiffUpdate;
+use jade_protocol::MessageChunk;
+use jade_protocol::MessageIdentifier;
+use jade_protocol::MessageUpdate;
+use jade_protocol::PermissionRequest;
+use jade_protocol::PermissionRequestStatus;
+use jade_protocol::PermissionRequestUpdate;
+use jade_protocol::Plan;
+use jade_protocol::Question;
+use jade_protocol::QuestionStatus;
+use jade_protocol::QuestionUpdate;
+use jade_protocol::Session;
+use jade_protocol::SessionDetailsUpdate;
+use jade_protocol::SessionSnapshot;
+use jade_protocol::SlashCommand;
+use jade_protocol::StopReason;
+use jade_protocol::ToolCall;
+use jade_protocol::ToolCallCategory;
+use jade_protocol::ToolCallIdentifier;
+use jade_protocol::ToolCallStatus;
+use jade_protocol::ToolCallUpdate;
+use jade_protocol::TranscriptEntry;
+use jade_protocol::TranscriptMessage;
+use jade_protocol::Turn;
+use jade_protocol::TurnState;
+use jade_protocol::Update;
+use jade_protocol::Usage;
+use serde::Deserialize;
+use serde::Serialize;
+use std::collections::HashMap;
+
+/// The parts of a session that an update replaces whole, which the store
+/// keeps together.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Extras {
+	pub plan: Plan,
+	pub configuration_options: Vec<ConfigurationOption>,
+	pub slash_commands: Vec<SlashCommand>,
+	pub usage: Usage,
+
+	/// The turn, so that a session shows how its last turn ended after the
+	/// host restarted.
+	pub turn: Turn,
+}
+
+/// What an update changed in what the host keeps of a session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+	/// The fields of the session that the index has.
+	Details,
+
+	/// The entry of the transcript at this position.
+	Entry(usize),
+
+	/// The plan, the configuration options, the slash commands, the usage or
+	/// the turn.
+	Extras,
+
+	/// What lasts only while the agent runs: the permission requests and
+	/// questions that wait.
+	Live,
+
+	/// Nothing, as for an update of another topic or of a kind that this host
+	/// does not know.
+	Nothing,
+}
+
+/// What identifies an entry of the transcript.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+enum EntryKey {
+	Message(MessageIdentifier),
+	ToolCall(ToolCallIdentifier),
+	Diff(DiffIdentifier),
+}
+
+impl EntryKey {
+	fn of(entry: &TranscriptEntry) -> Option<Self> {
+		return match entry {
+			TranscriptEntry::Message(message) => Some(Self::Message(message.identifier.clone())),
+			TranscriptEntry::ToolCall(tool_call) => Some(Self::ToolCall(tool_call.identifier.clone())),
+			TranscriptEntry::Diff(diff) => Some(Self::Diff(diff.identifier.clone())),
+			TranscriptEntry::Unknown(_) => None,
+		};
+	}
+}
+
+/// A session's state besides its details, in the host's session model
+/// (D-0040): the transcript, the parts that an update replaces whole, and what
+/// waits for the person. The updates of the session's topic build it,
+/// as they build a client's copy.
+#[derive(Debug, Clone, Default)]
+pub struct SessionContent {
+	transcript: Vec<TranscriptEntry>,
+	positions: HashMap<EntryKey, usize>,
+	extras: Extras,
+	permission_requests: Vec<PermissionRequest>,
+	questions: Vec<Question>,
+}
+
+impl SessionContent {
+	/// The content that the store kept: a transcript and its extras, with
+	/// nothing that waits.
+	pub fn new(transcript: Vec<TranscriptEntry>, extras: Extras) -> Self {
+		let positions = transcript
+			.iter()
+			.enumerate()
+			.filter_map(|(position, entry)| return Some((EntryKey::of(entry)?, position)))
+			.collect();
+
+		return Self { transcript, positions, extras, ..Self::default() };
+	}
+
+	/// The entry of the transcript at `position`.
+	pub fn entry(&self, position: usize) -> Option<&TranscriptEntry> {
+		return self.transcript.get(position);
+	}
+
+	pub const fn extras(&self) -> &Extras {
+		return &self.extras;
+	}
+
+	pub const fn turn(&self) -> &Turn {
+		return &self.extras.turn;
+	}
+
+	/// The permission requests that wait for an answer.
+	pub fn permission_requests(&self) -> &[PermissionRequest] {
+		return &self.permission_requests;
+	}
+
+	/// The questions that wait for an answer.
+	pub fn questions(&self) -> &[Question] {
+		return &self.questions;
+	}
+
+	/// The snapshot of the session, with `details` as the index has them.
+	pub fn snapshot(&self, details: Session) -> SessionSnapshot {
+		return SessionSnapshot {
+			details,
+			transcript: self.transcript.clone(),
+			plan: self.extras.plan.clone(),
+			configuration_options: self.extras.configuration_options.clone(),
+			slash_commands: self.extras.slash_commands.clone(),
+			usage: self.extras.usage.clone(),
+			turn: self.extras.turn.clone(),
+			permission_requests: self.permission_requests.clone(),
+			questions: self.questions.clone(),
+		};
+	}
+
+	/// Ends what the agent left running when the host stopped without ending
+	/// it, as after a crash: the turn ends as interrupted by the host (D-0042),
+	/// and nobody can answer what waited any more. Returns whether the turn
+	/// changed.
+	pub fn interrupt(&mut self) -> bool {
+		self.permission_requests.clear();
+		self.questions.clear();
+
+		if self.extras.turn.state == TurnState::Idle {
+			return false;
+		}
+
+		self.extras.turn = Turn { state: TurnState::Idle, stop_reason: Some(StopReason::HostStopped) };
+
+		return true;
+	}
+
+	/// Applies an update of the session's topic, except one of its details,
+	/// which [`apply_details`] applies.
+	pub fn apply(&mut self, update: &Update) -> Change {
+		return match update {
+			Update::SessionMessage(message) => self.upsert_message(message),
+			Update::SessionMessageChunk(chunk) => self.append_chunk(chunk),
+			Update::SessionToolCall(tool_call) => self.upsert_tool_call(tool_call),
+			Update::SessionDiff(diff) => self.upsert_diff(diff),
+			Update::SessionPlan(plan) => {
+				self.extras.plan.entries.clone_from(&plan.entries);
+
+				Change::Extras
+			}
+			Update::SessionConfigurationOptions(options) => {
+				self.extras.configuration_options.clone_from(&options.configuration_options);
+
+				Change::Extras
+			}
+			Update::SessionSlashCommands(commands) => {
+				self.extras.slash_commands.clone_from(&commands.slash_commands);
+
+				Change::Extras
+			}
+			Update::SessionUsage(usage) => {
+				self.extras.usage = usage.usage.clone();
+
+				Change::Extras
+			}
+			Update::SessionTurn(turn) => {
+				self.extras.turn = Turn { state: turn.state.clone(), stop_reason: turn.stop_reason.clone() };
+
+				Change::Extras
+			}
+			Update::SessionPermissionRequest(request) => {
+				self.change_permission_request(request);
+
+				Change::Live
+			}
+			Update::SessionQuestion(question) => {
+				self.change_question(question);
+
+				Change::Live
+			}
+			// The host takes snapshots itself and never publishes one as an
+			// update of the log, and the details are not content.
+			_ => Change::Nothing,
+		};
+	}
+
+	fn upsert_message(&mut self, update: &MessageUpdate) -> Change {
+		let key = EntryKey::Message(update.message.clone());
+
+		if let Some(position) = self.positions.get(&key).copied() {
+			if let Some(TranscriptEntry::Message(message)) = self.transcript.get_mut(position) {
+				message.role = update.role.clone();
+
+				if let Some(content) = &update.content {
+					message.content.clone_from(content);
+				}
+			}
+
+			return Change::Entry(position);
+		}
+
+		let message = TranscriptMessage {
+			identifier: update.message.clone(),
+			role: update.role.clone(),
+			content: update.content.clone().unwrap_or_default(),
+		};
+
+		return self.push(key, TranscriptEntry::Message(message));
+	}
+
+	fn append_chunk(&mut self, chunk: &MessageChunk) -> Change {
+		let key = EntryKey::Message(chunk.message.clone());
+
+		if let Some(position) = self.positions.get(&key).copied() {
+			if let Some(TranscriptEntry::Message(message)) = self.transcript.get_mut(position) {
+				append_block(&mut message.content, &chunk.content);
+			}
+
+			return Change::Entry(position);
+		}
+
+		let message = TranscriptMessage {
+			identifier: chunk.message.clone(),
+			role: chunk.role.clone(),
+			content: vec![chunk.content.clone()],
+		};
+
+		return self.push(key, TranscriptEntry::Message(message));
+	}
+
+	fn upsert_tool_call(&mut self, update: &ToolCallUpdate) -> Change {
+		let key = EntryKey::ToolCall(update.tool_call.clone());
+
+		if let Some(position) = self.positions.get(&key).copied() {
+			if let Some(TranscriptEntry::ToolCall(tool_call)) = self.transcript.get_mut(position) {
+				change_tool_call(tool_call, update);
+			}
+
+			return Change::Entry(position);
+		}
+
+		let mut tool_call = ToolCall {
+			identifier: update.tool_call.clone(),
+			title: String::new(),
+			category: ToolCallCategory::Other,
+			status: ToolCallStatus::Pending,
+			content: Vec::new(),
+			locations: Vec::new(),
+		};
+
+		change_tool_call(&mut tool_call, update);
+
+		return self.push(key, TranscriptEntry::ToolCall(tool_call));
+	}
+
+	fn upsert_diff(&mut self, update: &DiffUpdate) -> Change {
+		let key = EntryKey::Diff(update.diff.clone());
+
+		let diff = Diff {
+			identifier: update.diff.clone(),
+			tool_call: update.tool_call.clone(),
+			path: update.path.clone(),
+			old_text: update.old_text.clone(),
+			new_text: update.new_text.clone(),
+		};
+
+		if let Some(position) = self.positions.get(&key).copied() {
+			if let Some(entry) = self.transcript.get_mut(position) {
+				*entry = TranscriptEntry::Diff(diff);
+			}
+
+			return Change::Entry(position);
+		}
+
+		return self.push(key, TranscriptEntry::Diff(diff));
+	}
+
+	fn push(&mut self, key: EntryKey, entry: TranscriptEntry) -> Change {
+		let position = self.transcript.len();
+
+		self.transcript.push(entry);
+		self.positions.insert(key, position);
+
+		return Change::Entry(position);
+	}
+
+	/// Keeps a request that waits, and drops one that no longer does.
+	fn change_permission_request(&mut self, update: &PermissionRequestUpdate) {
+		self.permission_requests
+			.retain(|request| return request.identifier != update.request);
+
+		if update.status == PermissionRequestStatus::Pending {
+			self.permission_requests.push(PermissionRequest {
+				identifier: update.request.clone(),
+				tool_call: update.tool_call.clone(),
+				title: update.title.clone(),
+				options: update.options.clone(),
+				status: update.status.clone(),
+				selected_option: update.selected_option.clone(),
+			});
+		}
+	}
+
+	/// Keeps a question that waits, and drops one that no longer does.
+	fn change_question(&mut self, update: &QuestionUpdate) {
+		self.questions.retain(|question| return question.identifier != update.question);
+
+		if update.status == QuestionStatus::Pending {
+			self.questions.push(Question {
+				identifier: update.question.clone(),
+				title: update.title.clone(),
+				detail: update.detail.clone(),
+				input: update.input.clone(),
+				status: update.status.clone(),
+				answer: update.answer.clone(),
+			});
+		}
+	}
+}
+
+/// Applies an update of the details of a session. A field left out stays.
+pub fn apply_details(details: &mut Session, update: &SessionDetailsUpdate) {
+	if let Some(agent_session) = &update.agent_session {
+		details.agent_session = Some(agent_session.clone());
+	}
+
+	if let Some(title) = &update.title {
+		details.title = Some(title.clone());
+	}
+
+	if let Some(state) = &update.state {
+		details.state = state.clone();
+	}
+
+	if let Some(waiting_for_person) = update.waiting_for_person {
+		details.waiting_for_person = waiting_for_person;
+	}
+
+	if let Some(error) = &update.error {
+		details.error.clone_from(error);
+	}
+
+	if let Some(updated_at) = update.updated_at {
+		details.updated_at = updated_at;
+	}
+}
+
+/// The JSON of an update of the session model.
+pub fn encode(update: &Update) -> serde_json::Value {
+	// The updates of the session model hold strings, numbers, lists and
+	// objects with string keys, which serde_json always encodes.
+	return serde_json::to_value(update).expect("an update of the session model encodes as JSON");
+}
+
+/// Appends a streamed block to the content of a message, as
+/// [`MessageChunk`] says: text joins text, and thinking joins thinking.
+fn append_block(content: &mut Vec<ContentBlock>, block: &ContentBlock) {
+	match (content.last_mut(), block) {
+		(Some(ContentBlock::Text(last)), ContentBlock::Text(piece))
+		| (Some(ContentBlock::Thinking(last)), ContentBlock::Thinking(piece)) => last.text.push_str(&piece.text),
+		_ => content.push(block.clone()),
+	}
+}
+
+fn change_tool_call(tool_call: &mut ToolCall, update: &ToolCallUpdate) {
+	if let Some(title) = &update.title {
+		tool_call.title.clone_from(title);
+	}
+
+	if let Some(category) = &update.category {
+		tool_call.category = category.clone();
+	}
+
+	if let Some(status) = &update.status {
+		tool_call.status = status.clone();
+	}
+
+	if let Some(content) = &update.content {
+		tool_call.content.clone_from(content);
+	}
+
+	if let Some(locations) = &update.locations {
+		tool_call.locations.clone_from(locations);
+	}
+}

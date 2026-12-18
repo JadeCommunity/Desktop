@@ -1,5 +1,6 @@
 use jade_host::configuration::ConfigurationError;
 use jade_host::plugin::PluginHostError;
+use jade_host::session_store::StoreError;
 use jade_host::socket::SocketError;
 use jade_host::state::StateError;
 use jade_protocol::ErrorObject;
@@ -39,6 +40,9 @@ pub enum ServeError {
 
 	#[error("the plugins: {0}")]
 	Plugins(#[from] PluginHostError),
+
+	#[error("the sessions: {0}")]
+	Sessions(#[from] StoreError),
 
 	#[error("cannot load the plugins: {0}")]
 	Start(#[from] tokio::task::JoinError),

@@ -8,9 +8,9 @@
 //! time limit. So the driver gets the lines of a session in order, and never
 //! two calls at once (D-0055).
 //!
-//! [`Sessions`] keeps the sessions of the host in memory, and
-//! [`add_session_methods`] serves them on the socket. Storing them comes with
-//! T-0011, and projects with T-0024.
+//! [`Sessions`] keeps the sessions of the host, with the session store
+//! (T-0011), and [`add_session_methods`] serves them on the socket. Projects
+//! come with T-0024.
 
 pub use self::methods::add_session_methods;
 pub use self::options::SessionOptions;
@@ -30,4 +30,4 @@ mod sessions;
 mod standard_error;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

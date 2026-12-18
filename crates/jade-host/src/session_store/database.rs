@@ -1,0 +1,474 @@
+use super::error::StoreError;
+use super::model::Extras;
+use crate::socket::DEFAULT_RETENTION;
+use jade_protocol::AgentIdentifier;
+use jade_protocol::AgentSessionIdentifier;
+use jade_protocol::ProjectIdentifier;
+use jade_protocol::Session;
+use jade_protocol::SessionIdentifier;
+use jade_protocol::SessionState;
+use jade_protocol::Timestamp;
+use jade_protocol::TranscriptEntry;
+use jade_protocol::Update;
+use rusqlite::Connection;
+use rusqlite::OptionalExtension;
+use rusqlite::params;
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::sync::MutexGuard;
+use std::sync::PoisonError;
+use std::time::Duration;
+
+/// The name of the session database in the folder of a profile (D-0036).
+pub const DATABASE_FILE_NAME: &str = "sessions.sqlite";
+
+/// The version of the tables below, in `PRAGMA user_version`. A later
+/// version migrates from the ones before it.
+const SCHEMA_VERSION: i64 = 1;
+
+/// How long a write waits for another connection to the file, such as a copy
+/// that a person opened, before it fails.
+const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// The index, then the cache of each session: the parts that an update
+/// replaces whole, the entries of the transcript, and the log of recent
+/// updates. `caches.sequence` is the newest update that the cache reflects,
+/// and the log holds the updates after it, which loading applies again.
+const SCHEMA: &str = "
+CREATE TABLE sessions (
+	identifier TEXT PRIMARY KEY NOT NULL,
+	agent TEXT NOT NULL,
+	agent_session TEXT,
+	project TEXT NOT NULL,
+	plugin TEXT NOT NULL,
+	folder BLOB NOT NULL,
+	title TEXT,
+	state TEXT NOT NULL,
+	error TEXT,
+	created_at INTEGER NOT NULL,
+	updated_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE caches (
+	session TEXT PRIMARY KEY NOT NULL REFERENCES sessions (identifier) ON DELETE CASCADE,
+	sequence INTEGER NOT NULL,
+	extras TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE transcript_entries (
+	session TEXT NOT NULL REFERENCES sessions (identifier) ON DELETE CASCADE,
+	position INTEGER NOT NULL,
+	entry TEXT NOT NULL,
+	PRIMARY KEY (session, position)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE updates (
+	session TEXT NOT NULL REFERENCES sessions (identifier) ON DELETE CASCADE,
+	sequence INTEGER NOT NULL,
+	payload TEXT NOT NULL,
+	PRIMARY KEY (session, sequence)
+) STRICT, WITHOUT ROWID;
+";
+
+/// A session of the index as the store keeps it, with what the host needs to
+/// run its agent again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredSession {
+	pub details: Session,
+
+	/// The plugin that drives the session.
+	pub plugin: String,
+
+	/// The folder where the agent runs.
+	pub folder: PathBuf,
+
+	/// The sequence number of the newest update of the session's topic, or 0.
+	pub sequence: u64,
+}
+
+/// The cache of a session as the store keeps it.
+#[derive(Debug, Clone, Default)]
+pub struct StoredCache {
+	pub transcript: Vec<TranscriptEntry>,
+	pub extras: Extras,
+
+	/// The updates of the log that came after what the transcript and the
+	/// extras reflect, oldest first.
+	pub updates: Vec<Update>,
+}
+
+/// What one write changes in the store, in one transaction.
+#[derive(Debug, Default)]
+pub struct StoreChange<'a> {
+	/// An update to add to the log, with its sequence number and its JSON.
+	pub update: Option<(u64, &'a str)>,
+
+	/// The details of the session, which replace those in the index.
+	pub details: Option<&'a Session>,
+
+	/// The cache, when it is saved with this write.
+	pub cache: Option<SavedCache<'a>>,
+}
+
+/// The parts of a cache that changed since it was saved, and the sequence
+/// number of the newest update that it now reflects.
+#[derive(Debug)]
+pub struct SavedCache<'a> {
+	pub sequence: u64,
+	pub entries: Vec<(usize, &'a TranscriptEntry)>,
+	pub extras: Option<&'a Extras>,
+}
+
+/// The session database of a profile (D-0041): the index of the sessions and
+/// the cache of each transcript, with the log of its recent updates. It is one
+/// SQLite file in the folder of the profile (D-0036).
+///
+/// The host writes as the sessions change. Each write is one transaction, so a
+/// host that stops in the middle leaves the last complete write.
+pub struct SessionStore {
+	connection: Mutex<Connection>,
+	retention: usize,
+}
+
+impl SessionStore {
+	/// Opens the database at `path`, and creates it and its tables when they
+	/// are missing.
+	///
+	/// # Errors
+	///
+	/// Fails when the file cannot be opened or written, and when a newer host
+	/// made it.
+	pub fn open(path: &Path) -> Result<Self, StoreError> {
+		let connection = Connection::open(path).map_err(|source| {
+			return StoreError::Open { path: path.to_path_buf(), source };
+		})?;
+
+		return Self::prepare(connection);
+	}
+
+	/// A database in memory, which is gone when the store drops.
+	///
+	/// # Errors
+	///
+	/// Fails when SQLite cannot create it.
+	pub fn in_memory() -> Result<Self, StoreError> {
+		return Self::prepare(Connection::open_in_memory()?);
+	}
+
+	/// Keeps the last `retention` updates of each session in the log, and at
+	/// least one, in place of [`DEFAULT_RETENTION`]. The topic of each session
+	/// keeps as many.
+	#[must_use]
+	pub fn with_retention(mut self, retention: usize) -> Self {
+		self.retention = retention.max(1);
+
+		return self;
+	}
+
+	/// How many updates of each session the log keeps.
+	#[must_use]
+	pub const fn retention(&self) -> usize {
+		return self.retention;
+	}
+
+	/// Every session of the index, oldest first.
+	///
+	/// # Errors
+	///
+	/// Fails when the database cannot be read or holds values that are not
+	/// valid.
+	pub fn sessions(&self) -> Result<Vec<StoredSession>, StoreError> {
+		let connection = self.lock();
+
+		let mut statement = connection.prepare(
+			"SELECT
+				identifier, agent, agent_session, project, plugin, folder, title, state, error, created_at, updated_at,
+				max(
+					coalesce((SELECT max(sequence) FROM updates WHERE updates.session = sessions.identifier), 0),
+					coalesce((SELECT sequence FROM caches WHERE caches.session = sessions.identifier), 0)
+				)
+			FROM sessions
+			ORDER BY created_at, identifier",
+		)?;
+
+		let rows = statement
+			.query_map([], |row| {
+				return Ok(Row {
+					identifier: row.get(0)?,
+					agent: row.get(1)?,
+					agent_session: row.get(2)?,
+					project: row.get(3)?,
+					plugin: row.get(4)?,
+					folder: row.get(5)?,
+					title: row.get(6)?,
+					state: row.get(7)?,
+					error: row.get(8)?,
+					created_at: row.get(9)?,
+					updated_at: row.get(10)?,
+					sequence: row.get(11)?,
+				});
+			})?
+			.collect::<Result<Vec<Row>, rusqlite::Error>>()?;
+
+		drop(statement);
+		drop(connection);
+
+		return rows.into_iter().map(Row::into_stored).collect();
+	}
+
+	/// Adds a session to the index, with an empty cache.
+	///
+	/// # Errors
+	///
+	/// Fails when the database cannot be written, as when the session is
+	/// already in it.
+	pub fn insert(&self, session: &StoredSession) -> Result<(), StoreError> {
+		let details = &session.details;
+		let extras = serde_json::to_string(&Extras::default())?;
+		let error = details.error.as_ref().map(serde_json::to_string).transpose()?;
+
+		let mut connection = self.lock();
+		let transaction = connection.transaction()?;
+
+		transaction.execute(
+			"INSERT INTO sessions
+				(identifier, agent, agent_session, project, plugin, folder, title, state, error, created_at, updated_at)
+			VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+			params![
+				details.identifier.as_str(),
+				details.agent.as_str(),
+				details.agent_session.as_ref().map(AgentSessionIdentifier::as_str),
+				details.project.as_str(),
+				session.plugin,
+				session.folder.as_os_str().as_bytes(),
+				details.title,
+				details.state.as_str(),
+				error,
+				details.created_at.0,
+				details.updated_at.0,
+			],
+		)?;
+
+		transaction.execute(
+			"INSERT INTO caches (session, sequence, extras) VALUES (?1, ?2, ?3)",
+			params![details.identifier.as_str(), session.sequence, extras],
+		)?;
+
+		transaction.commit()?;
+		drop(connection);
+
+		return Ok(());
+	}
+
+	/// Replaces the details of a session in the index.
+	///
+	/// # Errors
+	///
+	/// Fails when the database cannot be written.
+	pub fn save_details(&self, details: &Session) -> Result<(), StoreError> {
+		let change = StoreChange { details: Some(details), ..StoreChange::default() };
+
+		return self.write(&details.identifier, &change);
+	}
+
+	/// The cache of a session. A session without one has an empty cache.
+	///
+	/// # Errors
+	///
+	/// Fails when the database cannot be read or holds values that are not
+	/// valid.
+	pub fn cache(&self, session: &SessionIdentifier) -> Result<StoredCache, StoreError> {
+		let connection = self.lock();
+
+		let cache: Option<(u64, String)> = connection
+			.query_row("SELECT sequence, extras FROM caches WHERE session = ?1", [session.as_str()], |row| {
+				return Ok((row.get(0)?, row.get(1)?));
+			})
+			.optional()?;
+
+		let Some((sequence, extras)) = cache else {
+			return Ok(StoredCache::default());
+		};
+
+		let mut entries =
+			connection.prepare_cached("SELECT entry FROM transcript_entries WHERE session = ?1 ORDER BY position")?;
+
+		let transcript = entries
+			.query_map([session.as_str()], |row| return row.get::<_, String>(0))?
+			.collect::<Result<Vec<String>, rusqlite::Error>>()?;
+
+		let mut log = connection
+			.prepare_cached("SELECT payload FROM updates WHERE session = ?1 AND sequence > ?2 ORDER BY sequence")?;
+
+		let updates = log
+			.query_map(params![session.as_str(), sequence], |row| return row.get::<_, String>(0))?
+			.collect::<Result<Vec<String>, rusqlite::Error>>()?;
+
+		drop(entries);
+		drop(log);
+		drop(connection);
+
+		return Ok(StoredCache {
+			transcript: transcript
+				.iter()
+				.map(|entry| return serde_json::from_str(entry))
+				.collect::<Result<_, _>>()?,
+			extras: serde_json::from_str(&extras)?,
+			updates: updates
+				.iter()
+				.map(|payload| return serde_json::from_str(payload))
+				.collect::<Result<_, _>>()?,
+		});
+	}
+
+	/// Writes `change` for `session` in one transaction. Adding an update to
+	/// the log drops the updates that the log no longer keeps, except those
+	/// that the saved cache does not reflect yet.
+	///
+	/// # Errors
+	///
+	/// Fails when the database cannot be written.
+	pub fn write(&self, session: &SessionIdentifier, change: &StoreChange<'_>) -> Result<(), StoreError> {
+		let mut connection = self.lock();
+		let transaction = connection.transaction()?;
+
+		if let Some(details) = change.details {
+			let error = details.error.as_ref().map(serde_json::to_string).transpose()?;
+
+			transaction
+				.prepare_cached(
+					"UPDATE sessions
+					SET agent_session = ?2, title = ?3, state = ?4, error = ?5, updated_at = ?6
+					WHERE identifier = ?1",
+				)?
+				.execute(params![
+					session.as_str(),
+					details.agent_session.as_ref().map(AgentSessionIdentifier::as_str),
+					details.title,
+					details.state.as_str(),
+					error,
+					details.updated_at.0,
+				])?;
+		}
+
+		if let Some((sequence, payload)) = change.update {
+			transaction
+				.prepare_cached("INSERT OR REPLACE INTO updates (session, sequence, payload) VALUES (?1, ?2, ?3)")?
+				.execute(params![session.as_str(), sequence, payload])?;
+		}
+
+		if let Some(cache) = &change.cache {
+			let mut insert = transaction.prepare_cached(
+				"INSERT OR REPLACE INTO transcript_entries (session, position, entry) VALUES (?1, ?2, ?3)",
+			)?;
+
+			for (position, entry) in &cache.entries {
+				insert.execute(params![session.as_str(), position, serde_json::to_string(entry)?])?;
+			}
+
+			drop(insert);
+
+			if let Some(extras) = cache.extras {
+				transaction
+					.prepare_cached("UPDATE caches SET extras = ?2 WHERE session = ?1")?
+					.execute(params![session.as_str(), serde_json::to_string(extras)?])?;
+			}
+
+			transaction
+				.prepare_cached("UPDATE caches SET sequence = ?2 WHERE session = ?1")?
+				.execute(params![session.as_str(), cache.sequence])?;
+		}
+
+		if let Some((sequence, _)) = change.update {
+			let retention = u64::try_from(self.retention).unwrap_or(u64::MAX);
+
+			transaction
+				.prepare_cached(
+					"DELETE FROM updates
+					WHERE session = ?1
+					AND sequence <= min(?2, (SELECT sequence FROM caches WHERE session = ?1))",
+				)?
+				.execute(params![session.as_str(), sequence.saturating_sub(retention)])?;
+		}
+
+		transaction.commit()?;
+		drop(connection);
+
+		return Ok(());
+	}
+
+	fn prepare(connection: Connection) -> Result<Self, StoreError> {
+		connection.busy_timeout(BUSY_TIMEOUT)?;
+
+		// The write-ahead log lets a write go on while another connection
+		// reads, and `NORMAL` syncs at checkpoints, which keeps every committed
+		// write after a crash of the host and loses at most the last ones after
+		// a crash of the system.
+		connection
+			.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;")?;
+
+		let version: i64 = connection.pragma_query_value(None, "user_version", |row| return row.get(0))?;
+
+		if version > SCHEMA_VERSION {
+			return Err(StoreError::NewerDatabase { found: version, supported: SCHEMA_VERSION });
+		}
+
+		if version < SCHEMA_VERSION {
+			connection.execute_batch(&format!("BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"))?;
+		}
+
+		return Ok(Self { connection: Mutex::new(connection), retention: DEFAULT_RETENTION });
+	}
+
+	fn lock(&self) -> MutexGuard<'_, Connection> {
+		// A panic inside a transaction drops it, which rolls it back, so the
+		// connection is usable.
+		return self.connection.lock().unwrap_or_else(PoisonError::into_inner);
+	}
+}
+
+/// A row of `sessions` as SQLite gives it.
+struct Row {
+	identifier: String,
+	agent: String,
+	agent_session: Option<String>,
+	project: String,
+	plugin: String,
+	folder: Vec<u8>,
+	title: Option<String>,
+	state: String,
+	error: Option<String>,
+	created_at: u64,
+	updated_at: u64,
+	sequence: u64,
+}
+
+impl Row {
+	fn into_stored(self) -> Result<StoredSession, StoreError> {
+		let error = self.error.as_deref().map(serde_json::from_str).transpose()?;
+
+		let details = Session {
+			identifier: SessionIdentifier::new(self.identifier),
+			agent: AgentIdentifier::new(self.agent),
+			agent_session: self.agent_session.map(AgentSessionIdentifier::new),
+			project: ProjectIdentifier::new(self.project),
+			title: self.title,
+			state: SessionState::from(self.state),
+			// Only a running agent asks the person, and none runs yet.
+			waiting_for_person: false,
+			error,
+			created_at: Timestamp(self.created_at),
+			updated_at: Timestamp(self.updated_at),
+		};
+
+		return Ok(StoredSession {
+			details,
+			plugin: self.plugin,
+			folder: PathBuf::from(OsStr::from_bytes(&self.folder)),
+			sequence: self.sequence,
+		});
+	}
+}

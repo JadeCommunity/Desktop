@@ -2833,6 +2833,32 @@
 						"reason"
 					],
 					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/ProjectFolderMissing",
+					"properties": {
+						"reason": {
+							"const": "projectFolderMissing",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/AgentNotReady",
+					"properties": {
+						"reason": {
+							"const": "agentNotReady",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
 				}
 			]
 		},
@@ -3196,7 +3222,7 @@
 			"description": "The parameters of `subscribe`.",
 			"properties": {
 				"lastSequence": {
-					"description": "The last sequence number the client saw on this topic (D-0041). The\nhost sends the updates after it. Without it, the host sends only the\nupdates published after the subscription starts.",
+					"description": "The last sequence number the client saw on this topic (D-0041). The\nhost sends the updates after it, or a snapshot when it no longer keeps\nthem. Without it, the subscription starts with a snapshot (D-0083). A\ntopic that has no snapshot yet sends only the updates published after\nthe subscription starts, and refuses a number it no longer reaches.",
 					"format": "uint64",
 					"minimum": 0,
 					"type": [
@@ -3218,7 +3244,7 @@
 			"description": "The result of `subscribe`. The host sends it before any update of the\nsubscription.",
 			"properties": {
 				"latestSequence": {
-					"description": "The sequence number of the topic's newest update when the subscription\nstarted, or 0 when it has none.",
+					"description": "The sequence number of the topic's newest update when the subscription\nstarted, or 0 when it has none. A subscription that starts with a\nsnapshot starts from the snapshot's number.",
 					"format": "uint64",
 					"minimum": 0,
 					"type": "integer"
@@ -3234,7 +3260,7 @@
 			"type": "object"
 		},
 		"SubscriptionClosed": {
-			"description": "The parameters of the `subscription/closed` notification.\n\nThe host sends it when the client fell so far behind that the host no\nlonger keeps the updates it missed. The client subscribes again and gets a\nsnapshot.",
+			"description": "The parameters of the `subscription/closed` notification.\n\nThe host sends it when the client fell so far behind that the host no\nlonger keeps the updates it missed, on a topic that has no snapshot yet. A\ntopic with snapshots sends one instead. The client subscribes again and\ngets a snapshot.",
 			"properties": {
 				"subscription": {
 					"$ref": "#/$defs/SubscriptionIdentifier"
@@ -3252,7 +3278,7 @@
 			"type": "integer"
 		},
 		"SubscriptionUpdate": {
-			"description": "The parameters of the `subscription/update` notification. Sequence numbers\nof a topic start at 1 and grow by one with each update (D-0041).\n\nThe payload is an [`Update`] (D-0083). The host's topics of T-0005 still\ncarry any JSON, so they use `SubscriptionUpdate<serde_json::Value>`.",
+			"description": "The parameters of the `subscription/update` notification. Sequence numbers\nof a topic start at 1 and grow by one with each update (D-0041).\n\nA snapshot carries the number of the newest update that it reflects, or 0\nwhen there is none, and the updates after it follow.\n\nThe payload is an [`Update`] (D-0083). The host's topics of T-0005 still\ncarry any JSON, so they use `SubscriptionUpdate<serde_json::Value>`.",
 			"properties": {
 				"payload": {
 					"$ref": "#/$defs/Update"

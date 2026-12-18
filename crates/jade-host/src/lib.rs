@@ -5,6 +5,7 @@ pub mod configuration;
 pub mod environment;
 pub mod plugin;
 mod process;
+pub mod session_store;
 pub mod socket;
 pub mod state;
 pub mod status;

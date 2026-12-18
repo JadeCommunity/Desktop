@@ -18,6 +18,8 @@ pub use self::error::SocketError;
 pub use self::router::MethodFuture;
 pub use self::router::Router;
 pub use self::server::Server;
+pub use self::topic::DEFAULT_RETENTION;
+pub use self::topic::Snapshot;
 pub use self::topic::Topic;
 pub use self::transport::FrameReader;
 pub use self::transport::FrameWriter;

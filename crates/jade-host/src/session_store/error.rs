@@ -1,0 +1,26 @@
+use std::path::PathBuf;
+use thiserror::Error;
+
+/// A failure of the session database.
+#[derive(Debug, Error)]
+pub enum StoreError {
+	/// The database file could not be opened or prepared.
+	#[error("the session database {}: {source}", path.display())]
+	Open {
+		path: PathBuf,
+		#[source]
+		source: rusqlite::Error,
+	},
+
+	/// A newer host made the database, and this one does not know its tables.
+	#[error("the session database has version {found}, and this host knows up to version {supported}")]
+	NewerDatabase { found: i64, supported: i64 },
+
+	#[error("the session database: {0}")]
+	Database(#[from] rusqlite::Error),
+
+	/// The database holds JSON that does not decode, or a value that does not
+	/// encode.
+	#[error("the session database holds a value that is not valid: {0}")]
+	InvalidValue(#[from] serde_json::Error),
+}
