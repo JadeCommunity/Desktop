@@ -39,6 +39,10 @@ in
   tasks."desktop:test".cwd = toString ./.;
   tasks."desktop:test".after = [ "desktop:plugins" ];
 
+  # Renders the shell, the session view and a permission request without a display or a GPU (T-0020).
+  tasks."desktop:headless".exec = "cargo gc test --package jade-desktop --features playground --test headless";
+  tasks."desktop:headless".cwd = toString ./.;
+
   # Writes the JSON Schema of the host protocol, generated from the types of jade-protocol (D-0071).
   # A test of jade-protocol fails while the file in the repository differs from the types.
   tasks."desktop:schema".exec = "cargo gc run --quiet --package jade-protocol --example schema";
