@@ -22,7 +22,7 @@ use std::fs;
 use std::path::PathBuf;
 
 /// The recordings, by file name without the extension.
-pub const RECORDINGS: [&str; 10] = [
+pub const RECORDINGS: [&str; 11] = [
 	"reply-with-tool",
 	"permission-allowed",
 	"permission-refused",
@@ -30,6 +30,7 @@ pub const RECORDINGS: [&str; 10] = [
 	"edits-and-plan",
 	"cancelled",
 	"cancelled-while-asking",
+	"cancelled-while-running",
 	"not-signed-in",
 	"settings-and-title",
 	"resumed",
