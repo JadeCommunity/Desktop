@@ -1,0 +1,75 @@
+kit-root group [0.0 0.0 1120.0 760.0]
+kit-root/shell group [0.0 0.0 1120.0 760.0]
+kit-root/shell/sidebar-region group [0.0 0.0 260.0 760.0]
+kit-root/shell/sidebar-region/sidebar group [0.0 0.0 260.0 760.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header group [0.0 0.0 260.0 76.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/profile text [8.0 16.0 244.0 20.0] "Personal"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools group [8.0 48.0 244.0 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search group [8.0 48.0 208.0 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0 textbox [8.0 48.0 208.0 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value group [8.0 48.0 163.87 28.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading group [8.0 54.0 24.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading/#0 icon [16.0 54.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/input textbox [38.0 54.0 133.87 16.0] ""
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing group [179.87 55.0 28.13 14.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0 group [179.87 55.0 28.13 14.0] "⌘K"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0 group [179.87 55.0 28.13 14.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0/#0 text [183.87 56.5 20.13 11.0] "⌘K"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/new-session button [224.0 48.0 28.0 28.0] "New session"
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/new-session/icon icon [230.0 54.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll group [0.0 76.0 260.0 636.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list list [0.0 76.0 260.0 284.0] "Sessions"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive group [8.0 76.0 244.0 116.0] "Active"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header button [8.0 96.0 244.0 24.0] "Active"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/#0 text [16.0 100.0 200.22 16.0] "Active"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/count text [220.22 100.0 7.78 16.0] "1"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/chevron icon [232.0 102.0 12.0 12.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle listitem [8.0 124.0 244.0 68.0] "Review the Effect 4 upgrade, monodrive, Local, Claude Code"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Ffirst-line group [16.0 132.0 228.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Ffirst-line/#!session%2Fidle%2Fproject-mark group [16.0 132.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Ffirst-line/#!session%2Fidle%2Fproject-mark/#0 text [18.52 132.0 10.95 16.0] "M"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Ffirst-line/#1 text [40.0 132.0 169.92 16.0] "monodrive"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Ffirst-line/#!session%2Fidle%2Ftime text [217.92 132.0 26.08 16.0] "12m"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Ftitle text [16.0 148.0 228.0 20.0] "Review the Effect 4 upgrade"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Fthird-line group [16.0 168.0 228.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Fthird-line/#!session%2Fidle%2Fhost-icon icon [16.0 168.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Fthird-line/#1 text [40.0 168.0 121.31 16.0] "Local"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Fthird-line/#!session%2Fidle%2Flines group [169.31 168.0 50.69 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Fthird-line/#!session%2Fidle%2Flines/#0 text [169.31 168.0 23.34 16.0] "+86"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Fthird-line/#!session%2Fidle%2Flines/#1 text [196.66 168.0 23.34 16.0] "−40"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fidle/#!session%2Fidle%2Fthird-line/#!session%2Fidle%2Fagent icon [228.0 168.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking group [8.0 192.0 244.0 116.0] "Working"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/group-header button [8.0 212.0 244.0 24.0] "Working"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/group-header/#0 text [16.0 216.0 200.22 16.0] "Working"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/group-header/count text [220.22 216.0 7.78 16.0] "1"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/group-header/chevron icon [232.0 218.0 12.0 12.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning listitem [8.0 240.0 244.0 68.0] "Port the file manager to Linux, monodrive, Local, Claude Code"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Ffirst-line group [16.0 248.0 228.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Ffirst-line/#!session%2Frunning%2Fproject-mark group [16.0 248.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Ffirst-line/#!session%2Frunning%2Fproject-mark/#0 text [18.52 248.0 10.95 16.0] "M"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Ffirst-line/#1 text [40.0 248.0 180.0 16.0] "monodrive"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Ffirst-line/#!session%2Frunning%2Fspinner group [228.0 248.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Ffirst-line/#!session%2Frunning%2Fspinner/#0 progressbar [230.0 250.0 12.0 12.0] "Loading"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Ftitle text [16.0 264.0 228.0 20.0] "Port the file manager to Linux"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Fthird-line group [16.0 284.0 228.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Fthird-line/#!session%2Frunning%2Fhost-icon icon [16.0 284.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Fthird-line/#1 text [40.0 284.0 140.88 16.0] "Local"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Fthird-line/#!session%2Frunning%2Flines group [188.88 284.0 31.13 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Fthird-line/#!session%2Frunning%2Flines/#0 text [188.88 284.0 31.13 16.0] "+412"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fworking/#!session%2Frunning/#!session%2Frunning%2Fthird-line/#!session%2Frunning%2Fagent icon [228.0 284.0 16.0 16.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fsettled group [8.0 308.0 244.0 44.0] "Settled"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fsettled/group-header button [8.0 328.0 244.0 24.0] "Settled"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fsettled/group-header/#0 text [16.0 332.0 200.22 16.0] "Settled"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fsettled/group-header/count text [220.22 332.0 7.78 16.0] "1"
+kit-root/shell/sidebar-region/sidebar/sidebar-scroll/sidebar-list/#!group%2Fsettled/group-header/chevron icon [232.0 334.0 12.0 12.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-footer group [0.0 712.0 260.0 48.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-footer/connection status [8.0 720.0 244.0 32.0] "Connected"
+kit-root/shell/sidebar-region/sidebar/sidebar-footer/connection/#0 group [16.0 732.0 8.0 8.0]
+kit-root/shell/sidebar-region/sidebar/sidebar-footer/connection/#1 text [32.0 728.0 62.15 16.0] "Connected"
+kit-root/shell/divider group [260.0 0.0 1.0 760.0]
+kit-root/shell/main group [261.0 0.0 859.0 760.0]
+kit-root/shell/main/#!main%2Fno-session-open group [510.5 332.0 360.0 96.0]
+kit-root/shell/main/#!main%2Fno-session-open/#0 text [618.81 332.0 143.38 24.0] "No session open"
+kit-root/shell/main/#!main%2Fno-session-open/#1 text [562.61 368.0 255.78 20.0] "Pick a session in the sidebar, or start one."
+kit-root/shell/main/#!main%2Fno-session-open/#!main%2Fnew-session button [638.96 400.0 103.09 28.0] "New session"
+kit-root/shell/main/#!main%2Fno-session-open/#!main%2Fnew-session/label text [650.96 404.0 79.09 20.0] "New session"
