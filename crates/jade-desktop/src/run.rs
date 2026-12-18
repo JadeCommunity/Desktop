@@ -14,6 +14,7 @@ use crate::host::CLIENT_NAME;
 use crate::host::HostConnection;
 use crate::host::HostProcess;
 use crate::shell::ConnectionState;
+use crate::shell::FileDialogs;
 use crate::shell::Intent;
 use crate::shell::Outbox;
 use crate::shell::ShellState;
@@ -33,7 +34,8 @@ pub fn run() -> ExitCode {
 	};
 
 	let (outbox, intents) = Outbox::channel();
-	let application = application().with_state(ShellState { outbox, ..ShellState::default() });
+	let state = ShellState { outbox, file_dialogs: FileDialogs::from_environment(), ..ShellState::default() };
+	let application = application().with_state(state);
 	let _runtime_context = runtime.enter();
 	let _connection = connect(&application.handle(), intents);
 
