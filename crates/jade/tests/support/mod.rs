@@ -2,11 +2,13 @@
 //! own, a host that ends with the test, and a limit on every wait.
 
 use jade_protocol::location::socket_path_in;
+use std::io::Read;
 use std::path::PathBuf;
 use std::process::Child;
 use std::process::Command;
 use std::process::Output;
 use std::process::Stdio;
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 use std::time::Instant;
@@ -15,6 +17,10 @@ use tempfile::TempDir;
 /// No command of these tests takes this long, and one that hangs must fail
 /// the test and not stop the run.
 pub const LIMIT: Duration = Duration::from_secs(120);
+
+/// How long the standard error of a host that exited is read for. A child of
+/// the host can keep the pipe open after the host is gone.
+const STANDARD_ERROR_LIMIT: Duration = Duration::from_secs(5);
 
 /// A state directory, a configuration folder and the `jade` binary to run. The
 /// socket path stays under the 104 bytes of macOS.
@@ -89,7 +95,10 @@ impl Sandbox {
 
 		loop {
 			if let Some(status) = host.child.try_wait().expect("the host can be waited for") {
-				panic!("the host exited with {status} before it answered status");
+				panic!(
+					"the host exited with {status} before it answered status; its standard error: {}",
+					host.standard_error()
+				);
 			}
 
 			let output = self.run("status");
@@ -117,6 +126,29 @@ impl Sandbox {
 /// A host that the test started. It ends with the test, even when the test fails.
 pub struct RunningHost {
 	pub child: Child,
+}
+
+impl RunningHost {
+	/// What the host wrote on its standard error, read for at most
+	/// [`STANDARD_ERROR_LIMIT`]. Call it once the host exited.
+	fn standard_error(&mut self) -> String {
+		let Some(mut pipe) = self.child.stderr.take() else {
+			return "(already read)".to_owned();
+		};
+
+		let (sender, receiver) = mpsc::channel();
+
+		thread::spawn(move || {
+			let mut bytes = Vec::new();
+			let _ = pipe.read_to_end(&mut bytes);
+			let _ = sender.send(bytes);
+		});
+
+		return receiver.recv_timeout(STANDARD_ERROR_LIMIT).map_or_else(
+			|_| format!("(still open after {STANDARD_ERROR_LIMIT:?})"),
+			|bytes| text(&bytes).trim_end().to_owned(),
+		);
+	}
 }
 
 impl Drop for RunningHost {
