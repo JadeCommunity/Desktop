@@ -89,7 +89,11 @@ impl driver::Guest for Plugin {
 
 		return driver::Launch {
 			arguments: launch.arguments,
-			environment: Vec::new(),
+			environment: launch
+				.environment
+				.into_iter()
+				.map(|(name, value)| return driver::Variable { name, value })
+				.collect(),
 			actions: launch.actions.into_iter().map(into_action).collect(),
 		};
 	}

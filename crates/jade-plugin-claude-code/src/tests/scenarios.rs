@@ -2,7 +2,7 @@ use super::recording::Step;
 use super::recording::actions;
 use super::recording::line_step;
 use super::recording::play;
-use super::recording::start_arguments;
+use super::recording::start_launch;
 use crate::action::Action;
 use jade_protocol::ConfigurationOptionControl;
 use jade_protocol::ContentBlock;
@@ -462,7 +462,7 @@ fn the_title_of_the_session_comes_from_claude_code() {
 
 #[test]
 fn a_resumed_session_resumes_with_the_identifier_of_claude_code() {
-	let arguments = start_arguments("resumed");
+	let arguments = start_launch("resumed").arguments;
 
 	assert_eq!(arguments[arguments.len() - 2..], ["--resume", "00000000-0000-4000-8000-000000000001"]);
 

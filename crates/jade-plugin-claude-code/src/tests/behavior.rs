@@ -226,6 +226,19 @@ fn a_new_session_has_no_resume_argument_and_a_resumed_one_has_it() {
 }
 
 #[test]
+fn the_launch_turns_the_plan_tools_on() {
+	for agent_session in [None, Some("abc")] {
+		let launch = Session::new("session-1").start(agent_session);
+
+		assert_eq!(
+			launch.environment.get("CLAUDE_CODE_ENABLE_TODO_TOOLS").map(String::as_str),
+			Some("1"),
+			"{agent_session:?}"
+		);
+	}
+}
+
+#[test]
 fn a_todo_list_becomes_a_plan() {
 	let mut session = started();
 	prompt(&mut session);

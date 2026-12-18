@@ -3,7 +3,8 @@
 //! A recording is a file of `recordings/<name>.jsonl`, one event for each line:
 //!
 //! - `{"start": {"agentSession": null}}` starts the session, or resumes it.
-//!   The expected `arguments` and `actions` are what the driver asks the host.
+//!   The expected `arguments`, `environment` and `actions` are what the
+//!   driver asks the host.
 //! - `{"line": {...}}` is a line that Claude Code printed, as JSON.
 //! - `{"command": ...}` is a command of the person, and `sent` is the frame
 //!   that a working client wrote to Claude Code for it.
@@ -14,6 +15,7 @@
 //! the driver, and read the diff.
 
 use crate::action::Action;
+use crate::action::Launch;
 use crate::command::Command;
 use crate::session::Session;
 use serde_json::Value;
@@ -101,13 +103,13 @@ fn apply(session: &mut Session, event: &Value) -> Vec<Action> {
 	panic!("an event with no start, line, command or exit: {event}");
 }
 
-/// The arguments that the session asked for when it started.
-pub fn start_arguments(name: &str) -> Vec<String> {
+/// What the session asked of the host when it started.
+pub fn start_launch(name: &str) -> Launch {
 	let text = fs::read_to_string(path(name)).expect("the recording exists");
 	let event: Value = serde_json::from_str(text.lines().next().expect("a first event")).expect("an event is JSON");
 	let agent_session = event["start"]["agentSession"].as_str();
 
-	return Session::new("session-1").start(agent_session).arguments;
+	return Session::new("session-1").start(agent_session);
 }
 
 /// Writes the expected actions of every recording again.
@@ -121,7 +123,10 @@ pub fn bless(name: &str) {
 		object.insert("actions".to_owned(), serde_json::to_value(&step.actions).expect("actions encode"));
 
 		if object.contains_key("start") {
-			object.insert("arguments".to_owned(), json!(start_arguments(name)));
+			let launch = start_launch(name);
+
+			object.insert("arguments".to_owned(), json!(launch.arguments));
+			object.insert("environment".to_owned(), json!(launch.environment));
 		}
 
 		lines.push(serde_json::to_string(&event).expect("an event encodes"));

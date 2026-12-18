@@ -5,6 +5,7 @@ use jade_protocol::Update;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// What the driver asks the host to do. Each variant becomes one action of
 /// `wit/host.wit`. This type keeps the values decoded, so that the tests
@@ -42,6 +43,10 @@ pub enum Action {
 pub struct Launch {
 	/// The arguments that follow the program of the manifest.
 	pub arguments: Vec<String>,
+
+	/// The variables that the process gets, by name. The host sets them over
+	/// those of the manifest, and the person's variables win over them.
+	pub environment: BTreeMap<String, String>,
 
 	/// The actions that the host carries out once the process runs.
 	pub actions: Vec<Action>,
