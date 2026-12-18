@@ -36,7 +36,7 @@ const COMPONENT_STORIES: [&str; 13] = [
 
 const JADE_COMPONENT_STORIES: [&str; 1] = ["Components/Side by side"];
 
-const SHELL_STORIES: [&str; 19] = [
+const SHELL_STORIES: [&str; 20] = [
 	"Shell/First open",
 	"Shell/Groups by state",
 	"Shell/A turn starts and ends",
@@ -51,6 +51,7 @@ const SHELL_STORIES: [&str; 19] = [
 	"Session/Prompt not sent",
 	"Session/Configuration options",
 	"Session/Slash commands",
+	"Session/Delete",
 	"Shell/Waiting for the person",
 	"Shell/Connecting",
 	"Shell/Reconnecting",
@@ -143,6 +144,7 @@ fn playground_shell_stories_show_what_their_scenario_says() {
 		("Session/Prompt not sent", "Not sent: The host restarted"),
 		("Session/Configuration options", "Claude Sonnet 5.5"),
 		("Session/Slash commands", "/compact"),
+		("Session/Delete", "Delete this session?"),
 		("Shell/Waiting for the person", "Delete the build directory"),
 		("Shell/Connecting", "Connecting to the host"),
 		("Shell/Reconnecting", "Reconnecting to the host"),
@@ -200,7 +202,17 @@ fn playground_theme_component_stories_show_their_components() {
 fn playground_jade_components_story_shows_every_component() {
 	let tree = runtime_on("Components/Side by side").accessibility_json().to_string();
 
-	for label in ["Add a folder", "Delete", "Not installed", "New session", "Search", "Active", "Sessions"] {
+	for label in [
+		"Add a folder",
+		"Delete",
+		"Not installed",
+		"New session",
+		"Search",
+		"Active",
+		"Sessions",
+		"Ask the agent",
+		"Markdown",
+	] {
 		assert!(tree.contains(label), "Components/Side by side does not show {label}");
 	}
 }

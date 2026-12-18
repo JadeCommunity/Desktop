@@ -134,7 +134,7 @@ fn options(open: &OpenSession, snapshot: &SessionSnapshot, layer: &mut Vec<El>) 
 
 			return OptionSelect::new(["option/", identifier.as_str()].concat(), option.name.as_str(), &names)
 				.current(current)
-				.open(open.choosing.as_ref() == Some(&identifier))
+				.open(open.is_choosing(&identifier))
 				.on_toggle(move |state: &mut ShellState| state.toggle_option(&toggling))
 				.on_close(|state: &mut ShellState| state.close_option())
 				.on_choose(move |state: &mut ShellState, name: &str, _: &mut Tx| state.choose_option(&choosing, name))

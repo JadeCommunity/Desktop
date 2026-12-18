@@ -1,5 +1,6 @@
 use jade_protocol::Project;
 use jade_protocol::Session;
+use jade_protocol::SessionDeleteOutcome;
 use jade_protocol::SessionIdentifier;
 
 /// Why the host did not do what the person asked, in the words of the interface. `crate::controller` writes them from
@@ -36,4 +37,10 @@ pub enum Reply {
 
 	/// The host gave the option its new value, or refused to.
 	OptionSet { session: SessionIdentifier, result: Result<(), Refusal> },
+
+	/// The host settled the session, or refused to.
+	Settled { session: SessionIdentifier, result: Result<(), Refusal> },
+
+	/// The host deleted the session, settled it instead, or refused to.
+	Deleted { session: SessionIdentifier, result: Result<SessionDeleteOutcome, Refusal> },
 }

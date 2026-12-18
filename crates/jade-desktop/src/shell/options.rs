@@ -10,6 +10,7 @@ use jade_protocol::SelectValue;
 use super::Intent;
 use super::MainView;
 use super::Refusal;
+use super::SessionOverlay;
 use super::ShellState;
 
 /// The names under which a switch shows its two values.
@@ -51,15 +52,19 @@ impl ShellState {
 			return;
 		};
 
-		let closing = open.choosing.as_ref() == Some(option);
+		if open.is_choosing(option) {
+			open.overlay = SessionOverlay::None;
 
-		open.choosing = (!closing).then(|| return option.clone());
+			return;
+		}
+
+		open.overlay = SessionOverlay::Choosing(option.clone());
 	}
 
 	/// Closes the list of values of an option.
 	pub fn close_option(&mut self) {
 		if let MainView::Session(open) = &mut self.main {
-			open.choosing = None;
+			open.overlay = SessionOverlay::None;
 		}
 	}
 
@@ -70,7 +75,7 @@ impl ShellState {
 			return;
 		};
 
-		open.choosing = None;
+		open.overlay = SessionOverlay::None;
 
 		let Some(found) = open.reading.state.as_ref().and_then(|state| {
 			return state

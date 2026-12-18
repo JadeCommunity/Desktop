@@ -10,6 +10,7 @@ use rune::text;
 use super::composer::composer;
 use super::main_area::message;
 use super::plan::plan;
+use super::session_menu::session_menu;
 use super::transcript::transcript;
 use crate::shell::OpenSession;
 use crate::shell::ShellState;
@@ -55,7 +56,8 @@ pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme, layer: &mu
 				.key("session/usage")
 				.font(theme.typography.figures)
 				.color(theme.colors.text_tertiary);
-		}));
+		}))
+		.child(session_menu(open, details.map(|session| return &session.state), layer));
 
 	let view = col()
 		.key(["open/", open.identifier.as_str()].concat())

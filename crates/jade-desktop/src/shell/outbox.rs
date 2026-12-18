@@ -28,6 +28,12 @@ pub enum Intent {
 
 	/// Give a configuration option of the session a new value.
 	SetOption { session: SessionIdentifier, option: ConfigurationOptionIdentifier, value: ConfigurationOptionValue },
+
+	/// Settle the session (D-0069).
+	Settle(SessionIdentifier),
+
+	/// Delete the session, which the person confirmed (D-0041).
+	Delete(SessionIdentifier),
 }
 
 /// Where the state of the shell sends its intents: the controller, or nothing in the stories and the tests that have

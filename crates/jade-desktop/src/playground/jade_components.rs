@@ -15,6 +15,8 @@ use crate::components::Button;
 use crate::components::Choice;
 use crate::components::ChoiceGroup;
 use crate::components::IconButton;
+use crate::components::Markdown;
+use crate::components::PromptField;
 use crate::components::SearchField;
 use crate::components::Sidebar;
 use crate::components::SidebarGroup;
@@ -29,6 +31,7 @@ const SIDEBAR_HEIGHT: f32 = 240.0;
 #[derive(Default)]
 pub struct Components {
 	search: TextEdit,
+	draft: TextEdit,
 	folded: bool,
 	choice: usize,
 }
@@ -101,9 +104,18 @@ fn side_by_side() -> Story<Components> {
 			.choices([Choice::new("Codex", "Codex", false).description("Not installed")])
 			.build();
 
+		let prompt = PromptField::new(&state.draft, "Ask the agent")
+			.on_edit(|state: &mut Components| &mut state.draft)
+			.build()
+			.key("story/prompt");
+
+		let markdown = Markdown::new("story/markdown", "**Markdown** with `code` and a list:\n\n- one\n- two").build();
+
 		let body = col()
 			.gap(theme.spacing.extra_large)
 			.child(controls)
+			.child(labelled(theme, "PromptField", col().w(COLUMN_WIDTH).child(prompt)))
+			.child(labelled(theme, "Markdown", col().w(COLUMN_WIDTH).child(markdown)))
 			.child(labelled(theme, "ChoiceGroup", col().w(COLUMN_WIDTH).child(choices)))
 			.child(labelled(theme, "SearchField", col().w(COLUMN_WIDTH).child(search)))
 			.child(labelled(theme, "Sidebar and SidebarGroup", sidebar));
