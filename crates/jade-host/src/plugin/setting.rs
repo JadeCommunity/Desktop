@@ -1,11 +1,22 @@
+use crate::configuration::is_valid_variable_name;
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fmt;
 use thiserror::Error;
 
+/// The key of the standard setting that holds the program of an agent.
+pub const PROGRAM_KEY: &str = "program";
+
+/// The key of the standard setting that holds the arguments of an agent.
+pub const ARGUMENTS_KEY: &str = "arguments";
+
+/// The key of the standard setting that holds the variables of an agent.
+pub const ENVIRONMENT_KEY: &str = "environment";
+
 /// The keys of the standard settings of an agent. A plugin cannot declare a
 /// setting with one of them (D-0085).
-pub const RESERVED_SETTING_KEYS: [&str; 3] = ["program", "arguments", "environment"];
+pub const RESERVED_SETTING_KEYS: [&str; 3] = [PROGRAM_KEY, ARGUMENTS_KEY, ENVIRONMENT_KEY];
 
 /// A setting that a plugin declares in its manifest, as data (D-0085).
 ///
@@ -47,6 +58,17 @@ pub enum SettingKind {
 
 	/// True or false.
 	Boolean,
+
+	/// The program of an agent: a text that is not empty. Only the host has
+	/// this kind, for a standard setting (D-0085).
+	Program,
+
+	/// Arguments of an agent: a list of texts. Only the host has this kind.
+	Arguments,
+
+	/// Variables of an agent: a table of texts whose keys are names of
+	/// variables. Only the host has this kind.
+	Variables,
 }
 
 /// One allowed value of a choice, with the label that clients show for it.
@@ -63,10 +85,13 @@ pub struct Choice {
 /// The value of a setting.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SettingValue {
+	/// The value of a text, and of a program.
 	Text(String),
 	Number(f64),
 	Integer(i64),
 	Boolean(bool),
+	Arguments(Vec<String>),
+	Variables(BTreeMap<String, String>),
 }
 
 impl fmt::Display for SettingValue {
@@ -76,20 +101,32 @@ impl fmt::Display for SettingValue {
 			Self::Number(number) => write!(formatter, "{number}"),
 			Self::Integer(integer) => write!(formatter, "{integer}"),
 			Self::Boolean(boolean) => write!(formatter, "{boolean}"),
+			Self::Arguments(arguments) => write!(formatter, "{arguments:?}"),
+			Self::Variables(variables) => write!(formatter, "{variables:?}"),
 		};
 	}
 }
 
 impl SettingKind {
-	/// The name of the type in `plugin.toml`.
+	/// The name of the type in messages. For the kinds that a plugin can
+	/// declare, it is the name in `plugin.toml`.
 	#[must_use]
 	pub const fn name(&self) -> &'static str {
 		return match self {
-			Self::Text { .. } => "text",
+			Self::Text { .. } | Self::Program => "text",
 			Self::Number { .. } => "number",
 			Self::Integer { .. } => "integer",
 			Self::Boolean => "boolean",
+			Self::Arguments => "list of texts",
+			Self::Variables => "table of texts",
 		};
+	}
+
+	/// Whether only the host has this kind, for the standard settings of an
+	/// agent. A manifest cannot declare it (D-0085).
+	#[must_use]
+	pub const fn is_host_only(&self) -> bool {
+		return matches!(self, Self::Program | Self::Arguments | Self::Variables);
 	}
 
 	/// Checks a value from the configuration file or from a manifest.
@@ -99,7 +136,8 @@ impl SettingKind {
 	/// # Errors
 	///
 	/// Returns the reason when the value has another type, is outside the
-	/// limits, or is not one of the choices.
+	/// limits, is not one of the choices, or is an empty program, an argument
+	/// that is not a text, or a variable whose name or value is not valid.
 	pub fn check(&self, value: &toml::Value) -> Result<SettingValue, String> {
 		return match (self, value) {
 			(Self::Text { choices }, toml::Value::String(text)) => {
@@ -123,9 +161,41 @@ impl SettingKind {
 				Ok(SettingValue::Integer(*integer))
 			}
 			(Self::Boolean, toml::Value::Boolean(boolean)) => Ok(SettingValue::Boolean(*boolean)),
+			(Self::Program, toml::Value::String(program)) => {
+				if program.trim().is_empty() {
+					return Err("the program cannot be empty".to_owned());
+				}
+
+				Ok(SettingValue::Text(program.clone()))
+			}
+			(Self::Arguments, toml::Value::Array(arguments)) => arguments
+				.iter()
+				.map(|argument| return argument.as_str().map(str::to_owned))
+				.collect::<Option<_>>()
+				.map(SettingValue::Arguments)
+				.ok_or_else(|| return "every argument must be a text".to_owned()),
+			(Self::Variables, toml::Value::Table(table)) => check_variables(table),
 			(kind, other) => Err(format!("expected a {}, found a {}", kind.name(), other.type_str())),
 		};
 	}
+}
+
+fn check_variables(table: &toml::Table) -> Result<SettingValue, String> {
+	let mut variables = BTreeMap::new();
+
+	for (name, value) in table {
+		if !is_valid_variable_name(name) {
+			return Err(format!("{name:?} cannot be the name of a variable"));
+		}
+
+		let value = value
+			.as_str()
+			.ok_or_else(|| return format!("the variable {name} must be a text"))?;
+
+		variables.insert(name.clone(), value.to_owned());
+	}
+
+	return Ok(SettingValue::Variables(variables));
 }
 
 fn check_number(number: f64, minimum: Option<f64>, maximum: Option<f64>) -> Result<SettingValue, String> {

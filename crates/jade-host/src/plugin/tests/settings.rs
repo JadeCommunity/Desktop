@@ -9,6 +9,7 @@ use crate::plugin::Manifest;
 use crate::plugin::PluginSettings;
 use crate::plugin::ProgramAccess;
 use crate::plugin::SettingKind;
+use crate::plugin::SettingSource;
 use crate::plugin::SettingValue;
 use crate::plugin::SettingsProblem;
 use crate::plugin::bindings::jade::host::programs::Host;
@@ -68,7 +69,15 @@ fn launch(body: &str, file: &str) -> AgentLaunch {
 	let configuration = Configuration::parse(file).expect("a valid configuration");
 	let settings = PluginSettings::resolve(&manifest, configuration.plugins.get("my-plugin"));
 
-	return AgentLaunch::new(&manifest.agents[0], settings.standard());
+	return AgentLaunch::new(&manifest.agents[0], &settings.standard());
+}
+
+fn keys_and_sources(settings: &PluginSettings) -> Vec<(&str, SettingSource)> {
+	return settings
+		.all()
+		.iter()
+		.map(|entry| return (entry.setting.key.as_str(), entry.source))
+		.collect();
 }
 
 fn limits() -> Limits {
@@ -343,8 +352,72 @@ fn standard_settings_that_are_not_valid_are_problems_and_change_nothing() {
 		})
 		.collect();
 
-	assert_eq!(keys, ["arguments", "environment", "program"]);
-	assert_eq!(settings.standard(), &crate::plugin::StandardSettings::default());
+	assert_eq!(keys, ["program", "arguments", "environment"]);
+	assert_eq!(settings.standard(), crate::plugin::StandardSettings::default());
+}
+
+#[test]
+fn standard_settings_follow_the_declared_ones_with_their_defaults() {
+	let settings = resolve(&format!("{VERBOSE}{AGENT}"), "");
+
+	assert_eq!(
+		keys_and_sources(&settings),
+		[
+			("verbose", SettingSource::Default),
+			("program", SettingSource::Default),
+			("arguments", SettingSource::Default),
+			("environment", SettingSource::Default),
+		]
+	);
+
+	assert_eq!(settings.get("program"), Some(&SettingValue::Text("claude".to_owned())));
+	assert_eq!(settings.get("arguments"), Some(&SettingValue::Arguments(Vec::new())));
+}
+
+#[test]
+fn value_from_the_file_has_the_file_as_its_source() {
+	let settings = resolve(
+		&format!("{VERBOSE}{AGENT}"),
+		"[plugins.my-plugin.settings]\nverbose = true\narguments = [\"--fast\"]\n",
+	);
+
+	assert_eq!(
+		keys_and_sources(&settings),
+		[
+			("verbose", SettingSource::File),
+			("program", SettingSource::Default),
+			("arguments", SettingSource::File),
+			("environment", SettingSource::Default),
+		]
+	);
+
+	assert_eq!(settings.get("arguments"), Some(&SettingValue::Arguments(vec!["--fast".to_owned()])));
+}
+
+#[test]
+fn value_from_the_file_that_is_not_valid_keeps_the_file_as_its_source_with_the_default() {
+	let settings = resolve(VERBOSE, "[plugins.my-plugin.settings]\nverbose = \"yes\"\n");
+
+	assert_eq!(keys_and_sources(&settings), [("verbose", SettingSource::File)]);
+	assert_eq!(settings.get("verbose"), Some(&SettingValue::Boolean(false)));
+}
+
+#[test]
+fn plugin_without_exactly_one_agent_has_no_standard_settings() {
+	let second = AGENT.replace("claude-code", "other").replace("\"claude\"", "\"other\"");
+
+	for body in [VERBOSE.to_owned(), format!("{VERBOSE}{AGENT}{second}")] {
+		assert_eq!(keys_and_sources(&resolve(&body, "")), [("verbose", SettingSource::Default)]);
+	}
+}
+
+#[test]
+fn plugin_gets_only_the_settings_it_declares() {
+	let settings = resolve(&format!("{VERBOSE}{AGENT}"), "[plugins.my-plugin.settings]\nprogram = \"/bin/sh\"\n");
+
+	let keys: Vec<&str> = settings.iter().map(|(setting, _)| return setting.key.as_str()).collect();
+
+	assert_eq!(keys, ["verbose"]);
 }
 
 #[test]

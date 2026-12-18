@@ -180,7 +180,7 @@ impl Plugin {
 			.iter()
 			.find(|declaration| return declaration.identifier == agent)?;
 
-		return Some(AgentLaunch::new(declaration, self.settings.standard()));
+		return Some(AgentLaunch::new(declaration, &self.settings.standard()));
 	}
 
 	/// What starts the agent with this identifier for one session, with what
@@ -194,7 +194,7 @@ impl Plugin {
 			.iter()
 			.find(|declaration| return declaration.identifier == agent)?;
 
-		return Some(AgentLaunch::for_session(declaration, self.settings.standard(), session));
+		return Some(AgentLaunch::for_session(declaration, &self.settings.standard(), session));
 	}
 
 	/// Whether the plugin can drive the sessions of its agents: it has a
@@ -386,15 +386,17 @@ impl Plugin {
 		return self
 			.settings
 			.iter()
-			.map(|(setting, value)| {
+			.filter_map(|(setting, value)| {
 				let value = match value {
 					SettingValue::Text(text) => settings::Value::Text(text.clone()),
 					SettingValue::Number(number) => settings::Value::Number(*number),
 					SettingValue::Integer(integer) => settings::Value::Integer(*integer),
 					SettingValue::Boolean(boolean) => settings::Value::Boolean(*boolean),
+					// Only the standard settings hold lists and tables, and the plugin does not get them.
+					SettingValue::Arguments(_) | SettingValue::Variables(_) => return None,
 				};
 
-				return settings::Setting { key: setting.key.clone(), value };
+				return Some(settings::Setting { key: setting.key.clone(), value });
 			})
 			.collect();
 	}

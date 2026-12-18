@@ -1,11 +1,14 @@
 use super::agent::AgentDeclaration;
 use super::driver::SessionLaunch;
 use super::manifest::Manifest;
+use super::setting::ARGUMENTS_KEY;
+use super::setting::ENVIRONMENT_KEY;
+use super::setting::PROGRAM_KEY;
 use super::setting::RESERVED_SETTING_KEYS;
 use super::setting::Setting;
+use super::setting::SettingKind;
 use super::setting::SettingValue;
 use crate::configuration::PluginConfiguration;
-use crate::configuration::is_valid_variable_name;
 use crate::environment::HostEnvironment;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -39,7 +42,7 @@ pub enum SettingsProblem {
 }
 
 /// The three settings that every plugin with an agent has, without declaring
-/// them (D-0085).
+/// them (D-0085), as starting the agent needs them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StandardSettings {
 	/// The program that starts the agent, instead of the one in the manifest.
@@ -52,12 +55,34 @@ pub struct StandardSettings {
 	pub environment: BTreeMap<String, String>,
 }
 
-/// The settings of one plugin: each declared setting with the value from the
-/// configuration file or its default, and the standard settings of its agent.
+/// Where the value of a setting comes from (D-0085, D-0102).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingSource {
+	/// Nothing sets the setting, so it has its default.
+	Default,
+
+	/// The profile keeps a value that a client set.
+	Profile,
+
+	/// The configuration file sets the setting. It wins, and a client cannot
+	/// change it. A value that is not valid leaves the default in its place.
+	File,
+}
+
+/// A setting of a plugin, with its value and where the value comes from.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SettingEntry {
+	pub setting: Setting,
+	pub value: SettingValue,
+	pub source: SettingSource,
+}
+
+/// The settings of one plugin: each declared setting, then the standard
+/// settings of its agent, with the value from the configuration file or its
+/// default.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PluginSettings {
-	entries: Vec<(Setting, SettingValue)>,
-	standard: StandardSettings,
+	entries: Vec<SettingEntry>,
 	problems: Vec<SettingsProblem>,
 }
 
@@ -71,89 +96,113 @@ impl PluginSettings {
 	/// Gives each setting of `manifest` its value from `configuration`, or its
 	/// default when there is none or the value is not valid. Each value that
 	/// the host cannot use goes to [`problems`](Self::problems).
+	///
+	/// A plugin with exactly one agent has the standard settings of D-0085
+	/// after the ones it declares.
 	#[must_use]
 	pub fn resolve(manifest: &Manifest, configuration: Option<&PluginConfiguration>) -> Self {
 		let plugin = manifest.identifier.as_str();
 		let mut problems = Vec::new();
-		let mut standard = StandardSettings::default();
 
 		let empty = BTreeMap::new();
-		let supplied = configuration.map_or(&empty, |configuration| return &configuration.settings);
+		let file = configuration.map_or(&empty, |configuration| return &configuration.settings);
 
-		let mut entries = Vec::with_capacity(manifest.settings.len());
+		let standard = match manifest.agents.as_slice() {
+			[agent] => standard_settings(agent),
+			_ => Vec::new(),
+		};
 
-		for setting in &manifest.settings {
-			let value = supplied.get(&setting.key).map_or_else(
-				|| return setting.default.clone(),
-				|value| {
-					return setting.kind.check(value).unwrap_or_else(|reason| {
-						problems.push(SettingsProblem::InvalidValue {
-							plugin: plugin.to_owned(),
-							key: setting.key.clone(),
-							reason,
-						});
+		let mut entries = Vec::with_capacity(manifest.settings.len() + standard.len());
 
-						return setting.default.clone();
-					});
-				},
-			);
-
-			entries.push((setting.clone(), value));
-		}
-
-		for (key, value) in supplied {
-			if manifest.settings.iter().any(|setting| return setting.key == *key) {
-				continue;
-			}
-
-			if !RESERVED_SETTING_KEYS.contains(&key.as_str()) {
-				problems.push(SettingsProblem::UnknownSetting { plugin: plugin.to_owned(), key: key.clone() });
+		for setting in manifest.settings.iter().cloned().chain(standard) {
+			let Some(value) = file.get(&setting.key) else {
+				entries.push(SettingEntry { value: setting.default.clone(), source: SettingSource::Default, setting });
 
 				continue;
-			}
+			};
 
-			match manifest.agents.len() {
-				0 => problems.push(SettingsProblem::UnknownSetting { plugin: plugin.to_owned(), key: key.clone() }),
-				1 => {
-					if let Err(reason) = standard.set(key, value) {
-						problems.push(SettingsProblem::InvalidValue {
-							plugin: plugin.to_owned(),
-							key: key.clone(),
-							reason,
-						});
-					}
-				}
-				agents => problems.push(SettingsProblem::AmbiguousAgent {
+			let value = setting.kind.check(value).unwrap_or_else(|reason| {
+				problems.push(SettingsProblem::InvalidValue {
 					plugin: plugin.to_owned(),
-					key: key.clone(),
-					agents,
-				}),
-			}
+					key: setting.key.clone(),
+					reason,
+				});
+
+				return setting.default.clone();
+			});
+
+			entries.push(SettingEntry { setting, value, source: SettingSource::File });
 		}
 
-		return Self { entries, standard, problems };
+		for key in file.keys() {
+			if entries.iter().any(|entry| return entry.setting.key == *key) {
+				continue;
+			}
+
+			let agents = manifest.agents.len();
+
+			if agents > 1 && RESERVED_SETTING_KEYS.contains(&key.as_str()) {
+				problems.push(SettingsProblem::AmbiguousAgent { plugin: plugin.to_owned(), key: key.clone(), agents });
+
+				continue;
+			}
+
+			problems.push(SettingsProblem::UnknownSetting { plugin: plugin.to_owned(), key: key.clone() });
+		}
+
+		return Self { entries, problems };
 	}
 
-	/// The declared settings, in the order of the manifest, each with its value.
+	/// The declared settings, in the order of the manifest, each with its
+	/// value. This is what the plugin gets in its calls.
 	pub fn iter(&self) -> impl Iterator<Item = (&Setting, &SettingValue)> {
-		return self.entries.iter().map(|(setting, value)| return (setting, value));
+		return self
+			.entries
+			.iter()
+			.filter(|entry| return !entry.setting.kind.is_host_only())
+			.map(|entry| return (&entry.setting, &entry.value));
 	}
 
-	/// The value of the setting with this key.
+	/// Every setting: the declared ones, then the standard settings of the
+	/// agent, each with its value and source.
+	#[must_use]
+	pub fn all(&self) -> &[SettingEntry] {
+		return &self.entries;
+	}
+
+	/// The value of the setting with this key, declared or standard.
 	#[must_use]
 	pub fn get(&self, key: &str) -> Option<&SettingValue> {
 		return self
 			.entries
 			.iter()
-			.find(|(setting, _)| return setting.key == key)
-			.map(|(_, value)| return value);
+			.find(|entry| return entry.setting.key == key)
+			.map(|entry| return &entry.value);
 	}
 
 	/// The standard settings of the plugin's agent. They are empty for a plugin
-	/// that does not declare exactly one agent.
+	/// that does not declare exactly one agent, and the program is there only
+	/// when it is not the one of the manifest.
 	#[must_use]
-	pub const fn standard(&self) -> &StandardSettings {
-		return &self.standard;
+	pub fn standard(&self) -> StandardSettings {
+		let mut standard = StandardSettings::default();
+
+		for entry in &self.entries {
+			match (&entry.setting.kind, &entry.value) {
+				(SettingKind::Program, SettingValue::Text(program)) if entry.value != entry.setting.default => {
+					standard.program = Some(program.clone());
+				}
+				(SettingKind::Arguments, SettingValue::Arguments(arguments)) => {
+					standard.arguments.clone_from(arguments);
+				}
+				(SettingKind::Variables, SettingValue::Variables(variables)) => {
+					standard.environment.clone_from(variables);
+				}
+				_ => {}
+			}
+		}
+
+		return standard;
 	}
 
 	/// What was wrong in the configuration of this plugin.
@@ -166,61 +215,40 @@ impl PluginSettings {
 	/// agent by name, as `(name in the manifest, program to run)`. Nothing when
 	/// the configuration does not change the program.
 	pub(super) fn program_replacement(&self, manifest: &Manifest) -> Option<(String, String)> {
-		let program = self.standard.program.as_ref()?;
+		let program = self.standard().program?;
 		let agent = manifest.agents.first()?;
 
-		return Some((agent.program.clone(), program.clone()));
+		return Some((agent.program.clone(), program));
 	}
 }
 
-impl StandardSettings {
-	fn set(&mut self, key: &str, value: &toml::Value) -> Result<(), String> {
-		match key {
-			"program" => {
-				let program = value.as_str().ok_or_else(|| return expected("a text", value))?;
-
-				if program.trim().is_empty() {
-					return Err("the program cannot be empty".to_owned());
-				}
-
-				self.program = Some(program.to_owned());
-			}
-			"arguments" => {
-				let list = value.as_array().ok_or_else(|| return expected("a list of texts", value))?;
-
-				self.arguments = list
-					.iter()
-					.map(|argument| return argument.as_str().map(str::to_owned))
-					.collect::<Option<_>>()
-					.ok_or_else(|| return "every argument must be a text".to_owned())?;
-			}
-			"environment" => {
-				let table = value.as_table().ok_or_else(|| return expected("a table of texts", value))?;
-				let mut variables = BTreeMap::new();
-
-				for (name, variable) in table {
-					if !is_valid_variable_name(name) {
-						return Err(format!("{name:?} cannot be the name of a variable"));
-					}
-
-					let variable = variable
-						.as_str()
-						.ok_or_else(|| return format!("the variable {name} must be a text"))?;
-
-					variables.insert(name.clone(), variable.to_owned());
-				}
-
-				self.environment = variables;
-			}
-			other => return Err(format!("{other} is not a standard setting")),
-		}
-
-		return Ok(());
-	}
-}
-
-fn expected(description: &str, found: &toml::Value) -> String {
-	return format!("expected {description}, found a {}", found.type_str());
+/// The standard settings of `agent`, with their defaults: the program of the
+/// manifest, no more arguments and no more variables.
+fn standard_settings(agent: &AgentDeclaration) -> Vec<Setting> {
+	return vec![
+		Setting {
+			key: PROGRAM_KEY.to_owned(),
+			title: "Program".to_owned(),
+			description: "The program that starts the agent. A name without a slash is searched on the host's PATH."
+				.to_owned(),
+			kind: SettingKind::Program,
+			default: SettingValue::Text(agent.program.clone()),
+		},
+		Setting {
+			key: ARGUMENTS_KEY.to_owned(),
+			title: "Arguments".to_owned(),
+			description: "Arguments that go after the ones of the plugin.".to_owned(),
+			kind: SettingKind::Arguments,
+			default: SettingValue::Arguments(Vec::new()),
+		},
+		Setting {
+			key: ENVIRONMENT_KEY.to_owned(),
+			title: "Variables".to_owned(),
+			description: "Variables for this agent only. They win over the ones of the plugin.".to_owned(),
+			kind: SettingKind::Variables,
+			default: SettingValue::Variables(BTreeMap::new()),
+		},
+	];
 }
 
 /// What starts an agent: the program, its arguments and the variables of the
