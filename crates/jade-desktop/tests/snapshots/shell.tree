@@ -10,7 +10,7 @@ kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0 tex
 kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value group [8.0 48.0 163.87 28.0]
 kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading group [8.0 54.0 24.0 16.0]
 kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading/#0 icon [16.0 54.0 16.0 16.0]
-kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/input textbox [38.0 54.0 133.87 16.0] ""
+kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/value/input textbox [38.0 50.0 133.87 24.0] ""
 kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing group [179.87 55.0 28.13 14.0]
 kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0 group [179.87 55.0 28.13 14.0] "⌘K"
 kit-root/shell/sidebar-region/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0 group [179.87 55.0 28.13 14.0]
