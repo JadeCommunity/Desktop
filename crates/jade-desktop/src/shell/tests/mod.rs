@@ -20,6 +20,7 @@ use super::session_title;
 use crate::theme::Theme;
 
 mod new_session;
+mod transcript;
 
 const SIZE: (f32, f32) = (1120.0, 760.0);
 
@@ -76,8 +77,8 @@ fn same(first: f32, second: f32) -> bool {
 	return (first - second).abs() < 0.01;
 }
 
-fn every_fixture() -> [(&'static str, ShellState); 12] {
-	return [
+fn every_fixture() -> Vec<(&'static str, ShellState)> {
+	return vec![
 		("first_open", fixtures::first_open()),
 		("groups_by_state", fixtures::groups_by_state()),
 		("row", fixtures::row()),
@@ -675,6 +676,8 @@ fn shell_components_use_no_colour_literal() {
 const COMPONENT_SOURCES: &[(&str, &str)] = &[
 	("components/button.rs", include_str!("../../components/button.rs")),
 	("components/choice_group.rs", include_str!("../../components/choice_group.rs")),
+	("components/diff_card.rs", include_str!("../../components/diff_card.rs")),
+	("components/markdown.rs", include_str!("../../components/markdown.rs")),
 	("components/icon_button.rs", include_str!("../../components/icon_button.rs")),
 	("components/search_field.rs", include_str!("../../components/search_field.rs")),
 	("components/sidebar.rs", include_str!("../../components/sidebar.rs")),
@@ -714,4 +717,6 @@ const VIEW_SOURCES: &[(&str, &str)] = &[
 	("view/main_area.rs", include_str!("../view/main_area.rs")),
 	("view/new_session.rs", include_str!("../view/new_session.rs")),
 	("view/session.rs", include_str!("../view/session.rs")),
+	("view/transcript.rs", include_str!("../view/transcript.rs")),
+	("view/plan.rs", include_str!("../view/plan.rs")),
 ];

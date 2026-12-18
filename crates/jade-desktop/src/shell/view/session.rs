@@ -1,16 +1,22 @@
+use jade_protocol::SessionSnapshot;
+use rune::Align;
 use rune::El;
+use rune::ScrollSpec;
 use rune::col;
 use rune::el;
 use rune::row;
 use rune::text;
 
 use super::main_area::message;
+use super::plan::plan;
+use super::transcript::transcript;
 use crate::shell::OpenSession;
 use crate::shell::ShellState;
 use crate::shell::session_title;
 use crate::theme::Theme;
 
-/// The open session: a header with its project and title, then what the host holds of it.
+/// The open session: a header with its project and title, the transcript in one centred column that follows what the
+/// agent writes, and the plan under it.
 pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
 	let details = state
 		.sessions
@@ -37,26 +43,93 @@ pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
 				.truncate(),
 		);
 
-	return col()
+	let mut view = col()
 		.key(["open/", open.identifier.as_str()].concat())
 		.w_full()
 		.h_full()
 		.child(header)
-		.child(el().w_full().h(theme.sizes.divider).fill(theme.colors.border_subtle))
-		.child(body(open, theme));
+		.child(el().w_full().h(theme.sizes.divider).fill(theme.colors.border_subtle));
+
+	let Some(snapshot) = open.reading.state.as_ref() else {
+		return view.child(waiting(open, theme));
+	};
+
+	view = view.child(body(state, open, snapshot, theme));
+
+	if !snapshot.plan.entries.is_empty() {
+		view = view.child(column(theme).pb(theme.spacing.medium).child(plan(
+			&snapshot.plan,
+			open.plan_unfolded,
+			theme,
+		)));
+	}
+
+	return view;
 }
 
-/// Why the session shows nothing yet, or what it holds.
-fn body(open: &OpenSession, theme: &Theme) -> El {
+/// The column that the transcript and what sits under it share: the width of the transcript, centred.
+pub fn column(theme: &Theme) -> El {
+	return col()
+		.w_full()
+		.max_w(theme.sizes.transcript_width)
+		.px(theme.spacing.extra_large)
+		.self_center();
+}
+
+/// Why the session shows nothing yet: the host could not open it, or its state has not come.
+fn waiting(open: &OpenSession, theme: &Theme) -> El {
 	let body = col().key("session/body").w_full().grow(1.0).center();
 
 	if let Some(notice) = &open.notice {
 		return body.child(message(theme, "session/notice", "The session did not open", Some(notice.as_str())));
 	}
 
-	if open.reading.state.is_none() {
-		return body.child(message(theme, "session/loading", "Loading the session", None));
+	return body.child(message(theme, "session/loading", "Loading the session", None));
+}
+
+/// The transcript, which scrolls and stays at its end while the agent writes, unless the person scrolled up.
+fn body(state: &ShellState, open: &OpenSession, snapshot: &SessionSnapshot, theme: &Theme) -> El {
+	let mut column = column(theme).py(theme.spacing.extra_large).gap(theme.spacing.extra_large);
+
+	if let Some(notice) = &open.notice {
+		column = column.child(
+			text(notice.as_str())
+				.key("session/notice")
+				.role("status")
+				.wrap()
+				.font(theme.typography.body)
+				.color(theme.colors.text_secondary),
+		);
 	}
 
-	return body;
+	if snapshot.transcript.is_empty() {
+		column = column.child(
+			text("What you send to the agent shows here")
+				.key("session/empty")
+				.w_full()
+				.align(Align::Center)
+				.font(theme.typography.body)
+				.color(theme.colors.text_tertiary),
+		);
+	}
+
+	column = column.child(transcript(state, open, snapshot, theme));
+
+	if let Some(error) = &snapshot.details.error {
+		column = column.child(
+			text(["The agent stopped: ", error.message.as_str()].concat())
+				.key("session/error")
+				.role("alert")
+				.wrap()
+				.font(theme.typography.body)
+				.color(theme.colors.danger.foreground),
+		);
+	}
+
+	return col()
+		.key("session/body")
+		.w_full()
+		.grow(1.0)
+		.scroll(ScrollSpec::stick_bottom())
+		.child(column);
 }

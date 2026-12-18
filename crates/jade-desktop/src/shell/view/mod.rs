@@ -12,9 +12,11 @@ use crate::theme::dark;
 mod connection_status;
 mod main_area;
 mod new_session;
+mod plan;
 mod session;
 mod session_row;
 mod sidebar;
+mod transcript;
 
 /// The window: the sidebar and the main area.
 #[must_use]
