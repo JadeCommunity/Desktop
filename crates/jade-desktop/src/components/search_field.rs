@@ -42,7 +42,11 @@ impl<'edit> SearchField<'edit> {
 		let Dark { theme, kit } = dark();
 		let keycap = Keybind::new(&[self.shortcut]).keep_case().build(kit);
 
+		// Rune's editor exposes only its text line as its bounds, not the padding around it that also takes a click, so
+		// the accessibility audit measures the field at one line. A line as tall as the smallest target passes it, and
+		// the box keeps its height.
 		let mut input = TextInput::new(self.edit)
+			.text_style(kit.ty.ui_compact.lh(theme.sizes.minimum_target))
 			.label(PLACEHOLDER)
 			.placeholder(PLACEHOLDER)
 			.leading_icon(&REICON_SEARCH)
