@@ -1,4 +1,5 @@
 use crate::AgentIdentifier;
+use crate::ConfigurationOptionChoice;
 use crate::PluginIdentifier;
 use crate::open::open_enum;
 use crate::open::open_union;
@@ -73,4 +74,31 @@ pub struct Agent {
 	/// The folders of the path the host searched, for a missing agent.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub searched_path: Vec<String>,
+
+	/// The models that the agent offers, in its order. Empty until the host
+	/// has listed them, which it does after it detects an installed agent
+	/// (D-0101, T-0078).
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub models: Vec<AgentModel>,
+}
+
+/// A model that an agent offers, before any session exists (D-0101).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentModel {
+	/// The model as the agent knows it: the value that the configuration
+	/// option of category `model` of a session of the agent takes for it.
+	pub value: String,
+
+	/// The name of the model, for the person.
+	pub name: String,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub description: Option<String>,
+
+	/// How much the model can reason, in the agent's order: the values that the
+	/// configuration option of category `thinkingLevel` of a session takes for
+	/// this model. Empty when the agent offers no choice.
+	#[serde(default, skip_serializing_if = "Vec::is_empty")]
+	pub efforts: Vec<ConfigurationOptionChoice>,
 }

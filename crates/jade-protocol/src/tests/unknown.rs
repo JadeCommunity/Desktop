@@ -3,6 +3,7 @@
 
 use super::TestResult;
 use super::samples;
+use crate::Agent;
 use crate::ContentBlock;
 use crate::Message;
 use crate::MessageRole;
@@ -164,6 +165,24 @@ fn a_plan_entry_of_a_host_without_identifiers_decodes_and_encodes_without_one() 
 
 	assert_eq!(entry.identifier, None);
 	assert_eq!(serde_json::to_value(&entry)?, stored);
+
+	return Ok(());
+}
+
+#[test]
+fn an_agent_of_a_host_that_lists_no_models_decodes_with_none() -> TestResult {
+	let listed = json!({
+		"identifier": "pi",
+		"name": "Pi",
+		"plugin": "pi",
+		"state": "installed",
+		"version": "1.8.0",
+	});
+
+	let agent: Agent = serde_json::from_value(listed.clone())?;
+
+	assert_eq!(agent.models, []);
+	assert_eq!(serde_json::to_value(&agent)?, listed);
 
 	return Ok(());
 }

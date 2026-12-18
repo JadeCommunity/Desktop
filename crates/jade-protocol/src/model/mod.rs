@@ -3,6 +3,7 @@
 //! here (D-0080). Each agent's plugin translates into these types.
 
 pub use self::agent::Agent;
+pub use self::agent::AgentModel;
 pub use self::agent::AgentState;
 pub use self::agent::Icon;
 pub use self::agent::SvgIcon;
