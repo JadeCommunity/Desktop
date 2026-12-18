@@ -77,6 +77,8 @@ async fn the_index_keeps_the_details_of_a_session() {
 		waiting_for_person: Some(true),
 		error: None,
 		updated_at: Some(jade_protocol::Timestamp(5)),
+		lines_added: None,
+		lines_removed: None,
 	}));
 
 	let stored = host.store.sessions().expect("the sessions read");
@@ -98,10 +100,10 @@ fn a_database_of_a_newer_host_is_refused() {
 	let path = directory.path().join("sessions.sqlite");
 
 	let connection = rusqlite::Connection::open(&path).expect("the file opens");
-	connection.pragma_update(None, "user_version", 2).expect("the version is set");
+	connection.pragma_update(None, "user_version", 3).expect("the version is set");
 	drop(connection);
 
 	let error = SessionStore::open(&path).err().expect("the store refuses the file");
 
-	assert!(error.to_string().contains("version 2"), "{error}");
+	assert!(error.to_string().contains("version 3"), "{error}");
 }

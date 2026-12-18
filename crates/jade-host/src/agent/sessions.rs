@@ -189,6 +189,8 @@ impl Sessions {
 			error: None,
 			created_at,
 			updated_at: created_at,
+			lines_added: 0,
+			lines_removed: 0,
 		};
 
 		let identifier = details.identifier.clone();

@@ -7,7 +7,9 @@
 		"state": "active",
 		"waitingForPerson": false,
 		"createdAt": 1781000000000,
-		"updatedAt": 1781000004000
+		"updatedAt": 1781000004000,
+		"linesAdded": 0,
+		"linesRemoved": 0
 	},
 	"transcript": [
 		{

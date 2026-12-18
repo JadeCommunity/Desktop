@@ -129,6 +129,10 @@ impl SessionCache {
 		if change == Change::Details {
 			self.index.upsert(&self.details);
 		}
+
+		if matches!(update, Update::SessionDiff(_)) {
+			self.publish_line_counts();
+		}
 	}
 
 	/// The whole state of the session, and the sequence number of the newest
@@ -140,6 +144,28 @@ impl SessionCache {
 		let payload = encode(&Update::SessionSnapshot(Box::new(snapshot)));
 
 		return Snapshot { sequence: self.topic.latest_sequence(), payload };
+	}
+
+	/// Publishes the lines that the diffs added and removed, when they differ
+	/// from what the details say.
+	fn publish_line_counts(&mut self) {
+		let lines = self.load().lines();
+
+		if lines.added == self.details.lines_added && lines.removed == self.details.lines_removed {
+			return;
+		}
+
+		self.publish(&Update::SessionDetails(SessionDetailsUpdate {
+			session: self.details.identifier.clone(),
+			agent_session: None,
+			title: None,
+			state: None,
+			waiting_for_person: None,
+			error: None,
+			updated_at: None,
+			lines_added: Some(lines.added),
+			lines_removed: Some(lines.removed),
+		}));
 	}
 
 	fn save(&mut self, update: &Update, change: Change, sequence: u64, text: &str) {
@@ -276,6 +302,8 @@ impl SessionCache {
 				standard_error: Vec::new(),
 			})),
 			updated_at: None,
+			lines_added: None,
+			lines_removed: None,
 		};
 
 		self.publish(&Update::SessionDetails(update));

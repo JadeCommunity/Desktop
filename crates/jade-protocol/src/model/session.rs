@@ -56,6 +56,15 @@ pub struct Session {
 
 	/// When the session last changed.
 	pub updated_at: Timestamp,
+
+	/// The lines that the diffs of the session added (D-0091). A diff that
+	/// replaces an earlier one of the same identifier counts once.
+	#[serde(default)]
+	pub lines_added: u64,
+
+	/// The lines that the diffs of the session removed.
+	#[serde(default)]
+	pub lines_removed: u64,
 }
 
 /// What stopped the agent of a session, as the host saw it (T-0010): the
@@ -102,4 +111,10 @@ pub struct SessionDetailsUpdate {
 
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub updated_at: Option<Timestamp>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub lines_added: Option<u64>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub lines_removed: Option<u64>,
 }

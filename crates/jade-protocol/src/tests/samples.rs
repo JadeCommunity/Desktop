@@ -128,6 +128,8 @@ pub fn session() -> Session {
 		error: Some(session_error()),
 		created_at: Timestamp(1_797_552_000_000),
 		updated_at: Timestamp(1_797_552_060_000),
+		lines_added: 86,
+		lines_removed: 40,
 	};
 }
 
@@ -519,6 +521,8 @@ fn session_part_updates() -> Vec<Update> {
 			waiting_for_person: Some(false),
 			error: Some(None),
 			updated_at: Some(Timestamp(1_797_552_120_000)),
+			lines_added: Some(90),
+			lines_removed: Some(41),
 		}),
 		Update::SessionDetails(SessionDetailsUpdate {
 			session: session(),
@@ -528,6 +532,8 @@ fn session_part_updates() -> Vec<Update> {
 			waiting_for_person: None,
 			error: Some(Some(session_error())),
 			updated_at: None,
+			lines_added: None,
+			lines_removed: None,
 		}),
 		Update::SessionDetails(SessionDetailsUpdate {
 			session: session(),
@@ -537,6 +543,8 @@ fn session_part_updates() -> Vec<Update> {
 			waiting_for_person: None,
 			error: None,
 			updated_at: None,
+			lines_added: None,
+			lines_removed: None,
 		}),
 		Update::SessionMessage(MessageUpdate {
 			session: session(),

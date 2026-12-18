@@ -158,6 +158,8 @@ impl SessionRecord {
 					agent_session: details.agent_session.clone(),
 					title: details.title.clone(),
 					updated_at: Some(details.updated_at.unwrap_or_else(now)),
+					lines_added: None,
+					lines_removed: None,
 					..self.empty_details()
 				};
 
@@ -270,6 +272,8 @@ impl SessionRecord {
 		state.cache.publish(&Update::SessionDetails(SessionDetailsUpdate {
 			error: Some(error),
 			updated_at: Some(now()),
+			lines_added: None,
+			lines_removed: None,
 			..self.empty_details()
 		}));
 
@@ -335,6 +339,8 @@ impl SessionRecord {
 			state.cache.publish(&Update::SessionDetails(SessionDetailsUpdate {
 				waiting_for_person: Some(true),
 				updated_at: Some(now()),
+				lines_added: None,
+				lines_removed: None,
 				..self.empty_details()
 			}));
 		}
@@ -375,6 +381,8 @@ impl SessionRecord {
 		state.cache.publish(&Update::SessionDetails(SessionDetailsUpdate {
 			state: Some(session_state),
 			updated_at: Some(now()),
+			lines_added: None,
+			lines_removed: None,
 			..self.empty_details()
 		}));
 	}
@@ -388,6 +396,8 @@ impl SessionRecord {
 			waiting_for_person: None,
 			error: None,
 			updated_at: None,
+			lines_added: None,
+			lines_removed: None,
 		};
 	}
 
