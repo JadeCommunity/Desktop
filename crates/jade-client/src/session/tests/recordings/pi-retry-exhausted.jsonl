@@ -4,8 +4,8 @@
 {"payload":{"configurationOptions":[{"category":"model","control":{"choices":[{"description":"flaky","name":"Flaky One","value":"flaky/flaky-1"}],"currentValue":"flaky/flaky-1","type":"select"},"identifier":"model","name":"Model"}],"kind":"session/configurationOptions","session":"session-1"},"sequence":4}
 {"payload":{"kind":"session/slashCommands","session":"session-1","slashCommands":[]},"sequence":5}
 {"payload":{"content":[{"text":"Say hello.","type":"text"}],"kind":"session/message","message":"prompt-1","role":"user","session":"session-1"},"sequence":6}
-{"payload":{"kind":"session/turn","session":"session-1","state":"running"},"sequence":7}
+{"payload":{"kind":"session/turn","session":"session-1","state":"running","times":{"prompt":"prompt-1","startedAt":1781000001000}},"sequence":7}
 {"payload":{"kind":"session/details","session":"session-1","state":"working","updatedAt":1781000001000},"sequence":8}
 {"payload":{"content":[{"text":"flaky API error (529): {\"message\":\"Overloaded\",\"type\":\"overloaded_error\",\"code\":\"overloaded\"}","type":"text"}],"kind":"session/message","message":"error-1-1","role":"assistant","session":"session-1"},"sequence":9}
-{"payload":{"kind":"session/turn","session":"session-1","state":"idle","stopReason":"turnEnded"},"sequence":10}
+{"payload":{"kind":"session/turn","session":"session-1","state":"idle","stopReason":"turnEnded","times":{"endedAt":1781000002000,"prompt":"prompt-1","startedAt":1781000001000}},"sequence":10}
 {"payload":{"kind":"session/details","session":"session-1","state":"active","updatedAt":1781000002000},"sequence":11}

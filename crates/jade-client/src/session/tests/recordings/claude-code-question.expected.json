@@ -115,6 +115,13 @@
 		"state": "idle",
 		"stopReason": "turnEnded"
 	},
+	"turnTimes": [
+		{
+			"prompt": "prompt-1",
+			"startedAt": 1781000001000,
+			"endedAt": 1781000004000
+		}
+	],
 	"permissionRequests": [],
 	"questions": []
 }

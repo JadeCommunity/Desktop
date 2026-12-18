@@ -4,7 +4,7 @@
 {"payload":{"configurationOptions":[{"category":"model","control":{"choices":[{"description":"example","name":"Example Router","value":"example/example"},{"description":"example","name":"Claude Fable 5.2","value":"example/anthropic/claude-fable-5-2"},{"description":"example","name":"Claude Opus 5.5","value":"example/anthropic/claude-opus-5-5"},{"description":"example","name":"Claude Sonnet 5.5","value":"example/anthropic/claude-sonnet-5-5"},{"description":"example","name":"Claude Haiku 5.5","value":"example/anthropic/claude-haiku-5-5"}],"currentValue":"example/anthropic/claude-haiku-5-5","type":"select"},"identifier":"model","name":"Model"},{"category":"thinkingLevel","control":{"choices":[{"name":"Off","value":"off"},{"name":"Minimal","value":"minimal"},{"name":"Low","value":"low"},{"name":"Medium","value":"medium"},{"name":"High","value":"high"},{"name":"Xhigh","value":"xhigh"},{"name":"Max","value":"max"}],"currentValue":"medium","type":"select"},"identifier":"thinkingLevel","name":"Thinking level"}],"kind":"session/configurationOptions","session":"session-1"},"sequence":4}
 {"payload":{"kind":"session/slashCommands","session":"session-1","slashCommands":[]},"sequence":5}
 {"payload":{"content":[{"text":"Read note.txt with your read tool, then answer with its content in at most five words.","type":"text"}],"kind":"session/message","message":"prompt-1","role":"user","session":"session-1"},"sequence":6}
-{"payload":{"kind":"session/turn","session":"session-1","state":"running"},"sequence":7}
+{"payload":{"kind":"session/turn","session":"session-1","state":"running","times":{"prompt":"prompt-1","startedAt":1781000001000}},"sequence":7}
 {"payload":{"kind":"session/details","session":"session-1","state":"working","updatedAt":1781000001000},"sequence":8}
 {"payload":{"category":"read","kind":"session/toolCall","session":"session-1","status":"pending","title":"read","toolCall":"toolu_01TtFMKib8cMM9FjHGW8GgiR|fc_adfba5c7-46bc-4a91-a526-a1353623ccaf"},"sequence":9}
 {"payload":{"category":"read","kind":"session/toolCall","locations":["note.txt"],"session":"session-1","title":"Read note.txt","toolCall":"toolu_01TtFMKib8cMM9FjHGW8GgiR|fc_adfba5c7-46bc-4a91-a526-a1353623ccaf"},"sequence":10}
@@ -15,5 +15,5 @@
 {"payload":{"content":{"text":"ello","type":"text"},"kind":"session/messageChunk","message":"assistant-1797550284124","role":"assistant","session":"session-1"},"sequence":15}
 {"payload":{"content":[{"text":"hello","type":"text"}],"kind":"session/message","message":"assistant-1797550284124","role":"assistant","session":"session-1"},"sequence":16}
 {"payload":{"kind":"session/usage","session":"session-1","usage":{"contextWindow":200000,"usedTokens":1354}},"sequence":17}
-{"payload":{"kind":"session/turn","session":"session-1","state":"idle","stopReason":"turnEnded"},"sequence":18}
+{"payload":{"kind":"session/turn","session":"session-1","state":"idle","stopReason":"turnEnded","times":{"endedAt":1781000002000,"prompt":"prompt-1","startedAt":1781000001000}},"sequence":18}
 {"payload":{"kind":"session/details","session":"session-1","state":"active","updatedAt":1781000002000},"sequence":19}

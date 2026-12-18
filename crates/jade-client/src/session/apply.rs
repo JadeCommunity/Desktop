@@ -24,6 +24,7 @@ use jade_protocol::ToolCallUpdate;
 use jade_protocol::TranscriptEntry;
 use jade_protocol::TranscriptMessage;
 use jade_protocol::Turn;
+use jade_protocol::TurnTimes;
 use jade_protocol::Update;
 
 /// Applies one update of a session to its state, and returns whether the
@@ -47,7 +48,11 @@ pub fn apply(state: &mut SessionSnapshot, update: Update) -> bool {
 		Update::SessionSlashCommands(commands) => replace(&mut state.slash_commands, commands.slash_commands),
 		Update::SessionUsage(usage) => replace(&mut state.usage, usage.usage),
 		Update::SessionTurn(turn) => {
-			replace(&mut state.turn, Turn { state: turn.state, stop_reason: turn.stop_reason })
+			let times_changed = turn
+				.times
+				.is_some_and(|times| return upsert_turn_times(&mut state.turn_times, times));
+
+			replace(&mut state.turn, Turn { state: turn.state, stop_reason: turn.stop_reason }) | times_changed
 		}
 		Update::SessionPermissionRequest(request) => apply_permission_request(&mut state.permission_requests, request),
 		Update::SessionQuestion(question) => apply_question(&mut state.questions, question),
@@ -229,6 +234,20 @@ fn upsert_diff(transcript: &mut Vec<TranscriptEntry>, update: DiffUpdate) -> boo
 	};
 
 	return replace(held, diff);
+}
+
+/// Replaces the times of the turn that `times.prompt` started, or adds them
+/// for a turn that starts.
+fn upsert_turn_times(list: &mut Vec<TurnTimes>, times: TurnTimes) -> bool {
+	let held = list.iter_mut().rev().find(|held| return held.prompt == times.prompt);
+
+	let Some(held) = held else {
+		list.push(times);
+
+		return true;
+	};
+
+	return replace(held, times);
 }
 
 /// A request that waits for an answer stays in the list. One that was

@@ -23,6 +23,8 @@ use crate::SessionStatus;
 use crate::session::SessionReading;
 use crate::session::keeper::SessionKeeper;
 use jade_protocol::ContentBlock;
+use jade_protocol::MessageIdentifier;
+use jade_protocol::MessageRole;
 use jade_protocol::PermissionOptionIdentifier;
 use jade_protocol::PermissionRequest;
 use jade_protocol::PermissionRequestIdentifier;
@@ -48,6 +50,7 @@ use jade_protocol::ToolCallCategory;
 use jade_protocol::ToolCallStatus;
 use jade_protocol::TranscriptEntry;
 use jade_protocol::TurnState;
+use jade_protocol::TurnTimes;
 use jade_protocol::TurnUpdate;
 use jade_protocol::Update;
 use serde::Serialize;
@@ -60,6 +63,9 @@ use std::path::PathBuf;
 
 const SESSION: &str = "session-1";
 const FIRST_MOMENT: u64 = 1_781_000_000_000;
+
+/// The milliseconds between two moments that a conversion stamps.
+const STEP: u64 = 1000;
 
 /// The agents with a recording, and the folder that holds the recordings of
 /// its plugin.
@@ -75,6 +81,7 @@ struct Conversion {
 	updates: Vec<Update>,
 	session: SessionIdentifier,
 	turn: TurnState,
+	times: Option<TurnTimes>,
 	waiting_for_person: bool,
 	requests: Vec<PermissionRequest>,
 	questions: Vec<Question>,
@@ -110,6 +117,7 @@ impl Conversion {
 			updates: vec![Update::SessionSnapshot(Box::new(snapshot))],
 			session: SessionIdentifier::new(SESSION),
 			turn: TurnState::Idle,
+			times: None,
 			waiting_for_person: false,
 			requests: Vec::new(),
 			questions: Vec::new(),
@@ -213,15 +221,18 @@ impl Conversion {
 
 		self.prompts += 1;
 
+		let prompt = MessageIdentifier::new(format!("prompt-{}", self.prompts));
+
 		self.updates.push(serde_json::from_value(json!({
 			"kind": "session/message",
 			"session": SESSION,
-			"message": format!("prompt-{}", self.prompts),
+			"message": prompt,
 			"role": "user",
 			"content": serde_json::to_value(&blocks)?
 		}))?);
 
 		self.turn = TurnState::Running;
+		self.times = Some(TurnTimes { prompt, started_at: self.next_moment(), ended_at: None });
 		self.publish_turn(None);
 		self.details(true, |update| update.state = Some(SessionState::Working));
 
@@ -328,6 +339,14 @@ impl Conversion {
 			self.details(false, |update| update.waiting_for_person = Some(false));
 		}
 
+		let ended_at = self.next_moment();
+
+		if self.turn != TurnState::Idle
+			&& let Some(times) = &mut self.times
+		{
+			times.ended_at = Some(ended_at);
+		}
+
 		self.turn = TurnState::Idle;
 		self.publish_turn(reason);
 		self.details(true, |update| update.state = Some(SessionState::Active));
@@ -338,15 +357,22 @@ impl Conversion {
 			session: self.session.clone(),
 			state: self.turn.clone(),
 			stop_reason,
-			times: None,
+			times: self.times.clone(),
 		}));
+	}
+
+	/// The moment that the next stamped update of the details carries. The
+	/// host stamps the start or the end of a turn and the state of the session
+	/// that follows it at once.
+	const fn next_moment(&self) -> Timestamp {
+		return Timestamp(FIRST_MOMENT + self.clock + STEP);
 	}
 
 	/// Publishes an update of the details that `change` fills in. With `stamp`,
 	/// it carries the next moment as the time of the change.
 	fn details(&mut self, stamp: bool, change: impl FnOnce(&mut SessionDetailsUpdate)) {
 		let updated_at = stamp.then(|| {
-			self.clock += 1000;
+			self.clock += STEP;
 
 			return Timestamp(FIRST_MOMENT + self.clock);
 		});
@@ -688,6 +714,50 @@ fn a_cancelled_turn_says_so() -> TestResult {
 		assert_eq!(state.turn.state, TurnState::Idle, "{name}");
 		assert_eq!(state.turn.stop_reason, Some(StopReason::Cancelled), "{name}");
 	}
+
+	return Ok(());
+}
+
+#[test]
+fn every_prompt_of_a_recording_has_the_times_of_its_turn() -> TestResult {
+	for (_, name) in names()? {
+		let (_, reading) = replay(recorded(&name)?);
+		let state = state(&reading)?;
+
+		let prompts: Vec<&MessageIdentifier> = state
+			.transcript
+			.iter()
+			.filter_map(|entry| {
+				return match entry {
+					TranscriptEntry::Message(message) if message.role == MessageRole::User => Some(&message.identifier),
+					_ => None,
+				};
+			})
+			.collect();
+
+		let timed: Vec<&MessageIdentifier> = state.turn_times.iter().map(|times| return &times.prompt).collect();
+
+		assert_eq!(timed, prompts, "{name}");
+
+		for times in &state.turn_times {
+			assert!(times.ended_at > Some(times.started_at), "{name}: {times:?}");
+		}
+	}
+
+	return Ok(());
+}
+
+#[test]
+fn a_turn_that_waits_for_an_answer_has_a_start_and_no_end() -> TestResult {
+	let reading = replay_until("pi-extension-dialogs", |update| {
+		return matches!(update, Update::SessionTurn(turn) if turn.state == TurnState::WaitingForAnswer);
+	})?;
+
+	let times = &state(&reading)?.turn_times;
+
+	assert_eq!(times.len(), 1);
+	assert_eq!(times[0].prompt.as_str(), "prompt-1");
+	assert_eq!(times[0].ended_at, None);
 
 	return Ok(());
 }
