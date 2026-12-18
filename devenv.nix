@@ -88,14 +88,29 @@ in
   '';
 
   # Both binaries land in target/debug, the directory where jade-desktop looks for jade (T-0017).
-  # The window listens on the inspect socket that the rune MCP server uses, so an agent that starts it with this task
-  # can take screenshots, read the tree and drive it through the MCP tools (T-0054).
-  tasks."desktop:run".exec = ''
-    cargo gc build -p jade -p jade-desktop
-    rm -f "${inspectSocket}"
-    RUNE_INSPECT_SOCKET="${inspectSocket}" target/debug/jade-desktop
-  '';
+  # --input inspect=true makes the window listen on the inspect socket that the rune MCP server uses, so an agent can
+  # take screenshots, read the tree and drive it through the MCP tools (T-0054). Without it the window has no socket,
+  # because while one is on Rune shows no file dialog and keeps it for rune inspect to answer (T-0073).
+  tasks."desktop:run".package = pkgs.bun;
   tasks."desktop:run".cwd = toString ./.;
+  tasks."desktop:run".exec = ''
+    import { rmSync } from "node:fs";
+
+    const { inspect } = JSON.parse(process.env.DEVENV_TASK_INPUT ?? "{}");
+
+    const build = Bun.spawnSync(["cargo", "gc", "build", "-p", "jade", "-p", "jade-desktop"], { stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+    if (build.exitCode !== 0) process.exit(build.exitCode ?? 1);
+
+    const { RUNE_INSPECT_SOCKET: _, ...environment } = process.env;
+    const socket = "${inspectSocket}";
+    if (String(inspect) === "true") {
+      rmSync(socket, { force: true });
+      environment.RUNE_INSPECT_SOCKET = socket;
+    }
+
+    const result = Bun.spawnSync(["target/debug/jade-desktop"], { env: environment, stdin: "inherit", stdout: "inherit", stderr: "inherit" });
+    process.exit(result.exitCode ?? 1);
+  '';
   tasks."desktop:run".after = [ "desktop:plugins" ];
 
   # Moves the Rune pin to a revision of its dev branch, then builds and runs the headless checks.
@@ -224,7 +239,7 @@ in
   '';
 
   # The Pi MCP server of rune inspect. Its tools read and drive a window that runs with RUNE_INSPECT_SOCKET set to
-  # the socket above, which desktop:run and desktop:playground set for the window they start.
+  # the socket above, which desktop:run --input inspect=true and desktop:playground set for the window they start.
   pi.mcpServers.rune.command = "${runeRoot}/bin/rune";
   pi.mcpServers.rune.args = [ "inspect" "--socket" inspectSocket "mcp" ];
 
