@@ -100,12 +100,12 @@ kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/c
 kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffield/scroll group [366.0 656.0 640.0 24.0]
 kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffield/scroll/input textbox [366.0 656.0 640.0 24.0] ""
 kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter group [358.0 692.0 656.0 28.0]
-kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2Fmodel-trigger combobox [358.0 694.0 67.43 24.0] "Model"
-kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2Fmodel-trigger/value text [366.0 698.0 35.43 16.0] "Haiku"
-kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2Fmodel-trigger/chevron icon [405.43 698.0 16.0 16.0]
-kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2FpermissionMode-trigger combobox [433.43 694.0 76.82 24.0] "Permission mode"
-kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2FpermissionMode-trigger/value text [441.43 698.0 44.82 16.0] "Default"
-kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2FpermissionMode-trigger/chevron icon [490.25 698.0 16.0 16.0]
-kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#2 group [518.25 706.0 459.75 0.0]
+kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#0 group [358.0 706.0 459.75 0.0]
+kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2Fmodel-trigger combobox [825.75 694.0 67.43 24.0] "Model"
+kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2Fmodel-trigger/value text [833.75 698.0 35.43 16.0] "Haiku"
+kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2Fmodel-trigger/chevron icon [873.18 698.0 16.0 16.0]
+kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2FpermissionMode-trigger combobox [901.18 694.0 76.82 24.0] "Permission mode"
+kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2FpermissionMode-trigger/value text [909.18 698.0 44.82 16.0] "Default"
+kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!option%2FpermissionMode-trigger/chevron icon [958.0 698.0 16.0 16.0]
 kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!composer%2Fstop button [986.0 692.0 28.0 28.0] "Stop the turn"
 kit-root/shell/split/main-column/main-row/main/main-area/#!open%2Fsession-1/#2/composer/#!composer%2Ffooter/#!composer%2Fstop/icon icon [992.0 698.0 16.0 16.0]
