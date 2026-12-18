@@ -1,7 +1,8 @@
 use std::time::Duration;
 use wasmtime::ResourceLimiter;
 
-/// The most memory a plugin may hold, in bytes, when the host sets no limit.
+/// The most memory an instance of a plugin may hold, in bytes, when the host
+/// sets no limit.
 pub const DEFAULT_MEMORY_BYTES: usize = 64 * 1024 * 1024;
 
 /// The longest a call may run, when the host sets no limit.
@@ -13,8 +14,8 @@ const TABLE_ELEMENTS: usize = 100_000;
 /// The caps that wasmtime enforces on a plugin (D-0034).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PluginLimits {
-	/// The most memory, in bytes, that all the memories of one plugin hold
-	/// together.
+	/// The most memory, in bytes, that all the memories of one instance of a
+	/// plugin hold together. A plugin has up to two instances (D-0105).
 	pub memory_bytes: usize,
 
 	/// The longest one call may take, by the clock. The clock keeps running
@@ -30,7 +31,8 @@ impl Default for PluginLimits {
 	}
 }
 
-/// Caps the memory of one plugin, and remembers when the plugin asked for more.
+/// Caps the memory of one instance, and remembers when the plugin asked for
+/// more.
 #[derive(Debug)]
 pub(super) struct MemoryLimiter {
 	cap: usize,

@@ -130,9 +130,10 @@ pub enum CallError {
 }
 
 impl CallError {
-	/// Whether the host dropped the plugin's instance because of this error.
-	/// What the plugin kept in memory, such as the state of its sessions, is
-	/// then gone, and the next call starts a fresh instance.
+	/// Whether the host dropped the instance that ran the call because of this
+	/// error. What the instance kept in memory, such as the state of the
+	/// sessions it drove, is then gone, and the next call starts a fresh
+	/// instance.
 	#[must_use]
 	pub const fn discards_instance(&self) -> bool {
 		return matches!(

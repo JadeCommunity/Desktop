@@ -96,10 +96,15 @@ impl From<agents::Status> for AgentStatus {
 
 /// A plugin that loaded: its manifest, and its component when it has one.
 ///
-/// The host creates the instance on the first call and keeps it (D-0055).
-/// Calls into one plugin run one at a time. Each call reads the settings that
-/// the plugin has when it starts, so a change of a setting reaches the next
-/// call without a new instance.
+/// The host keeps two instances of the component, each created on its first
+/// call (D-0055, D-0105). One drives the sessions of the plugin's agents and
+/// keeps their state between calls. The other detects the agents and lists
+/// their models, so a call of those that fails, or runs past its limit, drops
+/// only that instance and leaves the state of the sessions alone. Calls into
+/// one instance run one at a time, and neither instance waits for the other.
+///
+/// Each call reads the settings that the plugin has when it starts, so a
+/// change of a setting reaches the next call without a new instance.
 pub struct Plugin {
 	manifest: Manifest,
 	origin: PluginOrigin,
@@ -108,7 +113,13 @@ pub struct Plugin {
 	runtime: Option<Runtime>,
 	icons: BTreeMap<String, String>,
 	settings: RwLock<Arc<PluginSettings>>,
-	instance: Mutex<Option<Running>>,
+
+	/// The instance that drives the sessions.
+	sessions: Mutex<Option<Running>>,
+
+	/// The instance that detects the agents and lists their models.
+	detection: Mutex<Option<Running>>,
+
 	instantiations: AtomicU64,
 }
 
@@ -145,7 +156,8 @@ impl Plugin {
 			limits,
 			environment,
 			runtime,
-			instance: Mutex::new(None),
+			sessions: Mutex::new(None),
+			detection: Mutex::new(None),
 			instantiations: AtomicU64::new(0),
 		});
 	}
@@ -225,10 +237,14 @@ impl Plugin {
 		return self.origin.is_approved();
 	}
 
-	/// Whether the plugin has an instance in memory. It waits for a call that
-	/// is running, because that call holds the instance.
+	/// Whether the plugin has an instance in memory, for its sessions or for
+	/// detection. It waits for the calls that are running, because each call
+	/// holds its instance.
 	pub async fn has_instance(&self) -> bool {
-		return self.instance.lock().await.is_some();
+		let sessions = self.sessions.lock().await.is_some();
+		let detection = self.detection.lock().await.is_some();
+
+		return sessions || detection;
 	}
 
 	/// How many instances the host has created for the plugin. An instance
@@ -238,15 +254,16 @@ impl Plugin {
 		return self.instantiations.load(Ordering::Relaxed);
 	}
 
-	/// Asks the plugin about an agent, creating the instance if there is none.
-	/// The plugin gets its settings with the question, and the program of its
-	/// agent runs as the person set it, with the agent's variables (D-0085).
+	/// Asks the plugin about an agent, in the instance for detection, which is
+	/// created if there is none. The plugin gets its settings with the
+	/// question, and the program of its agent runs as the person set it, with
+	/// the agent's variables (D-0085).
 	///
-	/// A call that fails drops the instance, so the next call starts a fresh
+	/// A call that fails drops its instance, so the next call starts a fresh
 	/// one. So does a call that the host drops before it ends, for example
 	/// when the caller gives up: the call holds the instance while it runs and
-	/// hands it back only when it succeeds. Calls into one plugin run one at a
-	/// time.
+	/// hands it back only when it succeeds. The instance that drives the
+	/// sessions stays.
 	///
 	/// # Errors
 	///
@@ -258,7 +275,7 @@ impl Plugin {
 		let agent_program = current.agent_program(&self.manifest);
 		drop(current);
 
-		let mut slot = self.instance.lock().await;
+		let mut slot = self.detection.lock().await;
 		let mut running = self.take_instance(&mut slot).await?;
 
 		let status = running.detect(agent, &settings, agent_program, &self.limits).await?;
@@ -272,8 +289,10 @@ impl Plugin {
 	/// Tells the driver that a session starts or resumes, with the settings of
 	/// the plugin, and gets what starts the agent's process (D-0080).
 	///
-	/// Calls of the driver follow the rules of [`detect`](Self::detect), and
-	/// reach no program. An answer that the host refuses is an error, and the
+	/// The calls of a session run in the instance that drives the sessions,
+	/// and follow the rules of [`detect`](Self::detect): a call that fails
+	/// drops that instance, and with it the state of every session. They reach
+	/// no program. An answer that the host refuses is an error, and the
 	/// instance stays, since the call itself ended.
 	///
 	/// # Errors
@@ -283,7 +302,7 @@ impl Plugin {
 	/// returned.
 	pub async fn start_session(&self, start: &SessionStart) -> Result<SessionLaunch, CallError> {
 		let session = start.to_interface(interface_settings(&self.settings()));
-		let mut slot = self.instance.lock().await;
+		let mut slot = self.sessions.lock().await;
 		let (mut running, driver) = self.take_driver(&mut slot).await?;
 
 		let launch = running.start_session(&driver, &session, &self.limits).await?;
@@ -302,7 +321,7 @@ impl Plugin {
 	///
 	/// Returns an error as [`start_session`](Self::start_session) does.
 	pub async fn on_output(&self, session: &SessionIdentifier, line: &str) -> Result<Vec<DriverAction>, CallError> {
-		let mut slot = self.instance.lock().await;
+		let mut slot = self.sessions.lock().await;
 		let (mut running, driver) = self.take_driver(&mut slot).await?;
 
 		let actions = running.on_output(&driver, session.as_str(), line, &self.limits).await?;
@@ -325,7 +344,7 @@ impl Plugin {
 		command: &DriverCommand,
 	) -> Result<Vec<DriverAction>, CallError> {
 		let command = command.to_interface();
-		let mut slot = self.instance.lock().await;
+		let mut slot = self.sessions.lock().await;
 		let (mut running, driver) = self.take_driver(&mut slot).await?;
 
 		let actions = running.on_command(&driver, session.as_str(), &command, &self.limits).await?;
@@ -348,7 +367,7 @@ impl Plugin {
 		session: &SessionIdentifier,
 		code: Option<i32>,
 	) -> Result<Vec<DriverAction>, CallError> {
-		let mut slot = self.instance.lock().await;
+		let mut slot = self.sessions.lock().await;
 		let (mut running, driver) = self.take_driver(&mut slot).await?;
 
 		let actions = running.on_exit(&driver, session.as_str(), code, &self.limits).await?;
@@ -360,14 +379,15 @@ impl Plugin {
 	}
 
 	/// Asks the driver how to run `agent` once so that it lists its models,
-	/// with the settings of the plugin (T-0078).
+	/// with the settings of the plugin (T-0078). The listing runs in the
+	/// instance for detection, as [`detect`](Self::detect) does.
 	///
 	/// # Errors
 	///
 	/// Returns an error as [`start_session`](Self::start_session) does.
 	pub async fn list_models(&self, agent: &str) -> Result<ModelListing, CallError> {
 		let settings = interface_settings(&self.settings());
-		let mut slot = self.instance.lock().await;
+		let mut slot = self.detection.lock().await;
 		let (mut running, driver) = self.take_driver(&mut slot).await?;
 
 		let listing = running.list_models(&driver, agent, &settings, &self.limits).await?;
@@ -379,14 +399,15 @@ impl Plugin {
 	}
 
 	/// Gives the driver a line that `agent` wrote during a listing, without
-	/// the line feed, and gets the models once a line holds them.
+	/// the line feed, and gets the models once a line holds them. The call runs
+	/// in the instance for detection, as [`list_models`](Self::list_models) does.
 	///
 	/// # Errors
 	///
 	/// Returns an error as [`start_session`](Self::start_session) does, and when
 	/// the models do not decode.
 	pub async fn on_listing_output(&self, agent: &str, line: &str) -> Result<Option<Vec<AgentModel>>, CallError> {
-		let mut slot = self.instance.lock().await;
+		let mut slot = self.detection.lock().await;
 		let (mut running, driver) = self.take_driver(&mut slot).await?;
 
 		let models = running.on_listing_output(&driver, agent, line, &self.limits).await?;
