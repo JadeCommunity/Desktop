@@ -372,6 +372,21 @@ fn lock_is_taken_while_status_checks_run() -> TestResult {
 }
 
 #[test]
+fn lock_gives_up_on_a_shared_lock_that_stays() -> TestResult {
+	let root = tempfile::tempdir()?;
+	let directory = root.path().join("state");
+
+	drop(HostLock::acquire(&directory)?);
+
+	let _shared = hold_like_a_status_check(&directory)?;
+	let lock = HostLock::acquire(&directory);
+
+	assert!(matches!(lock, Err(StateError::SharedLockHeld { .. })), "{lock:?}");
+
+	return Ok(());
+}
+
+#[test]
 fn lock_creates_a_private_directory() -> TestResult {
 	let root = tempfile::tempdir()?;
 	let directory = root.path().join("state");

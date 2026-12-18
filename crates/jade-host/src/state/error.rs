@@ -37,6 +37,10 @@ pub enum StateError {
 	#[error("another host holds the lock {}", path.display())]
 	HostRunning { path: PathBuf },
 
+	/// A process that is not a host kept a shared lock on the lock file.
+	#[error("a process holds a shared lock on {} and did not release it within {seconds} seconds", path.display())]
+	SharedLockHeld { path: PathBuf, seconds: u64 },
+
 	/// A file or folder could not be read or written.
 	#[error("{}: {source}", path.display())]
 	Io {

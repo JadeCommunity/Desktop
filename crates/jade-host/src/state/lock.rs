@@ -5,9 +5,20 @@ use std::fs::OpenOptions;
 use std::fs::TryLockError;
 use std::io::ErrorKind;
 use std::path::Path;
+use std::thread;
+use std::time::Duration;
+use std::time::Instant;
 
 /// The name of the lock file in the state directory.
 pub const LOCK_FILE_NAME: &str = "host.lock";
+
+/// How long a host waits for a lock that no host holds. A status check holds
+/// it for a few microseconds, so a lock that stays taken this long belongs to
+/// a process that is not part of Jade.
+const SHARED_LOCK_LIMIT: Duration = Duration::from_secs(5);
+
+/// How long a host waits before it tries the lock again.
+const RETRY_INTERVAL: Duration = Duration::from_millis(1);
 
 /// The right to run the host of one state directory.
 ///
@@ -25,12 +36,18 @@ pub struct HostLock {
 impl HostLock {
 	/// Creates the state directory when it is missing, with the mode that
 	/// [`StateDirectory::open`](super::StateDirectory::open) gives it, and takes
-	/// an exclusive lock on the lock file inside it. This does not wait.
+	/// an exclusive lock on the lock file inside it.
+	///
+	/// This does not wait for another host. A status check holds a shared lock
+	/// for an instant (see [`is_held`](Self::is_held)), so while the lock is
+	/// taken and no host holds it, this tries again for up to five seconds.
 	///
 	/// # Errors
 	///
-	/// Returns [`StateError::HostRunning`] when another process holds the lock,
-	/// and an error when the directory or the file cannot be made or locked.
+	/// Returns [`StateError::HostRunning`] when another host holds the lock,
+	/// [`StateError::SharedLockHeld`] when a shared lock stays for five
+	/// seconds, and an error when the directory or the file cannot be made or
+	/// locked.
 	pub fn acquire(directory: &Path) -> Result<Self, StateError> {
 		secure(directory)?;
 
@@ -43,20 +60,34 @@ impl HostLock {
 			.open(&path)
 			.map_err(|source| StateError::io(&path, source))?;
 
-		return match file.try_lock() {
-			Ok(()) => Ok(Self { _file: file }),
-			Err(TryLockError::WouldBlock) => Err(StateError::HostRunning { path }),
-			Err(TryLockError::Error(source)) => Err(StateError::io(&path, source)),
-		};
+		let deadline = Instant::now() + SHARED_LOCK_LIMIT;
+
+		loop {
+			match file.try_lock() {
+				Ok(()) => return Ok(Self { _file: file }),
+				Err(TryLockError::WouldBlock) => {}
+				Err(TryLockError::Error(source)) => return Err(StateError::io(&path, source)),
+			}
+
+			if Self::is_held(directory)? {
+				return Err(StateError::HostRunning { path });
+			}
+
+			if Instant::now() >= deadline {
+				return Err(StateError::SharedLockHeld { path, seconds: SHARED_LOCK_LIMIT.as_secs() });
+			}
+
+			thread::sleep(RETRY_INTERVAL);
+		}
 	}
 
-	/// Tells whether a process holds the lock of the state directory, which is
-	/// the case from the start of a host until it ends. A directory without a
-	/// lock file has no host.
+	/// Tells whether a host holds the lock of the state directory, which is the
+	/// case from the start of a host until it ends. A directory without a lock
+	/// file has no host.
 	///
-	/// The check takes a shared lock for an instant, so a host that starts in
-	/// that instant finds the lock taken and stops. Call it only after the
-	/// host did not answer.
+	/// The check takes a shared lock for an instant. Only a host holds the lock
+	/// exclusively, so a shared lock that another process holds does not count,
+	/// and a host that starts in that instant tries the lock again.
 	///
 	/// # Errors
 	///
