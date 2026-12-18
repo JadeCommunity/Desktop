@@ -1,12 +1,34 @@
 //! `jade serve`, `jade status` and `jade stop`, run as the real binary on a
 //! state directory of their own.
 
+use jade_client::Client;
+use jade_client::ClientConfiguration;
+use jade_client::LiveSession;
+use jade_client::SessionStatus;
 use jade_host::state::HostLock;
+use jade_protocol::AgentIdentifier;
+use jade_protocol::PromptContent;
+use jade_protocol::SessionIdentifier;
+use jade_protocol::StopReason;
+use jade_protocol::TextContent;
+use jade_protocol::Turn;
+use jade_protocol::TurnState;
+use jade_protocol::method::ProjectAdd;
+use jade_protocol::method::ProjectAddParameters;
+use jade_protocol::method::SessionCreate;
+use jade_protocol::method::SessionCreateParameters;
+use jade_protocol::method::SessionPrompt;
+use jade_protocol::method::SessionPromptParameters;
+use rustix::process::Pid;
+use rustix::process::test_kill_process;
 use std::fs;
 use std::io::BufRead;
 use std::io::BufReader;
 use std::io::Read;
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
+use std::path::Path;
+use std::path::PathBuf;
 use std::process::Command;
 use std::process::ExitStatus;
 use std::thread;
@@ -16,6 +38,8 @@ use support::LIMIT;
 use support::RunningHost;
 use support::Sandbox;
 use support::text;
+use tokio::runtime::Runtime;
+use tokio::time::timeout;
 
 mod support;
 
@@ -27,6 +51,116 @@ fn send_terminate_signal(host: &RunningHost) {
 		.expect("kill runs");
 
 	assert!(status.success(), "kill failed");
+}
+
+/// Puts a fake `pi` first on the `PATH` of the agents that the hosts of the
+/// sandbox start, through the configuration file, and returns the file in
+/// which the agent writes its process identifier.
+///
+/// It prints a version that the Pi plugin supports. As an agent it never
+/// answers, so a turn runs until something ends it, and it ignores the end of
+/// its input, so only a signal ends it.
+fn install_fake_pi(sandbox: &Sandbox) -> PathBuf {
+	let programs = sandbox.directory.path().join("programs");
+	let configuration = sandbox.directory.path().join("configuration/jade");
+	let process_file = sandbox.directory.path().join("agent.process");
+
+	fs::create_dir_all(&programs).expect("the folder of the programs");
+	fs::create_dir_all(&configuration).expect("the configuration folder");
+
+	let program = programs.join("pi");
+	let script = format!(
+		"#!/bin/sh\ncase \"$1\" in\n--version) echo 1.8.0 ;;\n*) echo $$ > '{}'; exec sleep 600 ;;\nesac\n",
+		process_file.display()
+	);
+
+	fs::write(&program, script).expect("the fake pi");
+	fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("the fake pi can run");
+
+	let path = format!("{}:/usr/bin:/bin", programs.display());
+
+	fs::write(configuration.join("config.toml"), format!("[environment.replace]\nPATH = \"{path}\"\n"))
+		.expect("the configuration file");
+
+	return process_file;
+}
+
+/// The process identifier that the fake `pi` wrote to `file`, once it wrote it.
+fn agent_process(file: &Path) -> Pid {
+	let deadline = Instant::now() + LIMIT;
+
+	loop {
+		let process = fs::read_to_string(file)
+			.ok()
+			.and_then(|text| return text.trim().parse().ok())
+			.and_then(Pid::from_raw);
+
+		if let Some(process) = process {
+			return process;
+		}
+
+		assert!(Instant::now() < deadline, "no agent wrote its process identifier within {LIMIT:?}");
+		thread::sleep(Duration::from_millis(20));
+	}
+}
+
+fn assert_gone(process: Pid) {
+	let deadline = Instant::now() + LIMIT;
+
+	while test_kill_process(process).is_ok() {
+		assert!(Instant::now() < deadline, "the agent (process {process}) still runs");
+		thread::sleep(Duration::from_millis(20));
+	}
+}
+
+/// Adds a project, creates a session of the fake `pi` in it and sends it a
+/// prompt, so that a turn runs.
+async fn start_a_turn(client: &Client, folder: &Path) -> SessionIdentifier {
+	let folder = folder.to_str().expect("a path in UTF-8").to_owned();
+
+	let project = client
+		.request::<ProjectAdd>(&ProjectAddParameters { folder, name: None })
+		.await
+		.expect("the project is added");
+
+	let session = client
+		.request::<SessionCreate>(&SessionCreateParameters {
+			project: project.identifier,
+			agent: AgentIdentifier::new("pi"),
+		})
+		.await
+		.expect("the session is created");
+
+	let prompt = vec![PromptContent::Text(TextContent::new("Work"))];
+
+	client
+		.request::<SessionPrompt>(&SessionPromptParameters { session: session.identifier.clone(), prompt })
+		.await
+		.expect("the prompt is sent");
+
+	return session.identifier;
+}
+
+/// The turn of a session, from the snapshot that the host sends.
+async fn turn_of(client: &Client, session: SessionIdentifier) -> Turn {
+	let live = LiveSession::start(client, session);
+	let mut changes = live.watch();
+
+	loop {
+		{
+			let reading = changes.borrow_and_update();
+
+			if let SessionStatus::Failed(error) = &reading.status {
+				panic!("the session cannot be followed: {error}");
+			}
+
+			if let (SessionStatus::Ready, Some(state)) = (&reading.status, &reading.state) {
+				return state.turn.clone();
+			}
+		}
+
+		changes.changed().await.expect("the session is followed");
+	}
 }
 
 fn wait_for_exit(host: &mut RunningHost) -> ExitStatus {
@@ -270,6 +404,51 @@ fn command_line_stop_ends_the_host() {
 	assert!(wait_for_exit(&mut host).success(), "the host exited with an error");
 	assert!(!sandbox.socket().exists(), "the socket file is still there");
 	assert!(!HostLock::is_held(&sandbox.state()).expect("the lock file can be read"), "the lock is still held");
+}
+
+#[test]
+fn command_line_stop_during_a_turn_ends_the_agent_and_interrupts_the_session() {
+	let sandbox = Sandbox::new();
+	let process_file = install_fake_pi(&sandbox);
+	let folder = sandbox.directory.path().join("project");
+	let runtime = Runtime::new().expect("a Tokio runtime");
+
+	fs::create_dir_all(&folder).expect("the folder of the project");
+
+	let mut host = sandbox.start_host();
+
+	let session = runtime.block_on(async {
+		let client = Client::start(ClientConfiguration::in_state_directory(&sandbox.state()));
+		let session = timeout(LIMIT, start_a_turn(&client, &folder))
+			.await
+			.expect("the turn starts in time");
+		let turn = timeout(LIMIT, turn_of(&client, session.clone()))
+			.await
+			.expect("the snapshot comes in time");
+
+		assert_eq!(turn.state, TurnState::Running);
+
+		return session;
+	});
+
+	let agent = agent_process(&process_file);
+	let output = sandbox.run("stop");
+
+	assert!(output.status.success(), "{}", text(&output.stderr));
+	assert!(wait_for_exit(&mut host).success(), "the host exited with an error");
+	assert_gone(agent);
+
+	let _host = sandbox.start_host();
+
+	let turn = runtime.block_on(async {
+		let client = Client::start(ClientConfiguration::in_state_directory(&sandbox.state()));
+
+		return timeout(LIMIT, turn_of(&client, session))
+			.await
+			.expect("the snapshot comes in time");
+	});
+
+	assert_eq!(turn, Turn { state: TurnState::Idle, stop_reason: Some(StopReason::HostStopped) });
 }
 
 #[test]
