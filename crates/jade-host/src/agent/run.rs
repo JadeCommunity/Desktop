@@ -302,10 +302,7 @@ impl Run {
 			Request::Answer { answer, by } => self.answer(*answer, by).await,
 			Request::Close => self.end(Ending::Requested),
 			Request::HostStopping => {
-				if self.record.turn() != TurnState::Idle {
-					self.record.end_turn(Some(StopReason::HostStopped));
-				}
-
+				self.record.end_turn(Some(StopReason::HostStopped));
 				self.end(Ending::HostStopping);
 			}
 			Request::PluginFailed { error } => {
@@ -423,9 +420,7 @@ impl Run {
 			sessions.sign_in_required(&self.record.details().agent, &hint);
 		}
 
-		if self.record.turn() != TurnState::Idle {
-			self.record.end_turn(Some(StopReason::Refused));
-		}
+		self.record.end_turn(Some(StopReason::Refused));
 
 		self.record
 			.set_error(Some(SessionError { message: hint, standard_error: Vec::new() }));
@@ -500,14 +495,12 @@ impl Run {
 			}
 		}
 
-		if self.record.turn() != TurnState::Idle {
-			let reason = match self.ending {
-				Some(Ending::HostStopping) => StopReason::HostStopped,
-				_ => StopReason::AgentExited,
-			};
+		let reason = match self.ending {
+			Some(Ending::HostStopping) => StopReason::HostStopped,
+			_ => StopReason::AgentExited,
+		};
 
-			self.record.end_turn(Some(reason));
-		}
+		self.record.end_turn(Some(reason));
 
 		// An ask outside a turn waits too, and no agent is left to take its
 		// answer.

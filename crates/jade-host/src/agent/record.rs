@@ -207,23 +207,24 @@ impl SessionRecord {
 		drop(state);
 	}
 
-	/// The turn ends, with the reason the agent or the host gave. The asks
-	/// that still wait can no longer be answered. A session that the person
-	/// settled during the turn settles now.
+	/// The turn ends, with the reason the agent or the host gave, and gets its
+	/// end time. The asks that still wait can no longer be answered. A session
+	/// that the person settled during the turn settles now.
 	///
-	/// Only a turn that runs gets its end time, so a driver that ends a turn
-	/// again keeps the first end.
+	/// A turn that already ended keeps its first end, reason and time. A driver
+	/// ends the turn again when its agent exits after the host ended the turn,
+	/// as when the host stops (D-0042).
 	pub(super) fn end_turn(&self, reason: Option<StopReason>) {
 		let mut state = self.lock();
-
 		let content = state.cache.content();
-		let mut times = content.extras().turn_times.last().cloned();
 
-		if content.turn().state != TurnState::Idle
-			&& let Some(times) = &mut times
-		{
-			times.ended_at = Some(now());
+		if content.turn().state == TurnState::Idle {
+			return;
 		}
+
+		let times = content.extras().turn_times.last().cloned().map(|times| {
+			return TurnTimes { ended_at: Some(now()), ..times };
+		});
 
 		self.cancel_pending(&mut state);
 		self.publish_turn(&mut state, TurnState::Idle, reason, times);

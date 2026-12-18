@@ -157,23 +157,26 @@ async fn two_turns_keep_their_own_times_in_order() {
 }
 
 #[tokio::test]
-async fn a_second_end_of_the_driver_keeps_the_first_end_time() {
-	let script = json!({ "prompt": [done("turnEnded"), json!({ "sleep": 50 }), done("cancelled")] });
+async fn a_second_end_of_the_driver_keeps_the_first_reason_and_end_time() {
+	// The text after the second end names the reply of the third turn, because
+	// the plugin counts each end.
+	let script = json!({
+		"prompt": [done("turnEnded"), json!({ "sleep": 50 }), done("cancelled"), text("after")],
+	});
+
 	let fixture = Fixture::new(&script);
 	let mut client = fixture.client().await;
 	let session = client.create("first").await;
 
 	prompt(&mut client, &session.identifier, "Work").await;
 
-	let mut updates = client.updates_until(ends_turn).await;
-	updates.extend(client.updates_until(ends_turn).await);
-
+	let updates = client.updates_until(|update| return sets_message(update, "reply-2")).await;
 	let snapshot = snapshot(&fixture, &session.identifier).await;
-	let ends: Vec<Option<TurnTimes>> = times_of(&updates).split_off(1);
 
-	assert_eq!(ends[0], ends[1]);
-	assert_eq!(snapshot.turn.stop_reason, Some(StopReason::Cancelled), "the last stop reason stays");
-	assert_eq!(snapshot.turn_times, ends.into_iter().flatten().take(1).collect::<Vec<_>>());
+	let [_, end] = times_of(&updates).try_into().expect("the turn starts and ends once");
+
+	assert_eq!(snapshot.turn.stop_reason, Some(StopReason::TurnEnded), "the first stop reason stays");
+	assert_eq!(snapshot.turn_times, Vec::from_iter(end));
 }
 
 #[tokio::test]
