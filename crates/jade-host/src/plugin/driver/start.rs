@@ -78,21 +78,30 @@ impl SessionLaunch {
 		plugin: &str,
 		session: &SessionIdentifier,
 	) -> Result<Self, CallError> {
-		let mut environment = BTreeMap::new();
-
-		for variable in launch.environment {
-			if !is_valid_variable_name(&variable.name) {
-				return Err(CallError::InvalidLaunch {
-					plugin: plugin.to_owned(),
-					reason: format!("{:?} cannot be the name of a variable", variable.name),
-				});
-			}
-
-			environment.insert(variable.name, variable.value);
-		}
-
+		let environment = decode_environment(launch.environment, plugin)?;
 		let actions = decode_actions(launch.actions, plugin, session)?;
 
 		return Ok(Self { arguments: launch.arguments, environment, actions });
 	}
+}
+
+/// Checks the variables that the plugin `plugin` returned to start its agent.
+pub(super) fn decode_environment(
+	variables: Vec<driver::Variable>,
+	plugin: &str,
+) -> Result<BTreeMap<String, String>, CallError> {
+	let mut environment = BTreeMap::new();
+
+	for variable in variables {
+		if !is_valid_variable_name(&variable.name) {
+			return Err(CallError::InvalidLaunch {
+				plugin: plugin.to_owned(),
+				reason: format!("{:?} cannot be the name of a variable", variable.name),
+			});
+		}
+
+		environment.insert(variable.name, variable.value);
+	}
+
+	return Ok(environment);
 }

@@ -1,4 +1,6 @@
 use super::detection::detect_agent;
+use crate::agent::ListingOptions;
+use crate::agent::listing::list_models;
 use crate::environment::HostEnvironment;
 use crate::plugin::PluginHost;
 use crate::socket::DEFAULT_RETENTION;
@@ -7,6 +9,7 @@ use crate::socket::Topic;
 use jade_protocol::Agent;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentListResult;
+use jade_protocol::AgentModel;
 use jade_protocol::AgentState;
 use jade_protocol::AgentsSnapshot;
 use jade_protocol::Update;
@@ -21,9 +24,12 @@ use std::sync::Weak;
 /// The agents that the plugins of a host declare, with their status.
 ///
 /// Detecting runs when the host starts and when a client asks for a refresh
-/// (D-0043). Between those, the list changes only when a session teaches the
-/// host that an agent needs a sign-in (see [`sign_in_required`]). A change
-/// reaches the subscribers of the topic `agents` as an `agents/agent` update,
+/// (D-0043). After each detection, the host runs every installed agent once,
+/// in the background, to list its models (T-0078), and an agent keeps the
+/// models it had until the new list comes. Between those, the list changes
+/// only when a session teaches the host that an agent needs a sign-in (see
+/// [`sign_in_required`]). A change reaches the subscribers of the topic
+/// `agents` as an `agents/agent` update,
 /// and a subscription that gives no sequence number starts with a snapshot
 /// (D-0083). The sequence numbers live in memory, so they start again with the
 /// host (D-0081).
@@ -39,6 +45,7 @@ pub struct AgentStatuses {
 struct Inner {
 	plugins: Arc<PluginHost>,
 	environment: Arc<HostEnvironment>,
+	listing: ListingOptions,
 	state: Mutex<State>,
 	topic: Topic,
 
@@ -54,14 +61,20 @@ struct State {
 	/// The hints of the agents that a session said need a sign-in, since the
 	/// last refresh.
 	taught: BTreeMap<AgentIdentifier, String>,
+
+	/// The number of the last listing that started for each agent. Only that
+	/// listing stores its models, so one that a refresh replaced changes
+	/// nothing when it ends.
+	listings: BTreeMap<AgentIdentifier, u64>,
 }
 
 impl AgentStatuses {
 	/// The agents that `plugins` declare, with no status yet: the list is empty
 	/// until the first [`refresh`](Self::refresh). `environment` gives the
-	/// PATH that the host searches (D-0043).
+	/// PATH that the host searches (D-0043), and `listing` where and for how
+	/// long the agents run to list their models.
 	#[must_use]
-	pub fn new(plugins: Arc<PluginHost>, environment: Arc<HostEnvironment>) -> Self {
+	pub fn new(plugins: Arc<PluginHost>, environment: Arc<HostEnvironment>, listing: ListingOptions) -> Self {
 		let inner = Arc::new_cyclic(|inner: &Weak<Inner>| {
 			let inner = inner.clone();
 
@@ -72,6 +85,7 @@ impl AgentStatuses {
 			return Inner {
 				plugins,
 				environment,
+				listing,
 				state: Mutex::new(State::default()),
 				topic,
 				detecting: tokio::sync::Mutex::new(()),
@@ -85,9 +99,10 @@ impl AgentStatuses {
 	/// [`refresh`](Self::refresh) do together.
 	///
 	/// Detection runs each plugin's code, so it takes as long as the plugins'
-	/// `--version` runs do, each under the limits of the plugin (D-0034).
-	pub async fn detect(plugins: Arc<PluginHost>, environment: Arc<HostEnvironment>) -> Self {
-		let statuses = Self::new(plugins, environment);
+	/// `--version` runs do, each under the limits of the plugin (D-0034). The
+	/// listings of the models go on after it returns.
+	pub async fn detect(plugins: Arc<PluginHost>, environment: Arc<HostEnvironment>, listing: ListingOptions) -> Self {
+		let statuses = Self::new(plugins, environment, listing);
 		statuses.refresh().await;
 
 		return statuses;
@@ -110,14 +125,34 @@ impl AgentStatuses {
 	/// and returns the new list. What sessions taught the host is forgotten:
 	/// an agent that needs a sign-in shows so again only when its plugin's
 	/// detection says it, or when another session finds out.
+	///
+	/// The models of each installed agent are listed again in the background,
+	/// and reach the topic when they come. The list that this returns has the
+	/// models that the agents had.
 	pub async fn refresh(&self) -> AgentListResult {
 		let _detecting = self.inner.detecting.lock().await;
 
 		self.inner.lock().taught.clear();
 
 		let detected = self.inner.detect_all().await;
+		let list = self.inner.store(detected);
 
-		return self.inner.store(detected);
+		self.list_models(&list.agents);
+
+		return list;
+	}
+
+	/// The models that `agent` offers, as the host last listed them. Empty for
+	/// an agent that the list does not have, or whose models did not come.
+	#[must_use]
+	pub fn models(&self, agent: &AgentIdentifier) -> Vec<AgentModel> {
+		return self
+			.inner
+			.lock()
+			.agents
+			.iter()
+			.find(|known| return known.identifier == *agent)
+			.map_or_default(|known| return known.models.clone());
 	}
 
 	/// A session of `agent` showed that it needs the person to sign in. The
@@ -164,6 +199,8 @@ impl AgentStatuses {
 		let detected = self.inner.detect_one(agent).await;
 		let stored = self.inner.store(detected);
 
+		self.list_models(stored.agents.iter().filter(|known| return known.identifier == *agent));
+
 		let unsupported = stored
 			.agents
 			.into_iter()
@@ -173,6 +210,39 @@ impl AgentStatuses {
 			Some(known) => Err(AgentNotReady { agent: known.identifier, state: known.state, hint: known.hint }),
 			None => Ok(()),
 		};
+	}
+
+	/// Starts a listing of the models of each installed agent of `agents`, in
+	/// the background. Each one replaces the listing of its agent that runs.
+	fn list_models<'a>(&self, agents: impl IntoIterator<Item = &'a Agent>) {
+		let installed = agents.into_iter().filter(|agent| return agent.state == AgentState::Installed);
+
+		for agent in installed {
+			let identifier = agent.identifier.clone();
+			let plugin = agent.plugin.clone();
+			let number = self.inner.start_listing(&identifier);
+
+			let inner = Arc::downgrade(&self.inner);
+			let plugins = Arc::clone(&self.inner.plugins);
+			let environment = Arc::clone(&self.inner.environment);
+			let options = self.inner.listing.clone();
+
+			tokio::spawn(async move {
+				let Some(plugin) = plugins.plugin(plugin.as_str()) else {
+					return;
+				};
+
+				// A listing that fails leaves the agent with no models: the
+				// person then starts a session with the agent's default model.
+				let models = list_models(plugin, identifier.as_str(), &environment, &options)
+					.await
+					.unwrap_or_default();
+
+				if let Some(inner) = inner.upgrade() {
+					inner.store_models(&identifier, number, models);
+				}
+			});
+		}
 	}
 
 	fn state_of(&self, agent: &AgentIdentifier) -> Option<AgentState> {
@@ -219,7 +289,8 @@ impl Inner {
 
 	/// Puts `detected` into the list, with what sessions taught the host on
 	/// top, and tells the subscribers of each agent that changed. An agent that
-	/// the list does not have yet is added at the end.
+	/// the list does not have yet is added at the end. An agent that is still
+	/// installed keeps the models it had, and any other has none.
 	fn store(&self, detected: Vec<Agent>) -> AgentListResult {
 		let mut state = self.lock();
 
@@ -228,11 +299,18 @@ impl Inner {
 				teach(&mut agent, hint);
 			}
 
-			match state
+			let known = state
 				.agents
 				.iter_mut()
-				.find(|known| return known.identifier == agent.identifier)
+				.find(|known| return known.identifier == agent.identifier);
+
+			if let Some(known) = &known
+				&& agent.state == AgentState::Installed
 			{
+				agent.models.clone_from(&known.models);
+			}
+
+			match known {
 				Some(known) if *known == agent => continue,
 				Some(known) => known.clone_from(&agent),
 				None => state.agents.push(agent.clone()),
@@ -245,6 +323,44 @@ impl Inner {
 		drop(state);
 
 		return list;
+	}
+
+	/// Gives `agent` the number of a new listing, which replaces the one
+	/// that runs.
+	fn start_listing(&self, agent: &AgentIdentifier) -> u64 {
+		let mut state = self.lock();
+		let number = state.listings.get(agent).map_or(1, |last| return last + 1);
+
+		state.listings.insert(agent.clone(), number);
+		drop(state);
+
+		return number;
+	}
+
+	/// Stores the models of the listing `number` of `agent`, and tells the
+	/// subscribers when they changed. A listing that another one replaced, and
+	/// the models of an agent that is no longer installed, change nothing.
+	fn store_models(&self, agent: &AgentIdentifier, number: u64, models: Vec<AgentModel>) {
+		let mut state = self.lock();
+
+		if state.listings.get(agent) != Some(&number) {
+			return;
+		}
+
+		let Some(known) = state.agents.iter_mut().find(|known| return known.identifier == *agent) else {
+			return;
+		};
+
+		if known.state != AgentState::Installed || known.models == models {
+			return;
+		}
+
+		known.models = models;
+
+		let update = Update::Agent(known.clone());
+
+		self.topic.publish(encode(&update));
+		drop(state);
 	}
 
 	fn list(&self) -> AgentListResult {

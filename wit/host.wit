@@ -2,7 +2,7 @@
 ///
 /// The version in the package identifier is the version of the host API that a
 /// plugin targets. The host supports a range of versions at once (D-0032).
-package jade:host@0.4.0;
+package jade:host@0.5.0;
 
 /// Finding and running programs on the host.
 ///
@@ -196,6 +196,20 @@ interface driver {
         actions: list<action>,
     }
 
+    /// What the host needs to run an agent once, so that it lists the models
+    /// it offers before any session exists (T-0078).
+    record listing {
+        /// Arguments for this run. They take the place of the arguments of a
+        /// session in `launch`.
+        arguments: list<string>,
+        /// Variables for this run. They take the place of the variables of a
+        /// session in `launch`.
+        environment: list<variable>,
+        /// The bytes that the host writes to the agent's standard input. The
+        /// host closes the input after them.
+        input: list<u8>,
+    }
+
     /// The person's answer to a permission request.
     record permission-answer {
         /// The identifier of the permission request.
@@ -284,6 +298,21 @@ interface driver {
     /// with nothing when a signal ended it. The session gets no other call
     /// until it starts again, so the driver can drop what it keeps for it.
     on-exit: func(session: string, code: option<s32>) -> list<action>;
+
+    /// Says how to run `agent` once so that it lists its models. `settings`
+    /// holds every setting that the manifest declares.
+    ///
+    /// The host starts the program of the manifest as it does for a session,
+    /// with the variables and the settings of the person, in an empty folder.
+    /// It writes the input of the listing, closes the input, and calls
+    /// `on-listing-output` with each line that the agent writes, until the
+    /// driver returns the models, the agent exits or a time limit passes.
+    list-models: func(agent: string, settings: list<setting>) -> listing;
+
+    /// Translates a line that `agent` wrote during a listing, without the
+    /// line feed. Returns the models, as the JSON of a list of `AgentModel`,
+    /// once a line holds them, and nothing for any other line.
+    on-listing-output: func(agent: string, line: string) -> option<string>;
 }
 
 /// What the server entry of a plugin imports and exports.

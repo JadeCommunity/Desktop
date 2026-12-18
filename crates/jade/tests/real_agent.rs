@@ -16,6 +16,7 @@
 //! ```
 
 use jade::default_plugins::DEFAULT_PLUGINS;
+use jade_host::agent::ListingOptions;
 use jade_host::agent::SessionOptions;
 use jade_host::agent::Sessions;
 use jade_host::agent::add_session_methods;
@@ -476,7 +477,8 @@ impl Host {
 
 		let plugins = Arc::new(plugins);
 		let environment = Arc::new(environment);
-		let statuses = AgentStatuses::detect(Arc::clone(&plugins), Arc::clone(&environment)).await;
+		let listing = ListingOptions::new(state.listing());
+		let statuses = AgentStatuses::detect(Arc::clone(&plugins), Arc::clone(&environment), listing).await;
 
 		let sessions = Sessions::new(
 			plugins,

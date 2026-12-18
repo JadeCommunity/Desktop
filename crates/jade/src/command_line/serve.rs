@@ -1,5 +1,6 @@
 use super::ServeArguments;
 use super::ServeError;
+use jade_host::agent::ListingOptions;
 use jade_host::agent::ProjectFolders;
 use jade_host::agent::SessionOptions;
 use jade_host::agent::Sessions;
@@ -111,10 +112,13 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 	let environment = Arc::new(loaded.environment);
 
 	// Detecting runs each plugin's code, so a client that connects meanwhile
-	// waits in the socket's queue, as it does while the plugins load.
+	// waits in the socket's queue, as it does while the plugins load. The
+	// listings of the models go on in the background.
+	let listing = ListingOptions::new(state.listing());
+
 	let statuses = tokio::select! {
 		() = shutdown.wait() => return Ok(()),
-		statuses = AgentStatuses::detect(Arc::clone(&plugins), Arc::clone(&environment)) => statuses,
+		statuses = AgentStatuses::detect(Arc::clone(&plugins), Arc::clone(&environment), listing) => statuses,
 	};
 
 	let settings = ProfileSettings::new(Arc::clone(&plugins), file_settings, Arc::clone(&store), statuses.clone());

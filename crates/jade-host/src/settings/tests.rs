@@ -2,6 +2,7 @@
 
 use super::ProfileSettings;
 use super::add_setting_methods;
+use crate::agent::ListingOptions;
 use crate::agent::tests::support::Client;
 use crate::agent_status::AgentStatuses;
 use crate::agent_status::add_agent_methods;
@@ -48,7 +49,7 @@ const MANIFEST: &str = r#"
 identifier = "driver"
 name = "Driver"
 version = "0.3.0"
-host_api_version = "0.4.0"
+host_api_version = "0.5.0"
 interfaces = ["programs"]
 programs = ["sh"]
 exports = ["driver"]
@@ -158,7 +159,8 @@ async fn serve(root: &Path, configuration: &Configuration) -> (Arc<PluginHost>, 
 	plugins.configure(configuration, &store.settings().expect("the stored settings read"));
 
 	let plugins = Arc::new(plugins);
-	let statuses = within(AgentStatuses::detect(Arc::clone(&plugins), Arc::new(environment()))).await;
+	let listing = ListingOptions::new(root.join("listing"));
+	let statuses = within(AgentStatuses::detect(Arc::clone(&plugins), Arc::new(environment()), listing)).await;
 	let settings = ProfileSettings::new(Arc::clone(&plugins), configuration.plugins.clone(), store, statuses.clone());
 
 	let listener = UnixSocketListener::bind_in(&state).expect("the socket");

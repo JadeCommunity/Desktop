@@ -36,7 +36,8 @@ pub(super) struct AgentProcess {
 	/// end of the output.
 	pub output: mpsc::Receiver<Line>,
 
-	input: mpsc::UnboundedSender<Vec<u8>>,
+	/// The queue of the standard input. Nothing once the host closed it.
+	input: Option<mpsc::UnboundedSender<Vec<u8>>>,
 	standard_error: StandardErrorTail,
 	tasks: [JoinHandle<()>; 3],
 
@@ -92,13 +93,22 @@ impl AgentProcess {
 			tokio::spawn(standard_error.clone().read(standard_error_stream)),
 		];
 
-		return Ok(Self { child, output, input, standard_error, tasks, group });
+		return Ok(Self { child, output, input: Some(input), standard_error, tasks, group });
 	}
 
 	/// Queues `bytes` for the agent's standard input. Bytes for an agent that
-	/// closed its input are lost, and its end comes as an exit.
+	/// closed its input are lost, and its end comes as an exit, and so are bytes
+	/// after [`close_input`](Self::close_input).
 	pub(super) fn write(&self, bytes: Vec<u8>) {
-		let _ = self.input.send(bytes);
+		if let Some(input) = &self.input {
+			let _ = input.send(bytes);
+		}
+	}
+
+	/// Closes the agent's standard input once the bytes queued so far are
+	/// written, so that an agent that reads to the end of its input ends.
+	pub(super) fn close_input(&mut self) {
+		self.input = None;
 	}
 
 	/// Asks every process of the group to end.
