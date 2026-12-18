@@ -1,0 +1,30 @@
+use jade_protocol::Project;
+use jade_protocol::Session;
+use jade_protocol::SessionIdentifier;
+
+/// Why the host did not do what the person asked, in the words of the interface. `crate::controller` writes them from
+/// the error of the request.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refusal {
+	pub words: String,
+}
+
+impl Refusal {
+	#[must_use]
+	pub fn new(words: impl Into<String>) -> Self {
+		return Self { words: words.into() };
+	}
+}
+
+/// How the host answered an intent. `ShellState::receive` applies it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Reply {
+	/// The host opened the session, or refused to.
+	Opened { session: SessionIdentifier, result: Result<Session, Refusal> },
+
+	/// The host started a session, or refused to.
+	Created(Result<Session, Refusal>),
+
+	/// The host added the folder as a project, or refused to.
+	ProjectAdded(Result<Project, Refusal>),
+}

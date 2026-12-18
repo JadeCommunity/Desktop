@@ -74,8 +74,7 @@ pub fn sidebar(state: &ShellState, theme: &Theme) -> El {
 		.child(list.build());
 }
 
-/// The search field and, beside it, the button for a new session. What they do comes with T-0018 and T-0010: the
-/// field filters the rows that the state holds, and the button does nothing yet.
+/// The search field, which filters the rows, and beside it the button that starts a session.
 fn tools(state: &ShellState, theme: &Theme) -> El {
 	let search = SearchField::new(&state.search, SEARCH_SHORTCUT)
 		.on_edit(|state: &mut ShellState| &mut state.search)
@@ -87,7 +86,12 @@ fn tools(state: &ShellState, theme: &Theme) -> El {
 		.gap(theme.spacing.small)
 		.items_center()
 		.child(col().key("search").grow(1.0).shrink().child(search))
-		.child(IconButton::new(&REICON_EDIT, "New session").build().key("new-session"));
+		.child(
+			IconButton::new(&REICON_EDIT, "New session")
+				.on_press(|state: &mut ShellState, _| state.start_new_session())
+				.build()
+				.key("new-session"),
+		);
 }
 
 /// A short line in the middle of the list, where no row shows.

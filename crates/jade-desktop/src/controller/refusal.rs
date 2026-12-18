@@ -1,0 +1,105 @@
+//! The one table that turns what the host answered into the words of the interface.
+
+use jade_client::RequestError;
+use jade_protocol::method::ProjectAddError;
+use jade_protocol::method::SessionCreateError;
+use jade_protocol::method::SessionOpenError;
+use jade_protocol::method::reason::AgentNotFound;
+use jade_protocol::method::reason::AgentNotReady;
+use jade_protocol::method::reason::FolderNotFound;
+use jade_protocol::method::reason::NameEmpty;
+use jade_protocol::method::reason::ProjectFolderMissing;
+use jade_protocol::method::reason::ProjectNotFound;
+use jade_protocol::method::reason::SessionNotFound;
+
+use crate::shell::Refusal;
+
+/// A reason for which the host refuses a request, in the words of the interface.
+pub trait Reason {
+	fn words(&self) -> String;
+}
+
+impl Reason for SessionNotFound {
+	fn words(&self) -> String {
+		return "This session is no longer on the host".to_owned();
+	}
+}
+
+impl Reason for ProjectNotFound {
+	fn words(&self) -> String {
+		return "This project is no longer on the host".to_owned();
+	}
+}
+
+impl Reason for ProjectFolderMissing {
+	fn words(&self) -> String {
+		return format!("The folder {} no longer exists", self.folder);
+	}
+}
+
+impl Reason for FolderNotFound {
+	fn words(&self) -> String {
+		return format!("{} is not a folder on the host", self.folder);
+	}
+}
+
+impl Reason for NameEmpty {
+	fn words(&self) -> String {
+		return "The name is empty".to_owned();
+	}
+}
+
+impl Reason for AgentNotFound {
+	fn words(&self) -> String {
+		return format!("No plugin offers the agent {}", self.agent);
+	}
+}
+
+impl Reason for AgentNotReady {
+	fn words(&self) -> String {
+		return self
+			.hint
+			.clone()
+			.unwrap_or_else(|| return format!("The agent {} cannot start a session yet", self.agent));
+	}
+}
+
+/// Gives each error of a method the words of its reasons.
+macro_rules! reasons {
+	($($error:ident { $($reason:ident),+ $(,)? })+) => {
+		$(
+			impl Reason for $error {
+				fn words(&self) -> String {
+					return match self {
+						$(Self::$reason(reason) => reason.words(),)+
+					};
+				}
+			}
+		)+
+	};
+}
+
+reasons! {
+	SessionOpenError { SessionNotFound, ProjectFolderMissing, AgentNotReady }
+	SessionCreateError { ProjectNotFound, ProjectFolderMissing, AgentNotFound, AgentNotReady }
+	ProjectAddError { FolderNotFound, NameEmpty }
+}
+
+/// Why `error` stopped a request, for the person.
+pub fn refusal<E>(error: RequestError<E>) -> Refusal
+where
+	E: Reason,
+{
+	let words = match error {
+		RequestError::Method(reason) => reason.words(),
+		RequestError::Host(error) => format!("The host could not do it: {}", error.message),
+		RequestError::HostRestarted => "The host restarted before it answered, so this was not sent again".to_owned(),
+		RequestError::VersionNotSupported(_) => "The host speaks another version of the protocol".to_owned(),
+		RequestError::Stopped => "The application lost its connection to the host".to_owned(),
+		RequestError::InvalidParameters(_) | RequestError::InvalidResult(_) => {
+			"The host answered in a form that this version does not read".to_owned()
+		}
+	};
+
+	return Refusal::new(words);
+}

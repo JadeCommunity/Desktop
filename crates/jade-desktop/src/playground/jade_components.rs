@@ -12,6 +12,8 @@ use rune::text;
 use super::context::dark;
 use super::context::frame;
 use crate::components::Button;
+use crate::components::Choice;
+use crate::components::ChoiceGroup;
 use crate::components::IconButton;
 use crate::components::SearchField;
 use crate::components::Sidebar;
@@ -23,11 +25,12 @@ use crate::theme::Theme;
 const COLUMN_WIDTH: f32 = 260.0;
 const SIDEBAR_HEIGHT: f32 = 240.0;
 
-/// What the story keeps: the text of the search field and whether the group is folded.
+/// What the story keeps: the text of the search field, whether the group is folded, and the choice.
 #[derive(Default)]
 pub struct Components {
 	search: TextEdit,
 	folded: bool,
+	choice: usize,
 }
 
 pub fn add(playground: Playground<()>) -> Playground<()> {
@@ -72,7 +75,15 @@ fn side_by_side() -> Story<Components> {
 		let controls = row()
 			.gap(theme.spacing.huge)
 			.items_start()
-			.child(labelled(theme, "Button", Button::primary("Add a folder").build()))
+			.child(labelled(
+				theme,
+				"Button",
+				row()
+					.gap(theme.spacing.small)
+					.child(Button::primary("Start session").build())
+					.child(Button::secondary("Add a folder").build())
+					.child(Button::danger("Delete").build()),
+			))
 			.child(labelled(theme, "IconButton", IconButton::new(&REICON_EDIT, "New session").build()))
 			.child(labelled(theme, "Spinner", Spinner::build()));
 
@@ -81,9 +92,19 @@ fn side_by_side() -> Story<Components> {
 			.build()
 			.key("story/search");
 
+		let choices = ChoiceGroup::new("story/choices", "Agent")
+			.choices(["Claude Code", "Pi"].into_iter().enumerate().map(|(index, name)| {
+				return Choice::new(name, name, state.choice == index)
+					.description("Ready")
+					.on_select(move |state: &mut Components, _: &mut Tx| state.choice = index);
+			}))
+			.choices([Choice::new("Codex", "Codex", false).description("Not installed")])
+			.build();
+
 		let body = col()
 			.gap(theme.spacing.extra_large)
 			.child(controls)
+			.child(labelled(theme, "ChoiceGroup", col().w(COLUMN_WIDTH).child(choices)))
 			.child(labelled(theme, "SearchField", col().w(COLUMN_WIDTH).child(search)))
 			.child(labelled(theme, "Sidebar and SidebarGroup", sidebar));
 

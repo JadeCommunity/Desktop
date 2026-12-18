@@ -1,6 +1,7 @@
 //! A host that serves the lists of a profile from memory, on a real socket, and a window without a screen that the
 //! controller fills.
 
+use std::collections::HashMap;
 use std::error::Error;
 use std::path::Path;
 use std::sync::Arc;
@@ -17,16 +18,33 @@ use jade_host::socket::UnixSocketListener;
 use jade_host::socket::add_method;
 use jade_host::state::StateDirectory;
 use jade_protocol::Agent;
+use jade_protocol::Plan;
 use jade_protocol::Project;
+use jade_protocol::ProjectIdentifier;
+use jade_protocol::SESSION_TOPIC_PREFIX;
 use jade_protocol::Session;
+use jade_protocol::SessionIdentifier;
+use jade_protocol::SessionSnapshot;
+use jade_protocol::SessionState;
+use jade_protocol::Timestamp;
+use jade_protocol::Turn;
 use jade_protocol::Update;
+use jade_protocol::Usage;
 use jade_protocol::method::AgentList;
 use jade_protocol::method::AgentListResult;
 use jade_protocol::method::NoError;
+use jade_protocol::method::ProjectAdd;
+use jade_protocol::method::ProjectAddError;
 use jade_protocol::method::ProjectList;
 use jade_protocol::method::ProjectListResult;
+use jade_protocol::method::SessionCreate;
+use jade_protocol::method::SessionCreateError;
 use jade_protocol::method::SessionList;
 use jade_protocol::method::SessionListResult;
+use jade_protocol::method::SessionOpen;
+use jade_protocol::method::SessionOpenError;
+use jade_protocol::method::reason::FolderNotFound;
+use jade_protocol::method::reason::SessionNotFound;
 use rune::Env;
 use rune::Runtime;
 use tokio::task::JoinHandle;
@@ -37,6 +55,8 @@ use crate::controller::control;
 use crate::host::tests::support::PATIENCE;
 use crate::host::tests::support::TestResult;
 use crate::host::tests::support::configuration;
+use crate::shell::ConnectionState;
+use crate::shell::Outbox;
 use crate::shell::ShellState;
 use crate::shell::application;
 
@@ -48,6 +68,19 @@ pub const RECORDED_AGENTS: &str = include_str!("../../../../jade-client/src/list
 pub const RECORDED_PROJECTS: &str = include_str!("../../../../jade-client/src/lists/tests/fixtures/project-list.json");
 pub const RECORDED_WORKING: &str =
 	include_str!("../../../../jade-client/src/lists/tests/fixtures/index-session-working.json");
+pub const RECORDED_INSTALLED: &str =
+	include_str!("../../../../jade-client/src/lists/tests/fixtures/agents-agent-installed.json");
+
+/// The identifier that the host gives the session it creates.
+pub const CREATED: &str = "session-created";
+
+/// How long after a client subscribes to a session the host keeps sending its snapshot.
+///
+/// A topic of the socket's router has no snapshots of its own, so a client that subscribes without a sequence number
+/// gets only the updates after it. The host sends the whole state again a few times instead, which changes nothing
+/// once the client has it.
+const SNAPSHOT_REPEATS: usize = 20;
+const SNAPSHOT_INTERVAL: Duration = Duration::from_millis(10);
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 	return mutex.lock().unwrap_or_else(PoisonError::into_inner);
@@ -62,6 +95,9 @@ struct Held {
 	sessions: Mutex<Vec<Session>>,
 	agents: Mutex<Vec<Agent>>,
 	projects: Mutex<Vec<Project>>,
+
+	/// The topic and the state of each session that the host created.
+	states: Mutex<HashMap<SessionIdentifier, (Topic, SessionSnapshot)>>,
 }
 
 /// A host that serves from memory. Clones share what it holds.
@@ -98,6 +134,35 @@ impl Host {
 		return Ok(Serving { task });
 	}
 
+	/// Gives an agent of the list its new state, and tells the clients.
+	pub fn upsert_agent(&self, agent: Agent) -> TestResult {
+		let mut agents = lock(&self.held.agents);
+
+		match agents.iter_mut().find(|held| return held.identifier == agent.identifier) {
+			Some(held) => *held = agent.clone(),
+			None => agents.push(agent.clone()),
+		}
+
+		self.held.agents_topic.publish(serde_json::to_value(Update::Agent(agent))?);
+		drop(agents);
+
+		return Ok(());
+	}
+
+	/// Changes the state of a session that the host created, and sends the whole of it to the clients.
+	pub fn change_session(&self, session: &str, change: impl FnOnce(&mut SessionSnapshot)) -> TestResult {
+		let mut states = lock(&self.held.states);
+		let (topic, state) = states
+			.get_mut(&SessionIdentifier::new(session))
+			.ok_or("the host has no such session")?;
+
+		change(state);
+		topic.publish(serde_json::to_value(Update::SessionSnapshot(Box::new(state.clone())))?);
+		drop(states);
+
+		return Ok(());
+	}
+
 	/// Adds a session to the index, or replaces the one with its identifier, and tells the clients.
 	pub fn upsert_session(&self, session: Session) -> TestResult {
 		let mut sessions = lock(&self.held.sessions);
@@ -114,11 +179,118 @@ impl Host {
 		return Ok(());
 	}
 
+	/// Starts a session: it enters the index, and its topic sends its state.
+	fn create(
+		&self,
+		project: ProjectIdentifier,
+		agent: jade_protocol::AgentIdentifier,
+	) -> Result<Session, Box<dyn Error>> {
+		let session = Session {
+			identifier: SessionIdentifier::new(CREATED),
+			agent,
+			agent_session: None,
+			project,
+			title: None,
+			state: SessionState::Active,
+			waiting_for_person: false,
+			error: None,
+			created_at: Timestamp(1_797_552_000_000),
+			updated_at: Timestamp(1_797_552_000_000),
+			lines_added: 0,
+			lines_removed: 0,
+		};
+
+		let state = SessionSnapshot {
+			details: session.clone(),
+			transcript: Vec::new(),
+			plan: Plan::default(),
+			configuration_options: Vec::new(),
+			slash_commands: Vec::new(),
+			usage: Usage::default(),
+			turn: Turn::default(),
+			permission_requests: Vec::new(),
+			questions: Vec::new(),
+		};
+
+		lock(&self.held.states).insert(session.identifier.clone(), (Topic::new(), state));
+		self.upsert_session(session.clone())?;
+
+		return Ok(session);
+	}
+
+	/// The topic of a session, which sends the session's state a few times after each subscription.
+	fn session_topic(&self, session: &str) -> Option<Topic> {
+		let identifier = SessionIdentifier::new(session);
+		let topic = lock(&self.held.states)
+			.get(&identifier)
+			.map(|(topic, _)| return topic.clone())?;
+
+		let host = self.clone();
+
+		tokio::spawn(async move {
+			for _ in 0..SNAPSHOT_REPEATS {
+				sleep(SNAPSHOT_INTERVAL).await;
+
+				let _ = host.change_session(identifier.as_str(), |_| {});
+			}
+		});
+
+		return Some(topic);
+	}
+
 	fn router(&self) -> Router {
+		let topics = self.clone();
+
 		let router = Router::new()
 			.topic("index", self.held.index.clone())
 			.topic("agents", self.held.agents_topic.clone())
-			.topic("projects", self.held.projects_topic.clone());
+			.topic("projects", self.held.projects_topic.clone())
+			.topic_family(SESSION_TOPIC_PREFIX, move |session| return topics.session_topic(session));
+
+		let router = add_method::<SessionCreate, _, _, _, _>(router, self, |host, parameters| async move {
+			return host.create(parameters.project, parameters.agent).map_err(|error| {
+				return SessionCreateError::ProjectNotFound(jade_protocol::method::reason::ProjectNotFound {
+					project: ProjectIdentifier::new(error.to_string()),
+				});
+			});
+		});
+
+		let router = add_method::<SessionOpen, _, _, _, _>(router, self, |host, parameters| async move {
+			let found = lock(&host.held.sessions)
+				.iter()
+				.find(|session| return session.identifier == parameters.session)
+				.cloned();
+
+			return found.ok_or(SessionOpenError::SessionNotFound(SessionNotFound { session: parameters.session }));
+		});
+
+		let router = add_method::<ProjectAdd, _, _, _, _>(router, self, |host, parameters| async move {
+			let Some(name) = parameters
+				.folder
+				.strip_prefix('/')
+				.and_then(|path| return path.rsplit('/').next())
+			else {
+				return Err(ProjectAddError::FolderNotFound(FolderNotFound { folder: parameters.folder }));
+			};
+
+			let project = Project {
+				identifier: ProjectIdentifier::new(name),
+				name: name.to_owned(),
+				folder: parameters.folder.clone(),
+				folder_exists: true,
+			};
+
+			let mut projects = lock(&host.held.projects);
+
+			projects.push(project.clone());
+			host.held
+				.projects_topic
+				.publish(serde_json::to_value(Update::Project(project.clone())).unwrap_or_default());
+
+			drop(projects);
+
+			return Ok(project);
+		});
 
 		let router = add_method::<SessionList, _, _, _, _>(router, self, |host, _| async move {
 			let sessions = lock(&host.held.sessions);
@@ -160,6 +332,11 @@ impl Drop for Serving {
 	}
 }
 
+/// The first open of a window that reaches its host. The connection is not the controller's: `HostConnection` fills it.
+pub fn connected() -> ShellState {
+	return ShellState { connection: ConnectionState::Connected, ..ShellState::default() };
+}
+
 /// The window without a screen, with a controller that fills it from a host.
 pub struct Window {
 	pub runtime: Runtime<ShellState>,
@@ -170,11 +347,12 @@ pub struct Window {
 impl Window {
 	/// Opens the window on `state`, and starts a controller on the host of the state directory.
 	pub fn open(state: ShellState, state_directory: &Path) -> Self {
-		let application = application().with_state(state);
+		let (outbox, intents) = Outbox::channel();
+		let application = application().with_state(ShellState { outbox, ..state });
 		let shell = application.handle();
 		let mut runtime = application.headless_runtime(SIZE, Env::new(true, 1.0));
 		let client = Client::start(configuration(state_directory));
-		let controller = tokio::spawn(control(client, shell));
+		let controller = tokio::spawn(control(client, intents, shell));
 
 		runtime.frame(0.0);
 
@@ -200,6 +378,14 @@ impl Window {
 		}
 
 		return Ok(());
+	}
+}
+
+impl Window {
+	/// Presses the element keyed `key`, as a click does, and draws the next frame.
+	pub fn press(&mut self, key: &str) {
+		self.runtime.click(key);
+		self.runtime.frame(self.seconds);
 	}
 }
 

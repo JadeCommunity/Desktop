@@ -6,21 +6,36 @@ use rune::El;
 use rune::col;
 use rune::text;
 
+use super::new_session::new_session;
+use super::session::session;
 use crate::components::Button;
 use crate::shell::ConnectionState;
+use crate::shell::MainView;
 use crate::shell::ShellState;
 use crate::theme::Theme;
 
-/// What fills the window beside the sidebar. The session view and the composer come with T-0018,
-/// so for now the main area only says why it is empty, or why the host does not answer.
+/// What fills the window beside the sidebar: the session that is open, the view that starts one, or why it is empty.
+///
+/// While the host is away, a session or a new session that shows stays, and the sidebar says that the application
+/// reconnects. A host that cannot serve this application hides them.
 pub fn main_area(state: &ShellState, theme: &Theme) -> El {
-	return col()
-		.key("main")
-		.grow(1.0)
-		.h_full()
-		.center()
-		.padding(theme.spacing.extra_large)
-		.child(empty_state(state, theme));
+	let main = col().key("main").grow(1.0).h_full();
+	let reachable = matches!(
+		state.connection,
+		ConnectionState::Connected | ConnectionState::Connecting | ConnectionState::Reconnecting
+	);
+
+	return match &state.main {
+		MainView::NewSession(new) if reachable => main
+			.center()
+			.padding(theme.spacing.extra_large)
+			.child(new_session(state, new, theme)),
+		MainView::Session(open) if reachable => main.child(session(state, open, theme)),
+		MainView::Empty | MainView::NewSession(_) | MainView::Session(_) => main
+			.center()
+			.padding(theme.spacing.extra_large)
+			.child(empty_state(state, theme)),
+	};
 }
 
 fn empty_state(state: &ShellState, theme: &Theme) -> El {
@@ -51,8 +66,10 @@ fn empty_state(state: &ShellState, theme: &Theme) -> El {
 	}
 
 	if state.projects.is_empty() {
-		// The button does nothing yet: adding a project goes through the host, which a later task connects.
-		let add_folder = Button::primary("Add a folder").build().key("add-folder");
+		let add_folder = Button::primary("Add a folder")
+			.on_press(|state: &mut ShellState, transaction| state.add_folder(transaction))
+			.build()
+			.key("add-folder");
 
 		return message(
 			theme,
@@ -63,7 +80,18 @@ fn empty_state(state: &ShellState, theme: &Theme) -> El {
 		.child(add_folder);
 	}
 
-	return message(theme, "main/no-session-open", "No session open", None);
+	let start = Button::primary("New session")
+		.on_press(|state: &mut ShellState, _| state.start_new_session())
+		.build()
+		.key("main/new-session");
+
+	return message(
+		theme,
+		"main/no-session-open",
+		"No session open",
+		Some("Pick a session in the sidebar, or start one."),
+	)
+	.child(start);
 }
 
 /// A range as the interface says it: `version 1`, or `versions 2 to 3`.
@@ -113,7 +141,7 @@ fn host_did_not_start(theme: &Theme, reason: &str, log_file: Option<&Path>) -> E
 	return message;
 }
 
-fn message(theme: &Theme, key: &str, title: &str, description: Option<&str>) -> El {
+pub fn message(theme: &Theme, key: &str, title: &str, description: Option<&str>) -> El {
 	let colors = &theme.colors;
 	let mut message = col()
 		.key(key)

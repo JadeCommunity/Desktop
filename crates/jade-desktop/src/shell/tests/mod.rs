@@ -19,12 +19,14 @@ use super::fixtures;
 use super::session_title;
 use crate::theme::Theme;
 
+mod new_session;
+
 const SIZE: (f32, f32) = (1120.0, 760.0);
 
 /// The lists that the client recorded from a host (T-0041).
-const RECORDED_SESSIONS: &str = include_str!("../../../jade-client/src/lists/tests/fixtures/session-list.json");
-const RECORDED_AGENTS: &str = include_str!("../../../jade-client/src/lists/tests/fixtures/agent-list.json");
-const RECORDED_PROJECTS: &str = include_str!("../../../jade-client/src/lists/tests/fixtures/project-list.json");
+const RECORDED_SESSIONS: &str = include_str!("../../../../jade-client/src/lists/tests/fixtures/session-list.json");
+const RECORDED_AGENTS: &str = include_str!("../../../../jade-client/src/lists/tests/fixtures/agent-list.json");
+const RECORDED_PROJECTS: &str = include_str!("../../../../jade-client/src/lists/tests/fixtures/project-list.json");
 
 /// The project of the recorded list.
 fn recorded_project() -> Project {
@@ -507,7 +509,7 @@ fn shell_agent_reads_its_mark_from_the_svg_of_its_plugin() -> Result<(), serde_j
 		"name": "Claude Code",
 		"plugin": "claude-code",
 		"state": "installed",
-		"icon": { "type": "svg", "document": include_str!("../../../jade-plugin-claude-code/icon.svg") },
+		"icon": { "type": "svg", "document": include_str!("../../../../jade-plugin-claude-code/icon.svg") },
 	}))?;
 
 	assert!(Agent::from(agent).icon.is_some());
@@ -655,34 +657,34 @@ fn shell_does_not_use_the_words_thread_extension_or_machine() {
 
 #[test]
 fn shell_views_call_no_control_of_rune_kit() {
-	for (file, source) in view_sources() {
+	for (file, source) in VIEW_SOURCES {
 		assert!(!source.contains("rune_kit"), "{file} calls rune-kit, not Jade's components");
 	}
 }
 
 #[test]
 fn shell_components_use_no_colour_literal() {
-	for (file, source) in component_sources() {
+	for (file, source) in COMPONENT_SOURCES {
 		for constructor in ["Color::", "srgb", "oklch", "hex(\"", "rgb("] {
 			assert!(!source.contains(constructor), "{file} builds a colour with {constructor}");
 		}
 	}
 }
 
-fn component_sources() -> [(&'static str, &'static str); 6] {
-	return [
-		("components/button.rs", include_str!("../components/button.rs")),
-		("components/icon_button.rs", include_str!("../components/icon_button.rs")),
-		("components/search_field.rs", include_str!("../components/search_field.rs")),
-		("components/sidebar.rs", include_str!("../components/sidebar.rs")),
-		("components/sidebar_group.rs", include_str!("../components/sidebar_group.rs")),
-		("components/spinner.rs", include_str!("../components/spinner.rs")),
-	];
-}
+/// Every file of Jade's components, which the views call in place of rune-kit (D-0093).
+const COMPONENT_SOURCES: &[(&str, &str)] = &[
+	("components/button.rs", include_str!("../../components/button.rs")),
+	("components/choice_group.rs", include_str!("../../components/choice_group.rs")),
+	("components/icon_button.rs", include_str!("../../components/icon_button.rs")),
+	("components/search_field.rs", include_str!("../../components/search_field.rs")),
+	("components/sidebar.rs", include_str!("../../components/sidebar.rs")),
+	("components/sidebar_group.rs", include_str!("../../components/sidebar_group.rs")),
+	("components/spinner.rs", include_str!("../../components/spinner.rs")),
+];
 
 #[test]
 fn shell_views_use_no_colour_literal() {
-	for (file, source) in view_sources() {
+	for (file, source) in VIEW_SOURCES {
 		for constructor in ["Color::", "srgb", "oklch", "hex(\"", "rgb("] {
 			assert!(!source.contains(constructor), "{file} builds a colour with {constructor}");
 		}
@@ -691,7 +693,7 @@ fn shell_views_use_no_colour_literal() {
 
 #[test]
 fn shell_views_use_no_size_literal() {
-	for (file, source) in view_sources() {
+	for (file, source) in VIEW_SOURCES {
 		// Growing by a share of the free space is not a size.
 		let source = source.replace(".grow(1.0)", "");
 		let characters: Vec<char> = source.chars().collect();
@@ -703,12 +705,13 @@ fn shell_views_use_no_size_literal() {
 	}
 }
 
-fn view_sources() -> [(&'static str, &'static str); 5] {
-	return [
-		("view/mod.rs", include_str!("view/mod.rs")),
-		("view/connection_status.rs", include_str!("view/connection_status.rs")),
-		("view/sidebar.rs", include_str!("view/sidebar.rs")),
-		("view/session_row.rs", include_str!("view/session_row.rs")),
-		("view/main_area.rs", include_str!("view/main_area.rs")),
-	];
-}
+/// Every file of the views of the shell.
+const VIEW_SOURCES: &[(&str, &str)] = &[
+	("view/mod.rs", include_str!("../view/mod.rs")),
+	("view/connection_status.rs", include_str!("../view/connection_status.rs")),
+	("view/sidebar.rs", include_str!("../view/sidebar.rs")),
+	("view/session_row.rs", include_str!("../view/session_row.rs")),
+	("view/main_area.rs", include_str!("../view/main_area.rs")),
+	("view/new_session.rs", include_str!("../view/new_session.rs")),
+	("view/session.rs", include_str!("../view/session.rs")),
+];

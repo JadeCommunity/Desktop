@@ -26,6 +26,7 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 		.story(story("Shell/Row without lines", fixtures::quiet_row))
 		.story(story("Shell/Long list", fixtures::long_list))
 		.story(story("Shell/Search", fixtures::searching))
+		.story(story("Shell/New session", fixtures::new_session))
 		.story(story("Shell/Waiting for the person", fixtures::waiting_for_person))
 		.story(story("Shell/Connecting", fixtures::connecting))
 		.story(story("Shell/Reconnecting", fixtures::reconnecting))
