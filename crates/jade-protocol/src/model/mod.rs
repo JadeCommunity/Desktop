@@ -29,6 +29,7 @@ pub use self::identifier::DiffIdentifier;
 pub use self::identifier::MessageIdentifier;
 pub use self::identifier::PermissionOptionIdentifier;
 pub use self::identifier::PermissionRequestIdentifier;
+pub use self::identifier::PlanEntryIdentifier;
 pub use self::identifier::PluginIdentifier;
 pub use self::identifier::ProjectIdentifier;
 pub use self::identifier::QuestionIdentifier;

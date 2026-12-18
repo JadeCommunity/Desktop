@@ -3,6 +3,7 @@ mod ending;
 mod failures;
 mod output;
 mod permission;
+mod plan;
 pub mod script;
 pub mod support;
 mod turn_time;

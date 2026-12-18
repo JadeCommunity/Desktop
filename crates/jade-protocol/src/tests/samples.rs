@@ -40,6 +40,7 @@ use crate::PermissionRequestStatus;
 use crate::PermissionRequestUpdate;
 use crate::Plan;
 use crate::PlanEntry;
+use crate::PlanEntryIdentifier;
 use crate::PlanEntryPriority;
 use crate::PlanEntryStatus;
 use crate::PlanUpdate;
@@ -243,7 +244,13 @@ pub fn plan() -> Plan {
 	let entries = priorities
 		.into_iter()
 		.zip(statuses)
-		.map(|(priority, status)| return PlanEntry { content: "Read the files".to_owned(), priority, status })
+		.enumerate()
+		.map(|(index, (priority, status))| {
+			// One entry has no identifier, as an agent that does not name its steps leaves it.
+			let identifier = (index > 0).then(|| return PlanEntryIdentifier::new(index.to_string()));
+
+			return PlanEntry { identifier, content: "Read the files".to_owned(), priority, status };
+		})
 		.collect();
 
 	return Plan { entries };

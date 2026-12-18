@@ -44,6 +44,7 @@ impl Plan {
 			.iter()
 			.map(|task| {
 				return PlanEntry {
+					identifier: None,
 					content: task.content.clone(),
 					priority: PlanEntryPriority::Medium,
 					status: task.status.clone(),

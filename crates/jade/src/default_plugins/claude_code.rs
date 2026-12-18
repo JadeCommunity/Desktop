@@ -19,6 +19,7 @@ use jade_protocol::AgentSessionIdentifier;
 use jade_protocol::ConfigurationOptionIdentifier;
 use jade_protocol::PermissionOptionIdentifier;
 use jade_protocol::PermissionRequestIdentifier;
+use jade_protocol::Plan;
 use jade_protocol::QuestionIdentifier;
 use jade_protocol::SessionIdentifier;
 use serde_json::Value;
@@ -171,6 +172,7 @@ fn session_start(agent_session: Option<&Value>) -> SessionStart {
 		agent: AgentIdentifier::new(AGENT),
 		folder: "/work/project".to_owned(),
 		agent_session: agent_session.and_then(Value::as_str).map(AgentSessionIdentifier::new),
+		plan: Plan::default(),
 	};
 }
 

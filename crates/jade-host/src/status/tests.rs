@@ -40,7 +40,7 @@ const AGENTS_MANIFEST: &str = r#"
 identifier = "agents"
 name = "Agents"
 version = "1.2.3"
-host_api_version = "0.3.0"
+host_api_version = "0.4.0"
 
 [[agents]]
 identifier = "claude-code"

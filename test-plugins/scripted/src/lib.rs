@@ -5,7 +5,8 @@
 //!
 //! The plugin writes to the agent:
 //!
-//! - `{"type":"start"}` when the session starts;
+//! - `{"type":"start","plan":…}` when the session starts, with the plan that
+//!   the host gave, as JSON;
 //! - `{"type":"prompt","text":…}` for a prompt, with the texts of its blocks;
 //! - `{"type":"cancel"}` to cancel the turn;
 //! - `{"type":"configure","option":…,"value":…}` to change an option;
@@ -22,6 +23,7 @@
 //! - `{"type":"text","text":…}` adds the text to the reply of the turn, a
 //!   message that grows under the same identifier;
 //! - `{"type":"done","reason":…}` ends the turn, with the reason when there is one;
+//! - `{"type":"plan","entries":…}` gives the plan, with the entries of a `Plan`;
 //! - `{"type":"options","model":…}` gives the option `model`, `small` or `large`;
 //! - `{"type":"ask"}` asks for permission, with the request `request` and its
 //!   option `allow`;
@@ -64,6 +66,8 @@ use jade_protocol::PermissionOptionKind;
 use jade_protocol::PermissionRequest;
 use jade_protocol::PermissionRequestIdentifier;
 use jade_protocol::PermissionRequestStatus;
+use jade_protocol::PlanEntry;
+use jade_protocol::PlanUpdate;
 use jade_protocol::PromptContent;
 use jade_protocol::Question;
 use jade_protocol::QuestionIdentifier;
@@ -102,6 +106,7 @@ enum Output {
 	Resumed { identifier: String },
 	Text { text: String },
 	Done { reason: Option<StopReason> },
+	Plan { entries: Vec<PlanEntry> },
 	Options { model: String },
 	Ask,
 	Question,
@@ -156,11 +161,16 @@ impl Guest for Plugin {
 	fn start(session: SessionStart) -> Launch {
 		SESSIONS.with_borrow_mut(|sessions| return sessions.insert(session.session.clone(), State::default()));
 
+		let plan: serde_json::Value = serde_json::from_str(&session.plan).unwrap_or_default();
 		let arguments = session
 			.agent_session
 			.map_or_default(|agent_session| return vec!["--resume".to_owned(), agent_session]);
 
-		return Launch { arguments, environment: Vec::new(), actions: vec![write(&json!({ "type": "start" }))] };
+		return Launch {
+			arguments,
+			environment: Vec::new(),
+			actions: vec![write(&json!({ "type": "start", "plan": plan }))],
+		};
 	}
 
 	fn on_output(session: String, line: String) -> Vec<Action> {
@@ -263,6 +273,7 @@ fn translate(session: &str, state: &mut State, output: Output) -> Vec<Action> {
 
 			vec![Action::EndTurn(reason.as_ref().map(to_json))]
 		}
+		Output::Plan { entries } => vec![emit(&Update::SessionPlan(PlanUpdate { session: identifier(), entries }))],
 		Output::Options { model } => vec![emit(&Update::SessionConfigurationOptions(ConfigurationOptionsUpdate {
 			session: identifier(),
 			configuration_options: vec![model_option(model)],

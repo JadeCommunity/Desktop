@@ -1,4 +1,5 @@
 use super::action::decode_actions;
+use super::command::json;
 use crate::configuration::is_valid_variable_name;
 use crate::plugin::CallError;
 use crate::plugin::DriverAction;
@@ -6,6 +7,7 @@ use crate::plugin::bindings::exports::jade::host::driver;
 use crate::plugin::bindings::jade::host::settings::Setting;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentSessionIdentifier;
+use jade_protocol::Plan;
 use jade_protocol::SessionIdentifier;
 use std::collections::BTreeMap;
 
@@ -27,6 +29,10 @@ pub struct SessionStart {
 	/// The agent's own identifier of the session, for a session that resumes.
 	/// Nothing for a new session.
 	pub agent_session: Option<AgentSessionIdentifier>,
+
+	/// The plan that the session showed last, with no entries for a new
+	/// session (D-0098).
+	pub plan: Plan,
 }
 
 impl SessionStart {
@@ -39,6 +45,7 @@ impl SessionStart {
 				.agent_session
 				.as_ref()
 				.map(|identifier| return identifier.as_str().to_owned()),
+			plan: json(&self.plan),
 			settings,
 		};
 	}

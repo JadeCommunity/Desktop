@@ -1475,6 +1475,17 @@
 					"description": "What the step is, for the person.",
 					"type": "string"
 				},
+				"identifier": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/PlanEntryIdentifier"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "The agent's own name for the step, with which a driver applies the\nagent's later changes of the step after a restart (D-0098). Nothing when\nthe agent does not name its steps."
+				},
 				"priority": {
 					"$ref": "#/$defs/PlanEntryPriority"
 				},
@@ -1488,6 +1499,10 @@
 				"status"
 			],
 			"type": "object"
+		},
+		"PlanEntryIdentifier": {
+			"description": "The agent's own name for a step of a plan, such as the number of a task\nof Claude Code. Clients may ignore it (D-0098).",
+			"type": "string"
 		},
 		"PlanEntryPriority": {
 			"anyOf": [
