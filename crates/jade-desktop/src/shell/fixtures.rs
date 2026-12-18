@@ -397,7 +397,10 @@ pub fn open(snapshot: SessionSnapshot) -> ShellState {
 		ShellState { sessions: vec![snapshot.details.clone()], projects: vec![project], ..with_project(Vec::new()) };
 
 	state.open(identifier.clone());
-	state.show_reading(&identifier, SessionReading { state: Some(snapshot), status: SessionStatus::Ready });
+	state.show_reading(
+		&identifier,
+		SessionReading { state: Some(snapshot), status: SessionStatus::Ready, closed: Vec::new() },
+	);
 
 	return state;
 }

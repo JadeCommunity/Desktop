@@ -22,16 +22,21 @@
 //!   starts again and replaces its state with the new snapshot (D-0081).
 //!
 //! The state keeps the permission requests and the questions that wait for an
-//! answer. One that was answered or cancelled leaves it.
+//! answer. One that was answered or cancelled leaves it for the reading's
+//! `closed`, with the client that answered (D-0097), so that a client can
+//! say that another one answered (D-0028).
 //!
 //! A caller reads the session, or waits for a change on a
 //! [`tokio::sync::watch::Receiver`] from [`LiveSession::watch`].
 
+pub use self::ask::Ask;
+pub use self::ask::AskKey;
 pub use self::live::LiveSession;
 pub use self::reading::SessionReading;
 pub use self::reading::SessionStatus;
 
 mod apply;
+mod ask;
 mod keeper;
 mod live;
 mod reading;

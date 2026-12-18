@@ -132,7 +132,7 @@ impl OpenSession {
 	pub const fn new(identifier: SessionIdentifier) -> Self {
 		return Self {
 			identifier,
-			reading: SessionReading { state: None, status: SessionStatus::Loading },
+			reading: SessionReading { state: None, status: SessionStatus::Loading, closed: Vec::new() },
 			notice: None,
 			unfolded: BTreeSet::new(),
 			plan_unfolded: false,

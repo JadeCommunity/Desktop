@@ -9,6 +9,8 @@ use super::support::state;
 use super::support::tool_call;
 use super::support::update;
 use super::support::value;
+use crate::Ask;
+use crate::AskKey;
 use crate::SessionStatus;
 use crate::SubscriptionError;
 use crate::session::SessionReading;
@@ -17,6 +19,7 @@ use crate::session::keeper::SessionKeeper;
 use crate::session::keeper::fail;
 use jade_protocol::ContentBlock;
 use jade_protocol::MessageRole;
+use jade_protocol::PermissionRequestIdentifier;
 use jade_protocol::PermissionRequestStatus;
 use jade_protocol::PlanEntryStatus;
 use jade_protocol::QuestionStatus;
@@ -28,6 +31,8 @@ use jade_protocol::ToolCallCategory;
 use jade_protocol::ToolCallStatus;
 use jade_protocol::TranscriptEntry;
 use jade_protocol::TurnState;
+use jade_protocol::Update;
+use serde_json::Value;
 use serde_json::json;
 
 const CHANGED: Outcome = Outcome { changed: true, gap: false };
@@ -579,6 +584,110 @@ fn a_question_waits_until_it_is_cancelled() -> TestResult {
 
 	keeper.receive(&mut reading, 22, question("cancelled")?);
 	assert_eq!(state(&reading)?.questions, []);
+
+	return Ok(());
+}
+
+/// An update of the permission request `request-1`, with `extra` on top.
+fn permission_request(status: &str, extra: &Value) -> Result<Update, serde_json::Error> {
+	let mut request = json!({
+		"kind": "session/permissionRequest",
+		"session": "session-1",
+		"request": "request-1",
+		"title": "Run touch marker.txt",
+		"options": [
+			{ "identifier": "allow", "name": "Allow", "kind": "allowOnce" },
+			{ "identifier": "reject", "name": "Reject", "kind": "rejectOnce" }
+		],
+		"status": status
+	});
+
+	if let (Some(request), Some(extra)) = (request.as_object_mut(), extra.as_object()) {
+		request.extend(extra.clone());
+	}
+
+	return update(request);
+}
+
+#[test]
+fn an_answered_request_closes_with_the_client_that_answered() -> TestResult {
+	let (mut keeper, mut reading) = live(20)?;
+
+	keeper.receive(&mut reading, 21, permission_request("pending", &json!({}))?);
+	assert_eq!(reading.closed, []);
+
+	let answered = json!({ "selectedOption": "allow", "answeredBy": { "name": "Phone" } });
+	assert_eq!(keeper.receive(&mut reading, 22, permission_request("answered", &answered)?), CHANGED);
+
+	let [Ask::Permission(closed)] = reading.closed.as_slice() else {
+		return Err(format!("one closed permission request, not {:?}", reading.closed).into());
+	};
+
+	assert_eq!(closed.identifier.as_str(), "request-1");
+	assert_eq!(closed.selected_option.as_ref().map(|option| return option.as_str()), Some("allow"));
+	assert_eq!(reading.closed[0].key(), AskKey::Permission(PermissionRequestIdentifier::new("request-1")));
+	assert!(reading.closed[0].is_answered());
+	assert_eq!(
+		reading.closed[0]
+			.answered_by()
+			.and_then(|answerer| return answerer.name.as_deref()),
+		Some("Phone")
+	);
+
+	return Ok(());
+}
+
+#[test]
+fn a_cancelled_question_closes_with_its_status_and_no_answerer() -> TestResult {
+	let (mut keeper, mut reading) = live(20)?;
+
+	let question = |status: &str| {
+		return update(json!({
+			"kind": "session/question",
+			"session": "session-1",
+			"question": "question-1",
+			"title": "Which colour?",
+			"input": { "type": "choice", "multiple": false, "options": [{ "identifier": "0", "label": "Red" }] },
+			"status": status
+		}));
+	};
+
+	keeper.receive(&mut reading, 21, question("pending")?);
+	keeper.receive(&mut reading, 22, question("cancelled")?);
+
+	let [Ask::Question(closed)] = reading.closed.as_slice() else {
+		return Err(format!("one closed question, not {:?}", reading.closed).into());
+	};
+
+	assert_eq!(closed.status, QuestionStatus::Cancelled);
+	assert!(!reading.closed[0].is_answered());
+	assert_eq!(reading.closed[0].answered_by(), None);
+
+	return Ok(());
+}
+
+#[test]
+fn an_answer_for_an_ask_that_did_not_wait_is_ignored() -> TestResult {
+	let (mut keeper, mut reading) = live(20)?;
+
+	let answered = json!({ "selectedOption": "allow", "answeredBy": { "name": "Phone" } });
+
+	assert_eq!(keeper.receive(&mut reading, 21, permission_request("answered", &answered)?), UNCHANGED);
+	assert_eq!(reading.closed, []);
+
+	return Ok(());
+}
+
+#[test]
+fn a_snapshot_keeps_the_asks_that_closed() -> TestResult {
+	let (mut keeper, mut reading) = live(20)?;
+
+	keeper.receive(&mut reading, 21, permission_request("pending", &json!({}))?);
+	keeper.receive(&mut reading, 22, permission_request("answered", &json!({ "selectedOption": "reject" }))?);
+	keeper.receive(&mut reading, 40, snapshot()?);
+
+	assert_eq!(reading.closed.len(), 1);
+	assert_eq!(reading.closed[0].key(), AskKey::Permission(PermissionRequestIdentifier::new("request-1")));
 
 	return Ok(());
 }

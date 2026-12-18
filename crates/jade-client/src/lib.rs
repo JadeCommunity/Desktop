@@ -28,7 +28,8 @@
 //!
 //! [`LiveSession`] keeps the state of one session current: its transcript, plan,
 //! configuration options, slash commands, usage, turn, and the permission
-//! requests and questions that wait for an answer (D-0040, D-0041).
+//! requests and questions that wait for an answer (D-0040, D-0041), and
+//! keeps who answered the ones that closed while it followed the session.
 //!
 //! The client depends on `jade-protocol` and not on `jade-host`, so that the
 //! mobile applications do not carry the plugin runtime (D-0031). The path of
@@ -49,6 +50,8 @@ pub use self::lists::ListStatus;
 pub use self::lists::Listing;
 pub use self::lists::Loaded;
 pub use self::lists::ProfileLists;
+pub use self::session::Ask;
+pub use self::session::AskKey;
 pub use self::session::LiveSession;
 pub use self::session::SessionReading;
 pub use self::session::SessionStatus;
