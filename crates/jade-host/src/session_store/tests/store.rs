@@ -13,6 +13,7 @@ use jade_protocol::SessionState;
 use jade_protocol::StopReason;
 use jade_protocol::TurnState;
 use jade_protocol::Update;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 fn reply(text: &str) -> Vec<(String, String)> {
@@ -144,10 +145,74 @@ fn a_database_of_a_newer_host_is_refused() {
 	let path = directory.path().join("sessions.sqlite");
 
 	let connection = rusqlite::Connection::open(&path).expect("the file opens");
-	connection.pragma_update(None, "user_version", 5).expect("the version is set");
+	connection.pragma_update(None, "user_version", 6).expect("the version is set");
 	drop(connection);
 
 	let error = SessionStore::open(&path).err().expect("the store refuses the file");
 
-	assert!(error.to_string().contains("version 5"), "{error}");
+	assert!(error.to_string().contains("version 6"), "{error}");
+}
+
+#[test]
+fn a_database_of_version_4_gains_the_settings() {
+	let directory = tempfile::tempdir().expect("a temporary folder");
+	let path = directory.path().join("sessions.sqlite");
+
+	drop(SessionStore::open(&path).expect("the store opens"));
+
+	let connection = rusqlite::Connection::open(&path).expect("the file opens");
+
+	connection
+		.execute_batch("DROP TABLE settings; PRAGMA user_version = 4;")
+		.expect("the database goes back to version 4");
+
+	drop(connection);
+
+	let store = SessionStore::open(&path).expect("the store migrates");
+	let program = toml::Value::String("/opt/pi".to_owned());
+
+	store.set_setting("pi", "program", &program).expect("the value is kept");
+
+	assert_eq!(store.plugin_settings("pi").expect("the values read").len(), 1);
+}
+
+#[test]
+fn settings_that_the_profile_keeps_survive_a_new_store_on_the_same_file() {
+	let directory = tempfile::tempdir().expect("a temporary folder");
+	let path = directory.path().join("sessions.sqlite");
+
+	let arguments = toml::Value::Array(vec![toml::Value::String("--fast".to_owned())]);
+	let variables: toml::Value = toml::from_str::<toml::Table>("LEVEL = \"2\"").expect("a table").into();
+
+	let writes = [
+		("pi", "arguments", arguments.clone()),
+		("pi", "environment", variables.clone()),
+		("pi", "ratio", toml::Value::Float(2.0)),
+		("pi", "limit", toml::Value::Integer(3)),
+		("claude-code", "limit", toml::Value::Integer(4)),
+		("pi", "limit", toml::Value::Integer(5)),
+	];
+
+	let store = SessionStore::open(&path).expect("the store opens");
+
+	for (plugin, key, value) in &writes {
+		store.set_setting(plugin, key, value).expect("the value is kept");
+	}
+
+	store.remove_setting("claude-code", "limit").expect("the value is forgotten");
+	drop(store);
+
+	let store = SessionStore::open(&path).expect("the store opens again");
+	let settings = store.settings().expect("the values read");
+
+	let pi = BTreeMap::from([
+		("arguments".to_owned(), arguments),
+		("environment".to_owned(), variables),
+		("limit".to_owned(), toml::Value::Integer(5)),
+		("ratio".to_owned(), toml::Value::Float(2.0)),
+	]);
+
+	assert_eq!(settings, BTreeMap::from([("pi".to_owned(), pi.clone())]));
+	assert_eq!(store.plugin_settings("pi").expect("the values read"), pi);
+	assert_eq!(store.plugin_settings("claude-code").expect("the values read"), BTreeMap::new());
 }

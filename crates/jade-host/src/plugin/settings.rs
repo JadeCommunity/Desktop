@@ -14,9 +14,11 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use thiserror::Error;
 
-/// Something in the configuration file that the host cannot use. The host
-/// keeps running, the setting takes its default, and the problem goes to the
-/// host's status (D-0085).
+/// Something in the configuration file, or in the values that the profile
+/// keeps, that the host cannot use.
+///
+/// The host keeps running, the setting takes its default, and the problem
+/// goes to the host's status (D-0085).
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum SettingsProblem {
 	/// The file has settings for a plugin that is not loaded.
@@ -39,6 +41,15 @@ pub enum SettingsProblem {
 	/// The value of a setting is not valid, so the setting takes its default.
 	#[error("the setting {key} of the plugin {plugin} takes its default, because its value is not valid: {reason}")]
 	InvalidValue { plugin: String, key: String, reason: String },
+
+	/// The value that the profile keeps for a setting no longer passes its
+	/// check, as when a new version of the plugin changed the setting, so the
+	/// setting takes its default.
+	#[error(
+		"the setting {key} of the plugin {plugin} takes its default, because the value that the profile keeps is not \
+		 valid: {reason}"
+	)]
+	InvalidStoredValue { plugin: String, key: String, reason: String },
 }
 
 /// The three settings that every plugin with an agent has, without declaring
@@ -77,9 +88,11 @@ pub struct SettingEntry {
 	pub source: SettingSource,
 }
 
-/// The settings of one plugin: each declared setting, then the standard
-/// settings of its agent, with the value from the configuration file or its
-/// default.
+/// The settings of one plugin, each with its value.
+///
+/// The declared settings come first, then the standard settings of its agent.
+/// A value comes from the configuration file, or else from the profile, or
+/// else it is the default.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PluginSettings {
 	entries: Vec<SettingEntry>,
@@ -90,22 +103,31 @@ impl PluginSettings {
 	/// The settings of a plugin whose configuration says nothing.
 	#[must_use]
 	pub fn defaults(manifest: &Manifest) -> Self {
-		return Self::resolve(manifest, None);
+		return Self::resolve(manifest, None, None);
 	}
 
-	/// Gives each setting of `manifest` its value from `configuration`, or its
-	/// default when there is none or the value is not valid. Each value that
-	/// the host cannot use goes to [`problems`](Self::problems).
+	/// Gives each setting of `manifest` its value: the one of `configuration`,
+	/// the file, which wins (D-0085), or else the one of `profile`, the values
+	/// that the profile keeps (D-0102), or else its default. A value that is not
+	/// valid leaves the default in its place, and goes to
+	/// [`problems`](Self::problems).
 	///
 	/// A plugin with exactly one agent has the standard settings of D-0085
-	/// after the ones it declares.
+	/// after the ones it declares. A value that the profile keeps for a key
+	/// that the plugin no longer has is left alone, so a later version of the
+	/// plugin that has the key again finds it.
 	#[must_use]
-	pub fn resolve(manifest: &Manifest, configuration: Option<&PluginConfiguration>) -> Self {
+	pub fn resolve(
+		manifest: &Manifest,
+		configuration: Option<&PluginConfiguration>,
+		profile: Option<&BTreeMap<String, toml::Value>>,
+	) -> Self {
 		let plugin = manifest.identifier.as_str();
 		let mut problems = Vec::new();
 
 		let empty = BTreeMap::new();
 		let file = configuration.map_or(&empty, |configuration| return &configuration.settings);
+		let profile = profile.unwrap_or(&empty);
 
 		let standard = match manifest.agents.as_slice() {
 			[agent] => standard_settings(agent),
@@ -115,23 +137,34 @@ impl PluginSettings {
 		let mut entries = Vec::with_capacity(manifest.settings.len() + standard.len());
 
 		for setting in manifest.settings.iter().cloned().chain(standard) {
-			let Some(value) = file.get(&setting.key) else {
-				entries.push(SettingEntry { value: setting.default.clone(), source: SettingSource::Default, setting });
+			let (supplied, source) = match (file.get(&setting.key), profile.get(&setting.key)) {
+				(Some(value), _) => (value, SettingSource::File),
+				(None, Some(value)) => (value, SettingSource::Profile),
+				(None, None) => {
+					entries.push(SettingEntry {
+						value: setting.default.clone(),
+						source: SettingSource::Default,
+						setting,
+					});
 
-				continue;
+					continue;
+				}
 			};
 
-			let value = setting.kind.check(value).unwrap_or_else(|reason| {
-				problems.push(SettingsProblem::InvalidValue {
-					plugin: plugin.to_owned(),
-					key: setting.key.clone(),
-					reason,
+			let value = setting.kind.check(supplied).unwrap_or_else(|reason| {
+				let (plugin, key) = (plugin.to_owned(), setting.key.clone());
+
+				problems.push(match source {
+					SettingSource::Profile => SettingsProblem::InvalidStoredValue { plugin, key, reason },
+					SettingSource::File | SettingSource::Default => {
+						SettingsProblem::InvalidValue { plugin, key, reason }
+					}
 				});
 
 				return setting.default.clone();
 			});
 
-			entries.push(SettingEntry { setting, value, source: SettingSource::File });
+			entries.push(SettingEntry { setting, value, source });
 		}
 
 		for key in file.keys() {

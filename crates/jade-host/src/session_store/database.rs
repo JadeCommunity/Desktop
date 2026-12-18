@@ -30,7 +30,8 @@ pub const DATABASE_FILE_NAME: &str = "sessions.sqlite";
 /// in `PRAGMA user_version`, is the number of migrations it has had, so a
 /// migration is only ever added at the end. A host that opens an older database
 /// runs the ones it lacks, and a new database runs all of them.
-const MIGRATIONS: [&str; 4] = [SESSIONS_SCHEMA, LINE_COUNTS_MIGRATION, PROJECTS_SCHEMA, REQUESTS_SCHEMA];
+const MIGRATIONS: [&str; 5] =
+	[SESSIONS_SCHEMA, LINE_COUNTS_MIGRATION, PROJECTS_SCHEMA, REQUESTS_SCHEMA, SETTINGS_SCHEMA];
 
 /// How long a write waits for another connection to the file, such as a copy
 /// that a person opened, before it fails.
@@ -108,6 +109,18 @@ CREATE TABLE requests (
 	status TEXT NOT NULL,
 	ask TEXT NOT NULL,
 	PRIMARY KEY (session, kind, identifier)
+) STRICT, WITHOUT ROWID;
+";
+
+/// The values of plugin settings that a client set for the profile (D-0102).
+/// `value` holds the JSON of the TOML value, so the host checks it as it
+/// checks a value of the configuration file.
+const SETTINGS_SCHEMA: &str = "
+CREATE TABLE settings (
+	plugin TEXT NOT NULL,
+	key TEXT NOT NULL,
+	value TEXT NOT NULL,
+	PRIMARY KEY (plugin, key)
 ) STRICT, WITHOUT ROWID;
 ";
 

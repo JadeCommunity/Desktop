@@ -14,6 +14,7 @@ use crate::plugin::SettingValue;
 use crate::plugin::SettingsProblem;
 use crate::plugin::bindings::jade::host::programs::Host;
 use crate::plugin::bindings::jade::host::programs::Limits;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -61,15 +62,24 @@ fn manifest_error(body: &str) -> String {
 fn resolve(body: &str, file: &str) -> PluginSettings {
 	let configuration = Configuration::parse(file).expect("a valid configuration");
 
-	return PluginSettings::resolve(&manifest(body), configuration.plugins.get("my-plugin"));
+	return PluginSettings::resolve(&manifest(body), configuration.plugins.get("my-plugin"), None);
 }
 
 fn launch(body: &str, file: &str) -> AgentLaunch {
 	let manifest = manifest(body);
 	let configuration = Configuration::parse(file).expect("a valid configuration");
-	let settings = PluginSettings::resolve(&manifest, configuration.plugins.get("my-plugin"));
+	let settings = PluginSettings::resolve(&manifest, configuration.plugins.get("my-plugin"), None);
 
 	return AgentLaunch::new(&manifest.agents[0], &settings.standard());
+}
+
+/// Resolves the settings of `body` with `file` and with `profile`, the TOML of
+/// the values that the profile keeps.
+fn resolve_with_profile(body: &str, file: &str, profile: &str) -> PluginSettings {
+	let configuration = Configuration::parse(file).expect("a valid configuration");
+	let profile: BTreeMap<String, toml::Value> = toml::from_str(profile).expect("valid values");
+
+	return PluginSettings::resolve(&manifest(body), configuration.plugins.get("my-plugin"), Some(&profile));
 }
 
 fn keys_and_sources(settings: &PluginSettings) -> Vec<(&str, SettingSource)> {
@@ -403,6 +413,56 @@ fn value_from_the_file_that_is_not_valid_keeps_the_file_as_its_source_with_the_d
 }
 
 #[test]
+fn value_that_the_profile_keeps_has_the_profile_as_its_source() {
+	let settings = resolve_with_profile(&format!("{VERBOSE}{AGENT}"), "", "verbose = true\nprogram = \"/bin/sh\"\n");
+
+	assert_eq!(
+		keys_and_sources(&settings),
+		[
+			("verbose", SettingSource::Profile),
+			("program", SettingSource::Profile),
+			("arguments", SettingSource::Default),
+			("environment", SettingSource::Default),
+		]
+	);
+
+	assert_eq!(settings.get("verbose"), Some(&SettingValue::Boolean(true)));
+	assert_eq!(settings.standard().program.as_deref(), Some("/bin/sh"));
+	assert_eq!(settings.problems(), []);
+}
+
+#[test]
+fn value_from_the_file_wins_over_the_one_that_the_profile_keeps() {
+	let settings = resolve_with_profile(VERBOSE, "[plugins.my-plugin.settings]\nverbose = false\n", "verbose = true\n");
+
+	assert_eq!(keys_and_sources(&settings), [("verbose", SettingSource::File)]);
+	assert_eq!(settings.get("verbose"), Some(&SettingValue::Boolean(false)));
+}
+
+#[test]
+fn value_that_the_profile_keeps_and_that_is_no_longer_valid_takes_the_default_and_is_a_problem() {
+	let settings = resolve_with_profile(LIMIT, "", "limit = 50\n");
+
+	let message = settings.problems()[0].to_string();
+
+	assert_eq!(keys_and_sources(&settings), [("limit", SettingSource::Profile)]);
+	assert_eq!(settings.get("limit"), Some(&SettingValue::Integer(5)));
+	assert!(
+		matches!(&settings.problems()[0], SettingsProblem::InvalidStoredValue { plugin, key, .. } if plugin == "my-plugin" && key == "limit")
+	);
+
+	assert!(message.contains("the profile keeps") && message.contains("above the maximum 10"), "{message}");
+}
+
+#[test]
+fn value_that_the_profile_keeps_for_a_key_the_plugin_does_not_have_is_left_alone() {
+	let settings = resolve_with_profile(VERBOSE, "", "removed = 3\n");
+
+	assert_eq!(keys_and_sources(&settings), [("verbose", SettingSource::Default)]);
+	assert_eq!(settings.problems(), []);
+}
+
+#[test]
 fn plugin_without_exactly_one_agent_has_no_standard_settings() {
 	let second = AGENT.replace("claude-code", "other").replace("\"claude\"", "\"other\"");
 
@@ -470,7 +530,7 @@ fn variables_set_for_one_plugin_do_not_reach_the_agent_of_another() {
 	let configuration = Configuration::parse("[plugins.claude-code.settings]\nenvironment = { SECRET = \"1\" }\n")
 		.expect("a valid file");
 
-	host.configure(&configuration);
+	host.configure(&configuration, &BTreeMap::new());
 
 	let claude = host
 		.plugin("claude-code")
@@ -528,7 +588,7 @@ fn host_reports_settings_for_a_plugin_that_is_not_loaded_and_keeps_running() {
 	)
 	.expect("a valid file");
 
-	host.configure(&configuration);
+	host.configure(&configuration, &BTreeMap::new());
 
 	let message = host.settings_problems()[0].to_string();
 
@@ -543,6 +603,24 @@ fn host_reports_settings_for_a_plugin_that_is_not_loaded_and_keeps_running() {
 }
 
 #[test]
+fn host_reports_a_value_that_the_profile_keeps_and_that_is_not_valid() {
+	let plugins = Plugins::new();
+	plugins.add("my-plugin", &format!("{HEADER}{LIMIT}"));
+
+	let mut host = plugins.load();
+	let stored =
+		BTreeMap::from([("my-plugin".to_owned(), BTreeMap::from([("limit".to_owned(), toml::Value::Integer(50))]))]);
+
+	host.configure(&Configuration::default(), &stored);
+
+	assert!(
+		matches!(host.settings_problems(), [SettingsProblem::InvalidStoredValue { key, .. }] if key == "limit"),
+		"{:?}",
+		host.settings_problems()
+	);
+}
+
+#[test]
 fn host_collects_the_problems_of_every_plugin() {
 	let plugins = Plugins::new();
 	plugins.add("my-plugin", &format!("{HEADER}{VERBOSE}"));
@@ -551,11 +629,11 @@ fn host_collects_the_problems_of_every_plugin() {
 	let configuration =
 		Configuration::parse("[plugins.my-plugin.settings]\nverbose = 1\nother = 2\n").expect("a valid file");
 
-	host.configure(&configuration);
+	host.configure(&configuration, &BTreeMap::new());
 
 	assert_eq!(host.settings_problems().len(), 2);
 
-	host.configure(&Configuration::default());
+	host.configure(&Configuration::default(), &BTreeMap::new());
 
 	assert_eq!(host.settings_problems(), []);
 }
@@ -592,7 +670,7 @@ async fn changed_program_reaches_the_next_detection_of_the_same_instance() {
 
 	let before = within(plugin.detect("counter")).await.expect("the call works");
 
-	plugin.set_settings(PluginSettings::resolve(plugin.manifest(), configuration.plugins.get("behavior")));
+	plugin.set_settings(PluginSettings::resolve(plugin.manifest(), configuration.plugins.get("behavior"), None));
 	let changed = within(plugin.detect("counter")).await.expect("the call works");
 
 	plugin.set_settings(PluginSettings::defaults(plugin.manifest()));
