@@ -369,6 +369,11 @@ pub const PI_EDIT_AND_WRITE: &str =
 pub const CLAUDE_CODE_REPLY_WITH_TOOL: &str =
 	include_str!("../../../jade-client/src/session/tests/recordings/claude-code-reply-with-tool.expected.json");
 
+/// The state of a real session of Claude Code whose first turn the person cancelled while a command ran, and that
+/// answered the next prompt.
+pub const CLAUDE_CODE_CANCELLED_WHILE_RUNNING: &str =
+	include_str!("../../../jade-client/src/session/tests/recordings/claude-code-cancelled-while-running.expected.json");
+
 /// The state of a real session of Pi that offers two models.
 pub const PI_CONFIGURATION: &str =
 	include_str!("../../../jade-client/src/session/tests/recordings/pi-configuration.expected.json");
@@ -401,6 +406,12 @@ pub fn open(snapshot: SessionSnapshot) -> ShellState {
 #[must_use]
 pub fn claude_code_edits_and_plan() -> ShellState {
 	return open(recorded(CLAUDE_CODE_EDITS_AND_PLAN));
+}
+
+/// Claude Code's session of [`CLAUDE_CODE_CANCELLED_WHILE_RUNNING`], open.
+#[must_use]
+pub fn claude_code_cancelled_while_running() -> ShellState {
+	return open(recorded(CLAUDE_CODE_CANCELLED_WHILE_RUNNING));
 }
 
 /// Pi's session of [`PI_EDIT_AND_WRITE`], open.
