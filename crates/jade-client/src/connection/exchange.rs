@@ -113,9 +113,9 @@ impl Exchange {
 				self.pending
 					.insert(identifier, Pending { request, reply, attempted: link.is_some() });
 			}
-			Command::Subscribe { local, topic, updates } => {
+			Command::Subscribe { local, topic, last_sequence, updates } => {
 				self.subscriptions
-					.insert(local, Tracked { topic, updates, last_sequence: None, host: None });
+					.insert(local, Tracked { topic, updates, last_sequence, host: None });
 
 				if let Some(link) = link {
 					self.send_subscribe(local, link);

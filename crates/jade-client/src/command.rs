@@ -25,6 +25,11 @@ pub enum Command {
 		local: u64,
 
 		topic: Topic,
+
+		/// The last sequence number the caller holds, when it holds the topic
+		/// up to there.
+		last_sequence: Option<u64>,
+
 		updates: mpsc::UnboundedSender<Result<TopicUpdate, SubscriptionError>>,
 	},
 
