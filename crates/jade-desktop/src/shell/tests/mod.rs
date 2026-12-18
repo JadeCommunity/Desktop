@@ -394,6 +394,28 @@ fn shell_sidebar_shows_the_profile_then_search_and_a_new_session_then_the_groups
 }
 
 #[test]
+fn shell_profile_starts_after_the_traffic_lights() {
+	let mut runtime = runtime_with(fixtures::row());
+
+	// AppKit's own place on macOS 27 ends the zoom button at 62 points. Full screen hides the buttons, and the window
+	// reports 0.
+	for inset in [62.0, 76.0, 0.0] {
+		runtime.set_titlebar_inset(inset);
+		runtime.frame(0.0);
+
+		let profile = rect(&runtime, "profile");
+
+		assert!(profile[0] >= inset, "with the lights ending at {inset}, the profile starts at {}", profile[0]);
+		assert!(right(profile) <= right(rect(&runtime, "new-session")), "the profile runs past the sidebar");
+	}
+
+	assert!(
+		same(rect(&runtime, "profile")[0], rect(&runtime, "search")[0]),
+		"without lights, the profile is not in line"
+	);
+}
+
+#[test]
 fn shell_search_keeps_the_rows_whose_title_or_project_holds_it() {
 	let runtime = runtime_with(fixtures::searching());
 	let shown: Vec<&str> = SessionGroup::ORDER
