@@ -37,6 +37,7 @@ pub use self::project::ProjectRemoveParameters;
 pub use self::project::ProjectRename;
 pub use self::project::ProjectRenameError;
 pub use self::project::ProjectRenameParameters;
+pub use self::session::ModelChoice;
 pub use self::session::SessionCancel;
 pub use self::session::SessionCancelError;
 pub use self::session::SessionClose;

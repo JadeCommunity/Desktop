@@ -20,6 +20,7 @@ use crate::InitializeParameters;
 use crate::LoadedPlugin;
 use crate::MessageIdentifier;
 use crate::MessageRole;
+use crate::ModelChoice;
 use crate::PermissionAnswerParameters;
 use crate::PermissionOptionIdentifier;
 use crate::PermissionOptionKind;
@@ -217,7 +218,20 @@ fn the_parameters_and_results_of_every_method_come_back_the_same() -> TestResult
 	assert_round_trip(&samples::project())?;
 
 	assert_round_trip(&SessionListResult { sessions: samples::sessions(), sequence: 12 })?;
-	assert_round_trip(&SessionCreateParameters { project, agent: AgentIdentifier::new("pi") })?;
+	let choices = [
+		None,
+		Some(ModelChoice { model: "opus".to_owned(), effort: None }),
+		Some(ModelChoice { model: "opus".to_owned(), effort: Some("high".to_owned()) }),
+	];
+
+	for model in choices {
+		assert_round_trip(&SessionCreateParameters {
+			project: project.clone(),
+			agent: AgentIdentifier::new("pi"),
+			model,
+		})?;
+	}
+
 	assert_round_trip(&samples::session())?;
 	assert_round_trip(&SessionParameters { session: session() })?;
 	assert_round_trip(&SessionPromptParameters { session: session(), prompt: samples::prompt() })?;

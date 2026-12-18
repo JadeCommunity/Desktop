@@ -207,6 +207,9 @@ fn session_start(start: &Value) -> SessionStart {
 		plan: start
 			.get("plan")
 			.map_or_default(|plan| return serde_json::from_value::<Plan>(plan.clone()).expect("a plan")),
+		model: start
+			.get("model")
+			.map(|model| return serde_json::from_value(model.clone()).expect("a model")),
 	};
 }
 

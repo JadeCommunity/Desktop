@@ -91,19 +91,32 @@ fn capitalize(text: &str) -> String {
 pub struct Configuration {
 	models: Vec<Model>,
 	model: Option<String>,
+
+	/// The model that the session started on, when the person picked one.
+	picked_model: Option<String>,
+
 	permission_mode: Option<String>,
 	known: bool,
 }
 
 impl Configuration {
+	/// Records the model that the session starts on, which `initialize` shows
+	/// as the current one when Claude Code lists it.
+	pub fn start_on(&mut self, model: &str) {
+		self.picked_model = Some(model.to_owned());
+	}
+
 	/// Reads the answer to the `initialize` request.
 	pub fn initialize(&mut self, response: &Value) {
 		self.models = read_models(response);
 
+		let current = self.picked_model.as_deref().unwrap_or("default");
+
 		self.model = self
 			.models
 			.iter()
-			.find(|model| return model.value == "default")
+			.find(|model| return model.value == current)
+			.or_else(|| return self.models.iter().find(|model| return model.value == "default"))
 			.or_else(|| return self.models.first())
 			.map(|model| return model.value.clone());
 

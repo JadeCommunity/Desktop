@@ -12,6 +12,7 @@ use bindings::exports::jade::host::agents;
 use bindings::exports::jade::host::driver;
 use bindings::jade::host::programs;
 use bindings::jade::host::settings::Setting;
+use jade_protocol::ModelChoice;
 use serde::Serialize;
 use std::cell::RefCell;
 use std::time::SystemTime;
@@ -83,7 +84,17 @@ impl driver::Guest for Plugin {
 			.and_then(|elapsed| return u64::try_from(elapsed.as_millis()).ok())
 			.unwrap_or_default();
 
-		let start = SessionStart { session: &session.session, agent_session: session.agent_session.as_deref(), run };
+		let model = session
+			.model
+			.map(|choice| return ModelChoice { model: choice.model, effort: choice.effort });
+
+		let start = SessionStart {
+			session: &session.session,
+			agent_session: session.agent_session.as_deref(),
+			run,
+			model: model.as_ref(),
+		};
+
 		let launch = DRIVER.with_borrow_mut(|driver| return driver.start(&start));
 
 		return driver::Launch {

@@ -227,6 +227,7 @@ fn start() -> SessionStart {
 		folder: "/projects/jade".to_owned(),
 		agent_session: None,
 		plan: Plan::default(),
+		model: None,
 	};
 }
 

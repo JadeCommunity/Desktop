@@ -4,7 +4,8 @@
 //!
 //! - `{"start": {"agentSession": null}}` starts the session, or resumes it.
 //!   A `plan` beside `agentSession` is the plan that the host stored for a
-//!   session that resumes, and none is a plan with no entries. The expected
+//!   session that resumes, and none is a plan with no entries. A `model` is
+//!   the `ModelChoice` that the person picked for a new session. The expected
 //!   `arguments`, `environment` and `actions` are what the driver asks the
 //!   host.
 //! - `{"line": {...}}` is a line that Claude Code printed, as JSON.
@@ -20,6 +21,7 @@ use crate::action::Action;
 use crate::action::Launch;
 use crate::command::Command;
 use crate::session::Session;
+use jade_protocol::ModelChoice;
 use jade_protocol::Plan;
 use serde_json::Value;
 use serde_json::json;
@@ -113,7 +115,11 @@ fn start_session(session: &mut Session, start: &Value) -> Launch {
 		.get("plan")
 		.map_or_default(|plan| return serde_json::from_value(plan.clone()).expect("a plan"));
 
-	return session.start(agent_session, plan.entries);
+	let model: Option<ModelChoice> = start
+		.get("model")
+		.map(|model| return serde_json::from_value(model.clone()).expect("a model"));
+
+	return session.start(agent_session, plan.entries, model.as_ref());
 }
 
 /// What the session asked of the host when it started.

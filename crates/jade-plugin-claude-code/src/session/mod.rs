@@ -13,6 +13,7 @@ use crate::frame::Frame;
 use crate::plan::Plan;
 use crate::request;
 use jade_protocol::ContentBlock;
+use jade_protocol::ModelChoice;
 use jade_protocol::PlanEntry;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::ToolCallIdentifier;
@@ -50,6 +51,9 @@ const ARGUMENTS: [&str; 9] = [
 /// every tool that Claude Code may use, and it would replace a list that the
 /// person gives.
 const ENVIRONMENT: [(&str, &str); 1] = [("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1")];
+
+/// The model that Claude Code starts on without `--model`.
+const DEFAULT_MODEL: &str = "default";
 
 /// A tool call that has no result yet.
 struct PendingTool {
@@ -136,8 +140,9 @@ impl Session {
 	/// that Claude Code gave it. `plan` holds the entries of the plan that the
 	/// session showed last, which Claude Code's later changes of its tasks
 	/// apply to. The driver does not show them again, since the host already
-	/// does.
-	pub fn start(&mut self, agent_session: Option<&str>, plan: Vec<PlanEntry>) -> Launch {
+	/// does. A new session starts on `model`, the one that the person picked,
+	/// with its effort.
+	pub fn start(&mut self, agent_session: Option<&str>, plan: Vec<PlanEntry>, model: Option<&ModelChoice>) -> Launch {
 		self.agent_identifier = agent_session.map(str::to_owned);
 		self.plan = Plan::restore(plan);
 
@@ -145,6 +150,18 @@ impl Session {
 
 		if let Some(agent_session) = agent_session {
 			arguments.extend(["--resume".to_owned(), agent_session.to_owned()]);
+		}
+
+		if let Some(choice) = model {
+			self.configuration.start_on(&choice.model);
+
+			if choice.model != DEFAULT_MODEL {
+				arguments.extend(["--model".to_owned(), choice.model.clone()]);
+			}
+
+			if let Some(effort) = &choice.effort {
+				arguments.extend(["--effort".to_owned(), effort.clone()]);
+			}
 		}
 
 		let environment = ENVIRONMENT

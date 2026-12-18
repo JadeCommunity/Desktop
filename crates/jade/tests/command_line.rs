@@ -201,6 +201,7 @@ async fn start_a_turn(client: &Client, folder: &Path) -> SessionIdentifier {
 		.request::<SessionCreate>(&SessionCreateParameters {
 			project: project.identifier,
 			agent: AgentIdentifier::new("pi"),
+			model: None,
 		})
 		.await
 		.expect("the session is created");

@@ -5,7 +5,8 @@
 //! names the step comes first:
 //!
 //! - `start` starts the session, with the member `session`, `agentSession` and
-//!   `run`. Its `expect` is the launch: `arguments` and `actions`.
+//!   `run`, and `model` for the `ModelChoice` of a new session. Its `expect`
+//!   is the launch: `arguments` and `actions`.
 //! - `output` is a line that Pi printed. A JSON object stands for the line that
 //!   holds it, and a string is a line that is not JSON.
 //! - `command` is what the person asked: `{"prompt": text}`, `"cancel"`,
@@ -25,6 +26,7 @@ use crate::driver::Action;
 use crate::driver::Command;
 use crate::driver::Driver;
 use crate::driver::SessionStart;
+use jade_protocol::ModelChoice;
 use jade_protocol::PromptContent;
 use jade_protocol::TextContent;
 use jade_protocol::Update;
@@ -148,6 +150,7 @@ impl Replay {
 				.text
 				.rfind(",\"expect\":")
 				.map_or(step.text.as_str(), |position| return &step.text[..position]);
+
 			let line = line.strip_suffix('}').unwrap_or(line);
 
 			text.push_str(line);
@@ -169,6 +172,7 @@ pub fn replay(name: &str) -> Replay {
 	let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 		.join("recordings")
 		.join(format!("{name}.jsonl"));
+
 	let text = fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
 
 	let mut driver = Driver::default();
@@ -194,10 +198,15 @@ fn play(driver: &mut Driver, session: &mut String, record: &Value) -> Option<Out
 	if let Some(start) = record.get("start") {
 		start["session"].as_str().expect("a session").clone_into(session);
 
+		let model: Option<ModelChoice> = start
+			.get("model")
+			.map(|model| return serde_json::from_value(model.clone()).expect("a model"));
+
 		let launch = driver.start(&SessionStart {
 			session,
 			agent_session: start["agentSession"].as_str(),
 			run: start["run"].as_u64().expect("a run"),
+			model: model.as_ref(),
 		});
 
 		return Some(Outcome::Launch { arguments: launch.arguments, actions: launch.actions });

@@ -1,6 +1,7 @@
 mod configuration;
 mod ending;
 mod failures;
+mod models;
 mod output;
 mod permission;
 mod plan;

@@ -75,6 +75,14 @@ fn not_ready() -> reason::AgentNotReady {
 	return reason::AgentNotReady { agent: AgentIdentifier::new("pi"), state: AgentState::SignInRequired, hint: None };
 }
 
+fn model_not_offered() -> reason::ModelNotOffered {
+	return reason::ModelNotOffered {
+		agent: AgentIdentifier::new("pi"),
+		model: "example/large".to_owned(),
+		effort: Some("max".to_owned()),
+	};
+}
+
 fn configuration_option() -> ConfigurationOptionIdentifier {
 	return ConfigurationOptionIdentifier::new("model");
 }
@@ -119,6 +127,7 @@ fn every_error_of_the_methods_that_start_and_end_sessions_comes_back_the_same() 
 		(SessionCreateError::from(folder_missing()), error_code::PROJECT_FOLDER_MISSING, "projectFolderMissing"),
 		(SessionCreateError::from(agent_not_found), error_code::AGENT_NOT_FOUND, "agentNotFound"),
 		(SessionCreateError::from(not_ready()), error_code::AGENT_NOT_READY, "agentNotReady"),
+		(SessionCreateError::from(model_not_offered()), error_code::MODEL_NOT_OFFERED, "modelNotOffered"),
 	])?;
 
 	assert_errors_round_trip(vec![

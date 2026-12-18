@@ -7,6 +7,7 @@ use crate::driver::Command;
 use crate::driver::Driver;
 use crate::driver::SessionStart;
 use jade_protocol::ContentBlock;
+use jade_protocol::ModelChoice;
 use jade_protocol::StopReason;
 use jade_protocol::Update;
 use serde_json::Value;
@@ -17,7 +18,7 @@ const SESSION: &str = "session-1";
 fn started() -> Driver {
 	let mut driver = Driver::default();
 
-	driver.start(&SessionStart { session: SESSION, agent_session: None, run: 1 });
+	driver.start(&SessionStart { session: SESSION, agent_session: None, run: 1, model: None });
 
 	return driver;
 }
@@ -47,16 +48,44 @@ fn text_delta(delta: &str) -> Value {
 
 #[test]
 fn new_session_starts_pi_in_rpc_mode() {
-	let launch = Driver::default().start(&SessionStart { session: SESSION, agent_session: None, run: 1 });
+	let launch = Driver::default().start(&SessionStart { session: SESSION, agent_session: None, run: 1, model: None });
 
 	assert_eq!(launch.arguments, ["--mode", "rpc"]);
 }
 
 #[test]
 fn resumed_session_gives_pi_its_own_identifier_of_the_session() {
-	let launch = Driver::default().start(&SessionStart { session: SESSION, agent_session: Some("01a2-b3"), run: 1 });
+	let launch = Driver::default().start(&SessionStart {
+		session: SESSION,
+		agent_session: Some("01a2-b3"),
+		run: 1,
+		model: None,
+	});
 
 	assert_eq!(launch.arguments, ["--mode", "rpc", "--session", "01a2-b3"]);
+}
+
+#[test]
+fn new_session_on_a_picked_model_starts_pi_with_its_provider_model_and_thinking_level() {
+	let choice = ModelChoice { model: "example/anthropic/claude-haiku-5-5".to_owned(), effort: Some("low".to_owned()) };
+	let start = SessionStart { session: SESSION, agent_session: None, run: 1, model: Some(&choice) };
+
+	let launch = Driver::default().start(&start);
+
+	assert_eq!(
+		launch.arguments,
+		["--mode", "rpc", "--provider", "example", "--model", "anthropic/claude-haiku-5-5", "--thinking", "low",]
+	);
+}
+
+#[test]
+fn new_session_on_a_model_without_a_provider_or_a_level_names_only_the_model() {
+	let choice = ModelChoice { model: "local-model".to_owned(), effort: None };
+	let start = SessionStart { session: SESSION, agent_session: None, run: 1, model: Some(&choice) };
+
+	let launch = Driver::default().start(&start);
+
+	assert_eq!(launch.arguments, ["--mode", "rpc", "--model", "local-model"]);
 }
 
 #[test]

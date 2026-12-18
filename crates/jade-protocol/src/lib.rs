@@ -43,6 +43,7 @@ pub use self::method::AgentListResult;
 pub use self::method::FailedPlugin;
 pub use self::method::HostStatusResult;
 pub use self::method::LoadedPlugin;
+pub use self::method::ModelChoice;
 pub use self::method::PermissionAnswerError;
 pub use self::method::PermissionAnswerParameters;
 pub use self::method::ProjectAddError;

@@ -6,7 +6,8 @@
 //! The plugin writes to the agent:
 //!
 //! - `{"type":"start","plan":…}` when the session starts, with the plan that
-//!   the host gave, as JSON;
+//!   the host gave, as JSON, and a member `model`, `{"model":…,"effort":…}`,
+//!   when the person picked a model;
 //! - `{"type":"prompt","text":…}` for a prompt, with the texts of its blocks;
 //! - `{"type":"cancel"}` to cancel the turn;
 //! - `{"type":"configure","option":…,"value":…}` to change an option;
@@ -173,11 +174,13 @@ impl Guest for Plugin {
 			.agent_session
 			.map_or_default(|agent_session| return vec!["--resume".to_owned(), agent_session]);
 
-		return Launch {
-			arguments,
-			environment: Vec::new(),
-			actions: vec![write(&json!({ "type": "start", "plan": plan }))],
-		};
+		let mut start = json!({ "type": "start", "plan": plan });
+
+		if let Some(choice) = session.model {
+			start["model"] = json!({ "model": choice.model, "effort": choice.effort });
+		}
+
+		return Launch { arguments, environment: Vec::new(), actions: vec![write(&start)] };
 	}
 
 	fn on_output(session: String, line: String) -> Vec<Action> {

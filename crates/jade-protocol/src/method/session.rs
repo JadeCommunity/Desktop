@@ -49,6 +49,9 @@ pub struct SessionListResult {
 
 /// `session/create`: starts a session of an agent in a project, and returns
 /// it once it is in the index (T-0010, T-0011).
+///
+/// The session starts on the model that the person picked, when the
+/// parameters name one (D-0101).
 #[derive(Debug, Clone, Copy)]
 pub struct SessionCreate;
 
@@ -67,6 +70,25 @@ impl Method for SessionCreate {
 pub struct SessionCreateParameters {
 	pub project: ProjectIdentifier,
 	pub agent: AgentIdentifier,
+
+	/// The model that the session starts on, one of the models of the agent's
+	/// list (T-0078). Without it, the agent starts on its default model.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub model: Option<ModelChoice>,
+}
+
+/// A model that the person picked for a new session, from the models of the
+/// agent's list (D-0101).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelChoice {
+	/// The `value` of one of the agent's models.
+	pub model: String,
+
+	/// The `value` of one of the model's efforts. Without it, the agent starts
+	/// on its default effort.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub effort: Option<String>,
 }
 
 method_error! {
@@ -76,6 +98,7 @@ method_error! {
 		ProjectFolderMissing,
 		AgentNotFound,
 		AgentNotReady,
+		ModelNotOffered,
 	}
 }
 

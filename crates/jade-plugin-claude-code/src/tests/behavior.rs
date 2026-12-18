@@ -3,6 +3,7 @@ use crate::command::Command;
 use crate::session::Session;
 use jade_protocol::ConfigurationOptionValue;
 use jade_protocol::ContentBlock;
+use jade_protocol::ModelChoice;
 use jade_protocol::PlanEntry;
 use jade_protocol::PlanEntryIdentifier;
 use jade_protocol::PlanEntryPriority;
@@ -19,7 +20,7 @@ use serde_json::json;
 
 fn started() -> Session {
 	let mut session = Session::new("session-1");
-	session.start(None, Vec::new());
+	session.start(None, Vec::new(), None);
 
 	return session;
 }
@@ -206,7 +207,7 @@ fn a_prompt_after_a_cancel_gets_its_own_turn_and_the_old_one_is_dropped() {
 
 #[test]
 fn a_new_session_has_no_resume_argument_and_a_resumed_one_has_it() {
-	let launch = Session::new("session-1").start(None, Vec::new());
+	let launch = Session::new("session-1").start(None, Vec::new(), None);
 
 	assert!(!launch.arguments.iter().any(|argument| return argument == "--resume"));
 	assert!(
@@ -223,15 +224,61 @@ fn a_new_session_has_no_resume_argument_and_a_resumed_one_has_it() {
 			.any(|pair| return pair == ["--input-format", "stream-json"])
 	);
 
-	let launch = Session::new("session-1").start(Some("abc"), Vec::new());
+	let launch = Session::new("session-1").start(Some("abc"), Vec::new(), None);
 
 	assert_eq!(launch.arguments[launch.arguments.len() - 2..], ["--resume", "abc"]);
 }
 
 #[test]
+fn a_session_on_a_picked_model_starts_claude_code_on_it_with_its_effort() {
+	let choice = ModelChoice { model: "haiku".to_owned(), effort: Some("low".to_owned()) };
+	let launch = Session::new("session-1").start(None, Vec::new(), Some(&choice));
+
+	assert_eq!(launch.arguments[launch.arguments.len() - 4..], ["--model", "haiku", "--effort", "low"]);
+}
+
+#[test]
+fn a_session_on_the_default_model_starts_claude_code_without_a_model() {
+	let choice = ModelChoice { model: "default".to_owned(), effort: None };
+	let launch = Session::new("session-1").start(None, Vec::new(), Some(&choice));
+	let plain = Session::new("session-1").start(None, Vec::new(), None);
+
+	assert_eq!(launch.arguments, plain.arguments);
+}
+
+#[test]
+fn the_picked_model_is_the_current_one_once_claude_code_lists_its_models() {
+	let choice = ModelChoice { model: "haiku".to_owned(), effort: None };
+	let mut session = Session::new("session-1");
+	session.start(None, Vec::new(), Some(&choice));
+
+	let initialize = json!({
+		"type": "control_response",
+		"response": { "subtype": "success", "request_id": "jade-1", "response": {
+			"models": [
+				{ "value": "default", "resolvedModel": "model-a" },
+				{ "value": "haiku", "resolvedModel": "model-b" },
+			],
+			"current_permission_mode": "default",
+		} },
+	});
+
+	let actions = session.on_output(&initialize.to_string());
+
+	let [Action::Emit(Update::SessionConfigurationOptions(update))] = actions.as_slice() else {
+		panic!("the options: {actions:?}");
+	};
+
+	assert!(matches!(
+		&update.configuration_options[0].control,
+		jade_protocol::ConfigurationOptionControl::Select(select) if select.current_value == "haiku"
+	));
+}
+
+#[test]
 fn the_launch_turns_the_plan_tools_on() {
 	for agent_session in [None, Some("abc")] {
-		let launch = Session::new("session-1").start(agent_session, Vec::new());
+		let launch = Session::new("session-1").start(agent_session, Vec::new(), None);
 
 		assert_eq!(
 			launch.environment.get("CLAUDE_CODE_ENABLE_TODO_TOOLS").map(String::as_str),
@@ -301,7 +348,7 @@ fn resumed(plan: &[Step]) -> Session {
 		.collect();
 
 	let mut session = Session::new("session-1");
-	session.start(Some("claude-session-1"), entries);
+	session.start(Some("claude-session-1"), entries, None);
 	prompt(&mut session);
 
 	return session;
@@ -441,7 +488,7 @@ fn a_resumed_plan_is_not_shown_again_when_the_session_starts() {
 		status: PlanEntryStatus::Completed,
 	}];
 
-	let launch = Session::new("session-1").start(Some("claude-session-1"), entries);
+	let launch = Session::new("session-1").start(Some("claude-session-1"), entries, None);
 
 	assert!(
 		!launch

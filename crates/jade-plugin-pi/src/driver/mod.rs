@@ -15,6 +15,7 @@ pub use self::listing::models;
 
 use self::record::Record;
 use self::session::Session;
+use jade_protocol::ModelChoice;
 use std::collections::BTreeMap;
 
 mod action;
@@ -45,6 +46,10 @@ pub struct SessionStart<'a> {
 	/// session, such as the time in milliseconds. It keeps the identifiers of
 	/// the messages that the driver makes apart.
 	pub run: u64,
+
+	/// The model that the person picked for a new session, as the value of the
+	/// model option, `provider/model`, with a thinking level as its effort.
+	pub model: Option<&'a ModelChoice>,
 }
 
 /// What the host needs to start Pi for a session.
@@ -73,6 +78,23 @@ impl Driver {
 
 		if let Some(agent_session) = start.agent_session {
 			arguments.extend(["--session".to_owned(), agent_session.to_owned()]);
+		}
+
+		if let Some(choice) = start.model {
+			// The value names the provider before the first slash, since a model identifier can hold slashes.
+			match choice.model.split_once('/') {
+				Some((provider, model)) => arguments.extend([
+					"--provider".to_owned(),
+					provider.to_owned(),
+					"--model".to_owned(),
+					model.to_owned(),
+				]),
+				None => arguments.extend(["--model".to_owned(), choice.model.clone()]),
+			}
+
+			if let Some(level) = &choice.effort {
+				arguments.extend(["--thinking".to_owned(), level.clone()]);
+			}
 		}
 
 		let actions = session.start_requests();

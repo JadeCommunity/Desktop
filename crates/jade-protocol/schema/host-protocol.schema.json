@@ -1204,6 +1204,48 @@
 			],
 			"type": "object"
 		},
+		"ModelChoice": {
+			"description": "A model that the person picked for a new session, from the models of the\nagent's list (D-0101).",
+			"properties": {
+				"effort": {
+					"description": "The `value` of one of the model's efforts. Without it, the agent starts\non its default effort.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"model": {
+					"description": "The `value` of one of the agent's models.",
+					"type": "string"
+				}
+			},
+			"required": [
+				"model"
+			],
+			"type": "object"
+		},
+		"ModelNotOffered": {
+			"description": "The agent's list of models does not have the model, or the model does not\nhave the effort (T-0078). The list is empty until the host has listed the\nagent's models.",
+			"properties": {
+				"agent": {
+					"$ref": "#/$defs/AgentIdentifier"
+				},
+				"effort": {
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"model": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"agent",
+				"model"
+			],
+			"type": "object"
+		},
 		"NameEmpty": {
 			"description": "A name was empty, or only white space.",
 			"type": "object"
@@ -2865,6 +2907,19 @@
 						"reason"
 					],
 					"type": "object"
+				},
+				{
+					"$ref": "#/$defs/ModelNotOffered",
+					"properties": {
+						"reason": {
+							"const": "modelNotOffered",
+							"type": "string"
+						}
+					},
+					"required": [
+						"reason"
+					],
+					"type": "object"
 				}
 			]
 		},
@@ -2873,6 +2928,17 @@
 			"properties": {
 				"agent": {
 					"$ref": "#/$defs/AgentIdentifier"
+				},
+				"model": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/ModelChoice"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "The model that the session starts on, one of the models of the agent's\nlist (T-0078). Without it, the agent starts on its default model."
 				},
 				"project": {
 					"$ref": "#/$defs/ProjectIdentifier"

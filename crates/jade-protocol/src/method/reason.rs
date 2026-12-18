@@ -134,6 +134,24 @@ impl AgentNotReady {
 	pub const CODE: i64 = error_code::AGENT_NOT_READY;
 }
 
+/// The agent's list of models does not have the model, or the model does not
+/// have the effort (T-0078). The list is empty until the host has listed the
+/// agent's models.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
+#[serde(rename_all = "camelCase")]
+#[error("the agent {agent} does not offer the model {model} with the effort {effort:?}")]
+pub struct ModelNotOffered {
+	pub agent: AgentIdentifier,
+	pub model: String,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub effort: Option<String>,
+}
+
+impl ModelNotOffered {
+	pub const CODE: i64 = error_code::MODEL_NOT_OFFERED;
+}
+
 /// The session has no configuration option with the identifier.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Error)]
 #[serde(rename_all = "camelCase")]
