@@ -1,4 +1,6 @@
 use jade_protocol::AgentIdentifier;
+use jade_protocol::ConfigurationOptionIdentifier;
+use jade_protocol::ConfigurationOptionValue;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::SessionIdentifier;
 use tokio::sync::mpsc;
@@ -23,6 +25,9 @@ pub enum Intent {
 
 	/// Cancel the running turn of the session.
 	Cancel(SessionIdentifier),
+
+	/// Give a configuration option of the session a new value.
+	SetOption { session: SessionIdentifier, option: ConfigurationOptionIdentifier, value: ConfigurationOptionValue },
 }
 
 /// Where the state of the shell sends its intents: the controller, or nothing in the stories and the tests that have

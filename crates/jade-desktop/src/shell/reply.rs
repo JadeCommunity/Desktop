@@ -33,4 +33,7 @@ pub enum Reply {
 
 	/// The host asked the agent to cancel the turn, or refused to.
 	Cancelled { session: SessionIdentifier, result: Result<(), Refusal> },
+
+	/// The host gave the option its new value, or refused to.
+	OptionSet { session: SessionIdentifier, result: Result<(), Refusal> },
 }

@@ -20,6 +20,8 @@ use jade_host::socket::UnixSocketListener;
 use jade_host::socket::add_method;
 use jade_host::state::StateDirectory;
 use jade_protocol::Agent;
+use jade_protocol::ConfigurationOptionControl;
+use jade_protocol::ConfigurationOptionValue;
 use jade_protocol::Plan;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
@@ -48,6 +50,9 @@ use jade_protocol::method::SessionOpenError;
 use jade_protocol::method::SessionPrompt;
 use jade_protocol::method::SessionPromptError;
 use jade_protocol::method::SessionPromptResult;
+use jade_protocol::method::SessionSetConfigurationOption;
+use jade_protocol::method::SessionSetConfigurationOptionError;
+use jade_protocol::method::reason::ConfigurationOptionNotFound;
 use jade_protocol::method::reason::FolderNotFound;
 use jade_protocol::method::reason::SessionNotFound;
 use rune::Env;
@@ -75,6 +80,10 @@ pub const RECORDED_WORKING: &str =
 	include_str!("../../../../jade-client/src/lists/tests/fixtures/index-session-working.json");
 pub const RECORDED_INSTALLED: &str =
 	include_str!("../../../../jade-client/src/lists/tests/fixtures/agents-agent-installed.json");
+
+/// The state of a real session of Pi that offers models and thinking levels, whose options a created session takes.
+const RECORDED_CONFIGURATION: &str =
+	include_str!("../../../../jade-client/src/session/tests/recordings/pi-configuration.expected.json");
 
 /// The identifier that the host gives the session it creates.
 pub const CREATED: &str = "session-created";
@@ -215,11 +224,13 @@ impl Host {
 			lines_removed: 0,
 		};
 
+		let recorded: SessionSnapshot = serde_json::from_str(RECORDED_CONFIGURATION)?;
+
 		let state = SessionSnapshot {
 			details: session.clone(),
 			transcript: Vec::new(),
 			plan: Plan::default(),
-			configuration_options: Vec::new(),
+			configuration_options: recorded.configuration_options,
 			slash_commands: Vec::new(),
 			usage: Usage::default(),
 			turn: Turn::default(),
@@ -269,6 +280,34 @@ impl Host {
 				});
 			});
 		});
+
+		let router =
+			add_method::<SessionSetConfigurationOption, _, _, _, _>(router, self, |host, parameters| async move {
+				let not_found = || {
+					return SessionSetConfigurationOptionError::ConfigurationOptionNotFound(
+						ConfigurationOptionNotFound {
+							session: parameters.session.clone(),
+							option: parameters.option.clone(),
+						},
+					);
+				};
+
+				let ConfigurationOptionValue::Select(value) = &parameters.value else {
+					return Err(not_found());
+				};
+
+				let changed = host.change_session(parameters.session.as_str(), |state| {
+					for option in &mut state.configuration_options {
+						if let ConfigurationOptionControl::Select(select) = &mut option.control
+							&& option.identifier == parameters.option
+						{
+							select.current_value.clone_from(&value.value);
+						}
+					}
+				});
+
+				return changed.map_err(|_| return not_found());
+			});
 
 		let router = add_method::<SessionOpen, _, _, _, _>(router, self, |host, parameters| async move {
 			let found = lock(&host.held.sessions)

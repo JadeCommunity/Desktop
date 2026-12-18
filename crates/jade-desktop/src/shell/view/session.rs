@@ -14,11 +14,12 @@ use super::transcript::transcript;
 use crate::shell::OpenSession;
 use crate::shell::ShellState;
 use crate::shell::session_title;
+use crate::shell::usage_words;
 use crate::theme::Theme;
 
-/// The open session: a header with its project and title, the transcript in one centred column that follows what the
+/// The open session: a header with its project, its title and what it used, the transcript in one centred column that follows what the
 /// agent writes, and under it the plan and the composer.
-pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
+pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme, layer: &mut Vec<El>) -> El {
 	let details = state
 		.sessions
 		.iter()
@@ -26,6 +27,11 @@ pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
 
 	let project = details.map_or("", |session| return state.project_name(session));
 	let title = details.map_or("", session_title);
+	let usage = open
+		.reading
+		.state
+		.as_ref()
+		.and_then(|snapshot| return usage_words(&snapshot.usage));
 
 	let header = row()
 		.key("session/header")
@@ -42,7 +48,14 @@ pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
 				.font(theme.typography.body_emphasis)
 				.color(theme.colors.text_primary)
 				.truncate(),
-		);
+		)
+		.child(el().grow(1.0))
+		.children(usage.map(|usage| {
+			return text(usage)
+				.key("session/usage")
+				.font(theme.typography.figures)
+				.color(theme.colors.text_tertiary);
+		}));
 
 	let view = col()
 		.key(["open/", open.identifier.as_str()].concat())
@@ -63,7 +76,7 @@ pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
 
 	return view
 		.child(body(state, open, snapshot, theme))
-		.child(bottom.child(composer(state, open, theme)));
+		.child(bottom.child(composer(state, open, snapshot, theme, layer)));
 }
 
 /// The column that the transcript and what sits under it share: the width of the transcript, centred.

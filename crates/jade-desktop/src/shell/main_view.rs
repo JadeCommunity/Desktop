@@ -4,6 +4,7 @@ use jade_client::SessionReading;
 use jade_client::SessionStatus;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentState;
+use jade_protocol::ConfigurationOptionIdentifier;
 use jade_protocol::MessageIdentifier;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
@@ -106,6 +107,9 @@ pub struct OpenSession {
 	/// Whether the person unfolded the plan.
 	pub plan_unfolded: bool,
 
+	/// The configuration option whose list of values is open.
+	pub choosing: Option<ConfigurationOptionIdentifier>,
+
 	/// How long the turns that the window watched worked.
 	pub clock: TurnClock,
 }
@@ -120,6 +124,7 @@ impl OpenSession {
 			notice: None,
 			unfolded: BTreeSet::new(),
 			plan_unfolded: false,
+			choosing: None,
 			clock: TurnClock::default(),
 		};
 	}

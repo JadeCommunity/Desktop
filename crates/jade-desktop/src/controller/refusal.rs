@@ -6,8 +6,11 @@ use jade_protocol::method::SessionCancelError;
 use jade_protocol::method::SessionCreateError;
 use jade_protocol::method::SessionOpenError;
 use jade_protocol::method::SessionPromptError;
+use jade_protocol::method::SessionSetConfigurationOptionError;
 use jade_protocol::method::reason::AgentNotFound;
 use jade_protocol::method::reason::AgentNotReady;
+use jade_protocol::method::reason::ConfigurationOptionNotFound;
+use jade_protocol::method::reason::ConfigurationOptionValueInvalid;
 use jade_protocol::method::reason::FolderNotFound;
 use jade_protocol::method::reason::NameEmpty;
 use jade_protocol::method::reason::ProjectFolderMissing;
@@ -38,6 +41,18 @@ impl Reason for SessionNotOpen {
 impl Reason for TurnRunning {
 	fn words(&self) -> String {
 		return "The agent is still working on a turn".to_owned();
+	}
+}
+
+impl Reason for ConfigurationOptionNotFound {
+	fn words(&self) -> String {
+		return "The agent no longer offers this setting".to_owned();
+	}
+}
+
+impl Reason for ConfigurationOptionValueInvalid {
+	fn words(&self) -> String {
+		return "The agent does not take this value".to_owned();
 	}
 }
 
@@ -101,6 +116,14 @@ reasons! {
 	ProjectAddError { FolderNotFound, NameEmpty }
 	SessionPromptError { SessionNotFound, SessionNotOpen, TurnRunning, ProjectFolderMissing, AgentNotReady }
 	SessionCancelError { SessionNotFound, SessionNotOpen }
+	SessionSetConfigurationOptionError {
+		SessionNotFound,
+		SessionNotOpen,
+		ConfigurationOptionNotFound,
+		ConfigurationOptionValueInvalid,
+		ProjectFolderMissing,
+		AgentNotReady,
+	}
 }
 
 /// Why `error` stopped a request, for the person.

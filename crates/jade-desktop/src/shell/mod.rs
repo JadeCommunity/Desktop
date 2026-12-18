@@ -17,6 +17,7 @@ pub use main_view::MainView;
 pub use main_view::NewSession;
 pub use main_view::NewSessionPhase;
 pub use main_view::OpenSession;
+pub use options::option_choices;
 pub use outbox::Intent;
 pub use outbox::Outbox;
 pub use reply::Refusal;
@@ -32,6 +33,8 @@ pub use transcript::prompt_text;
 pub use transcript::turns;
 pub use turn_clock::TurnClock;
 pub use turn_clock::is_running;
+pub use usage::compact;
+pub use usage::usage_words;
 pub use view::view;
 
 mod age;
@@ -43,12 +46,14 @@ mod connection;
 mod diffs;
 mod main_view;
 mod new_session;
+mod options;
 mod outbox;
 mod reply;
 mod session;
 mod state;
 mod transcript;
 mod turn_clock;
+mod usage;
 mod view;
 
 #[cfg(any(test, feature = "playground"))]

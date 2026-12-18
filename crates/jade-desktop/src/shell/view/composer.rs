@@ -1,4 +1,6 @@
+use jade_protocol::SessionSnapshot;
 use rune::El;
+use rune::KeyEvent;
 use rune::TextEdit;
 use rune::Tx;
 use rune::col;
@@ -6,7 +8,10 @@ use rune::el;
 use rune::row;
 use rune::text;
 
+use crate::components::Completion;
+use crate::components::CompletionList;
 use crate::components::IconButton;
+use crate::components::OptionSelect;
 use crate::components::PromptField;
 use crate::icons::generated::REICON_ARROW_UP;
 use crate::icons::generated::REICON_STOP_FILLED;
@@ -14,25 +19,45 @@ use crate::shell::Composer;
 use crate::shell::Delivery;
 use crate::shell::OpenSession;
 use crate::shell::ShellState;
+use crate::shell::option_choices;
 use crate::theme::Theme;
 
 /// What the empty field says, and what a screen reader calls it.
 const PLACEHOLDER: &str = "Ask the agent";
 
-/// The composer of the open session: the draft, and the button that sends it, or stops the turn while one runs. A
-/// prompt that did not reach the host stays, marked as not sent (D-0081). While a turn runs the draft waits, since
-/// the first milestone has no queue of prompts (D-0086).
-pub fn composer(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
+/// What the empty field says when the agent offers slash commands.
+const PLACEHOLDER_WITH_COMMANDS: &str = "Ask the agent, or type / for a command";
+
+/// The key of the card of the composer, over which the list of slash commands opens.
+const COMPOSER_KEY: &str = "composer";
+
+/// The composer of the open session: the draft, the configuration options such as the model, and the button that
+/// sends the draft, or stops the turn while one runs. A prompt that did not reach the host stays, marked as not sent
+/// (D-0081). While a turn runs the draft waits, since the first milestone has no queue of prompts (D-0086). A slash at
+/// the start of the draft opens the slash commands of the agent.
+pub fn composer(
+	state: &ShellState,
+	open: &OpenSession,
+	snapshot: &SessionSnapshot,
+	theme: &Theme,
+	layer: &mut Vec<El>,
+) -> El {
 	let empty = TextEdit::default();
 	let composer = state.composers.get(&open.identifier);
 	let draft = composer.map_or(&empty, |composer| return &composer.draft);
 	let running = state.is_turn_running();
 	let session = open.identifier.clone();
 
-	let field = PromptField::new(draft, PLACEHOLDER)
+	let placeholder = placeholder(snapshot);
+
+	completions(state, composer.map_or(0, |composer| return composer.completion), layer);
+
+	let field = PromptField::new(draft, placeholder)
 		.read_only(composer.is_some_and(|composer| return !composer.is_editable()))
 		.on_edit(move |state: &mut ShellState| return &mut state.composer_mut(&session).draft)
 		.on_submit(|state: &mut ShellState, _: &mut Tx| state.send_prompt())
+		.on_change(|state: &mut ShellState, _: &mut Tx| state.draft_changed())
+		.on_key_preview(|state: &mut ShellState, event: &KeyEvent, _: &mut Tx| return state.completion_key(event))
 		.build()
 		.key("composer/field");
 
@@ -41,12 +66,13 @@ pub fn composer(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
 		.w_full()
 		.gap(theme.spacing.small)
 		.items_center()
+		.children(options(open, snapshot, layer))
 		.children(status(composer, running, theme))
 		.child(el().grow(1.0))
 		.child(action(composer, running));
 
 	return col()
-		.key("composer")
+		.key(COMPOSER_KEY)
 		.w_full()
 		.fill(theme.colors.background_surface)
 		.border(theme.sizes.divider, theme.colors.border_default)
@@ -55,6 +81,66 @@ pub fn composer(state: &ShellState, open: &OpenSession, theme: &Theme) -> El {
 		.gap(theme.spacing.extra_small)
 		.child(field)
 		.child(footer);
+}
+
+/// What the empty field says: that a slash opens the commands, when the agent has any.
+const fn placeholder(snapshot: &SessionSnapshot) -> &'static str {
+	if snapshot.slash_commands.is_empty() {
+		return PLACEHOLDER;
+	}
+
+	return PLACEHOLDER_WITH_COMMANDS;
+}
+
+/// The slash commands that complete the draft, in a list over the composer.
+fn completions(state: &ShellState, active: usize, layer: &mut Vec<El>) {
+	let completions: Vec<Completion> = state
+		.completions()
+		.into_iter()
+		.map(|command| {
+			return Completion {
+				identifier: command.name.clone(),
+				label: ["/", command.name.as_str()].concat(),
+				// A description of several lines would spill out of its row.
+				description: command.description.split_whitespace().collect::<Vec<_>>().join(" "),
+				hint: command.input_hint.clone(),
+			};
+		})
+		.collect();
+
+	let active = active.min(completions.len().saturating_sub(1));
+
+	CompletionList::new("composer/completions", COMPOSER_KEY, "Slash commands")
+		.open(!completions.is_empty())
+		.active(Some(active))
+		.completions(completions)
+		.on_active(|state: &mut ShellState, index| state.set_completion(index))
+		.on_choose(|state: &mut ShellState, name: &str, _: &mut Tx| state.choose_completion(name))
+		.on_close(|state: &mut ShellState| state.dismiss_completion())
+		.build(layer);
+}
+
+/// A select for each configuration option of the session, such as its model and its mode (D-0069). A new value
+/// shows once the agent takes it.
+fn options(open: &OpenSession, snapshot: &SessionSnapshot, layer: &mut Vec<El>) -> Vec<El> {
+	return snapshot
+		.configuration_options
+		.iter()
+		.map(|option| {
+			let (names, current) = option_choices(option);
+			let identifier = option.identifier.clone();
+			let toggling = option.identifier.clone();
+			let choosing = option.identifier.clone();
+
+			return OptionSelect::new(["option/", identifier.as_str()].concat(), option.name.as_str(), &names)
+				.current(current)
+				.open(open.choosing.as_ref() == Some(&identifier))
+				.on_toggle(move |state: &mut ShellState| state.toggle_option(&toggling))
+				.on_close(|state: &mut ShellState| state.close_option())
+				.on_choose(move |state: &mut ShellState, name: &str, _: &mut Tx| state.choose_option(&choosing, name))
+				.build(layer);
+		})
+		.collect();
 }
 
 /// Stop while a turn runs, and otherwise send, which waits for text.

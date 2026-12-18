@@ -7,9 +7,12 @@
 
 mod button;
 mod choice_group;
+mod completion_list;
 mod diff_card;
 mod icon_button;
+mod layers;
 mod markdown;
+mod option_select;
 mod prompt_field;
 mod search_field;
 mod sidebar;
@@ -19,9 +22,13 @@ mod spinner;
 pub use button::Button;
 pub use choice_group::Choice;
 pub use choice_group::ChoiceGroup;
+pub use completion_list::Completion;
+pub use completion_list::CompletionList;
 pub use diff_card::DiffCard;
 pub use icon_button::IconButton;
+pub use layers::with_overlays;
 pub use markdown::Markdown;
+pub use option_select::OptionSelect;
 pub use prompt_field::PromptField;
 pub use search_field::SearchField;
 pub use sidebar::Sidebar;

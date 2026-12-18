@@ -18,7 +18,7 @@ use crate::theme::Theme;
 ///
 /// While the host is away, a session or a new session that shows stays, and the sidebar says that the application
 /// reconnects. A host that cannot serve this application hides them.
-pub fn main_area(state: &ShellState, theme: &Theme) -> El {
+pub fn main_area(state: &ShellState, theme: &Theme, layer: &mut Vec<El>) -> El {
 	let main = col().key("main").grow(1.0).h_full();
 	let reachable = matches!(
 		state.connection,
@@ -30,7 +30,7 @@ pub fn main_area(state: &ShellState, theme: &Theme) -> El {
 			.center()
 			.padding(theme.spacing.extra_large)
 			.child(new_session(state, new, theme)),
-		MainView::Session(open) if reachable => main.child(session(state, open, theme)),
+		MainView::Session(open) if reachable => main.child(session(state, open, theme, layer)),
 		MainView::Empty | MainView::NewSession(_) | MainView::Session(_) => main
 			.center()
 			.padding(theme.spacing.extra_large)
