@@ -11,6 +11,7 @@ use rune::icon;
 use rune::row;
 use rune::text;
 
+use super::project_mark::project_mark;
 use crate::components::Spinner;
 use crate::icons::generated::REICON_ALERT_CIRCLE_FILLED;
 use crate::icons::generated::REICON_MONITOR;
@@ -134,19 +135,6 @@ const fn row_fill(open: bool, theme: &Theme) -> Color {
 	}
 
 	return theme.colors.background_sidebar;
-}
-
-/// A small square in the project's colour, with the first letter of its name.
-fn project_mark(project: &str, theme: &Theme) -> El {
-	let letter: String = project.chars().take(1).flat_map(char::to_uppercase).collect();
-	let side = theme.sizes.row_icon;
-
-	return el()
-		.size(side, side)
-		.radius(theme.radii.extra_small)
-		.fill(theme.colors.project_mark(project))
-		.center()
-		.child(text(letter).font(theme.typography.label).color(theme.colors.text_primary));
 }
 
 /// What sits at the end of the first line, with the name of its key: the mark that the session waits for the person,

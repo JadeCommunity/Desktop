@@ -4,10 +4,9 @@
 use rune::Cx;
 use rune::El;
 use rune::Tx;
-use rune::el;
-use rune::row;
 
 use super::ShellState;
+use crate::components::SplitView;
 use crate::components::with_overlays;
 use crate::theme::dark;
 
@@ -17,31 +16,30 @@ mod connection_status;
 mod main_area;
 mod new_session;
 mod plan;
+mod project_mark;
 mod session;
 mod session_menu;
 mod session_row;
 mod sidebar;
 mod transcript;
 
-/// The window: the sidebar and the main area, and over them the overlays that the views open.
+/// The window: the sidebar and the main panel, and over them the overlays that the views open.
 #[must_use]
 pub fn view(state: &ShellState, context: &mut Cx<ShellState>) -> El {
 	let theme = &dark().theme;
+	let traffic_lights = context.titlebar_inset();
 	let mut layer = Vec::new();
+	let (main, top_row) = main_area::main_area(state, theme, &mut layer);
 
-	let shell = row()
-		.key("shell")
-		.w_full()
-		.h_full()
-		.fill(theme.colors.background_window)
-		.child(sidebar::sidebar(state, theme, context.titlebar_inset()))
-		.child(
-			el().key("divider")
-				.w(theme.sizes.divider)
-				.h_full()
-				.fill(theme.colors.border_subtle),
+	let shell = SplitView::new(main)
+		.sidebar(
+			&state.sidebar,
+			|state: &mut ShellState| return &mut state.sidebar,
+			sidebar::sidebar(state, theme, traffic_lights),
 		)
-		.child(main_area::main_area(state, theme, &mut layer));
+		.top_row(top_row)
+		.titlebar_inset(traffic_lights)
+		.build();
 
 	return with_overlays(shell, layer).on_window_focus(|state: &mut ShellState, focused, _: &mut Tx| {
 		if !focused {

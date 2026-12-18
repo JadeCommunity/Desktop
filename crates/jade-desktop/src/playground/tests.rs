@@ -225,6 +225,7 @@ fn playground_jade_components_story_shows_every_component() {
 		"Delete",
 		"Not installed",
 		"New session",
+		"Session actions",
 		"Search",
 		"Active",
 		"Sessions",

@@ -9,7 +9,8 @@ use crate::theme::dark;
 /// Gives the button its press handler.
 type Bind = Box<dyn FnOnce(rune_kit::IconButton) -> rune_kit::IconButton>;
 
-/// A square button that shows a Reicon icon, as high as a field, on the raised surface or on the accent.
+/// A square button that shows a Reicon icon, as high as a field: on the raised surface, on the accent, or quiet with no
+/// surface until the pointer rests on it.
 pub struct IconButton {
 	icon: &'static Icon,
 	label: String,
@@ -29,6 +30,13 @@ impl IconButton {
 	#[must_use]
 	pub fn primary(icon: &'static Icon, label: impl Into<String>) -> Self {
 		return Self { variant: IconButtonVariant::Submit, ..Self::new(icon, label) };
+	}
+
+	/// A button that stays out of the way of what it sits beside, such as the menu of the open session in the top row:
+	/// a muted icon on no surface, which brightens under the pointer.
+	#[must_use]
+	pub fn quiet(icon: &'static Icon, label: impl Into<String>) -> Self {
+		return Self { variant: IconButtonVariant::GhostMuted, ..Self::new(icon, label) };
 	}
 
 	/// Whether the button can be pressed now.

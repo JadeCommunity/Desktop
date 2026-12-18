@@ -192,6 +192,7 @@ fn theme_spacing_and_the_sidebar_sit_on_the_4_point_grid() {
 		("extra_large", spacing.extra_large),
 		("huge", spacing.huge),
 		("sidebar_width", sizes.sidebar_width),
+		("frame_inset", sizes.frame_inset),
 		("control_height", sizes.control_height),
 		("minimum_target", sizes.minimum_target),
 		("session_row_height", sizes.session_row_height),

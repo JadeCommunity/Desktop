@@ -14,10 +14,10 @@ use crate::shell::OpenSession;
 use crate::shell::SessionOverlay;
 use crate::shell::ShellState;
 
-/// The menu of the open session, in its header: settle it, or delete it after the person confirms (D-0041, D-0069).
-/// A settled session offers only deleting.
+/// The menu of the open session, in the top row of the main panel: settle it, or delete it after the person confirms
+/// (D-0041, D-0069). A settled session offers only deleting.
 pub fn session_menu(open: &OpenSession, state: Option<&SessionState>, layer: &mut Vec<El>) -> El {
-	let trigger = IconButton::new(&REICON_MORE_H, "Session actions")
+	let trigger = IconButton::quiet(&REICON_MORE_H, "Session actions")
 		.on_press(|state: &mut ShellState, _: &mut Tx| state.toggle_session_menu())
 		.build()
 		.key("session/menu");

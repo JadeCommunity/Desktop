@@ -11,17 +11,20 @@ use super::asks::asks;
 use super::composer::composer;
 use super::main_area::message;
 use super::plan::plan;
+use super::project_mark::project_mark;
 use super::session_menu::session_menu;
 use super::transcript::transcript;
+use crate::components::TopRow;
 use crate::shell::OpenSession;
 use crate::shell::ShellState;
 use crate::shell::session_title;
 use crate::shell::usage_words;
 use crate::theme::Theme;
 
-/// The open session: a header with its project, its title and what it used, the transcript in one centred column that follows what the
-/// agent writes, and under it the plan, what the agent asks the person, and the composer.
-pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme, layer: &mut Vec<El>) -> El {
+/// What the top row of the main panel shows for the open session (D-0100): the project's letter mark, the project, the
+/// title and the menu of the session at its start, and what the session used at its end.
+pub fn top_row(state: &ShellState, open: &OpenSession, theme: &Theme, layer: &mut Vec<El>) -> TopRow {
+	let colors = &theme.colors;
 	let details = state
 		.sessions
 		.iter()
@@ -35,36 +38,43 @@ pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme, layer: &mu
 		.as_ref()
 		.and_then(|snapshot| return usage_words(&snapshot.usage));
 
-	let header = row()
-		.key("session/header")
-		.w_full()
-		.h(theme.sizes.header_height)
-		.px(theme.spacing.large)
+	let path = row()
+		.key("session/path")
+		.shrink()
 		.gap(theme.spacing.small)
 		.items_center()
-		.child(text(project).font(theme.typography.body).color(theme.colors.text_secondary))
-		.child(text("/").font(theme.typography.body).color(theme.colors.text_tertiary))
+		.child(project_mark(project, theme).key("session/project-mark"))
+		.child(text(project).font(theme.typography.body).color(colors.text_secondary))
+		.child(text("/").font(theme.typography.body).color(colors.text_tertiary))
 		.child(
 			text(title)
 				.key("session/title")
 				.font(theme.typography.body_emphasis)
-				.color(theme.colors.text_primary)
-				.truncate(),
-		)
-		.child(el().grow(1.0))
-		.children(usage.map(|usage| {
-			return text(usage)
-				.key("session/usage")
-				.font(theme.typography.figures)
-				.color(theme.colors.text_tertiary);
-		}))
-		.child(session_menu(open, details.map(|session| return &session.state), layer));
+				.color(colors.text_primary)
+				.truncate()
+				.shrink(),
+		);
 
+	let usage = usage.map(|usage| {
+		return text(usage)
+			.key("session/usage")
+			.font(theme.typography.figures)
+			.color(colors.text_tertiary);
+	});
+
+	return TopRow {
+		leading: vec![path, session_menu(open, details.map(|session| return &session.state), layer)],
+		trailing: usage.into_iter().collect(),
+	};
+}
+
+/// The open session: the transcript in one centred column that follows what the agent writes, and under it the plan,
+/// what the agent asks the person, and the composer. A hairline parts it from the top row.
+pub fn session(state: &ShellState, open: &OpenSession, theme: &Theme, layer: &mut Vec<El>) -> El {
 	let view = col()
 		.key(["open/", open.identifier.as_str()].concat())
 		.w_full()
 		.h_full()
-		.child(header)
 		.child(el().w_full().h(theme.sizes.divider).fill(theme.colors.border_subtle));
 
 	let Some(snapshot) = open.reading.state.as_ref() else {
