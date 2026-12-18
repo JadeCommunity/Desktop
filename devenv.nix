@@ -216,4 +216,241 @@ in
   # the socket above, which desktop:run and desktop:playground set for the window they start.
   pi.mcpServers.rune.command = "${runeRoot}/bin/rune";
   pi.mcpServers.rune.args = [ "inspect" "--socket" inspectSocket "mcp" ];
+
+  # Writes the icons that Jade draws from the pinned packages of Iconify JSON (D-0090). The list, the pinned versions and
+  # the agents' marks are in crates/jade-desktop/icons.toml. The task writes src/icons/generated.rs, with one static Icon
+  # of Rune for each listed icon, and the icon.svg of each agent. It reads the network only for a package that
+  # target/icon-sets does not hold yet, and no build reads the network or npm. A test of jade-desktop fails while the
+  # generated files are out of step with the list.
+  tasks."desktop:icons".package = pkgs.bun;
+  tasks."desktop:icons".cwd = toString ./.;
+  tasks."desktop:icons".exec = ''
+    import { mkdir } from "node:fs/promises";
+
+    type IconData = { body?: string; width?: number; height?: number; left?: number; top?: number; rotate?: number; hFlip?: boolean; vFlip?: boolean };
+    type Alias = IconData & { parent: string };
+    type SetData = { icons: Record<string, IconData>; aliases?: Record<string, Alias>; width?: number; height?: number };
+    type SetInformation = { name: string; version: string; license: { spdx: string; url: string } };
+    type Agent = { name: string; icon: string; document: string; color: string };
+    type Resolved = { body: string; left: number; top: number; width: number; height: number };
+
+    const listPath = "crates/jade-desktop/icons.toml";
+    const modulePath = "crates/jade-desktop/src/icons/generated.rs";
+
+    function fail(message: string): never {
+      console.error("icons: " + message);
+      process.exit(1);
+    }
+
+    // Reads the files of an npm tarball, once it is gunzipped.
+    function readTarball(archive: Uint8Array): Map<string, Uint8Array> {
+      const decoder = new TextDecoder();
+      const files = new Map<string, Uint8Array>();
+      let offset = 0;
+
+      while (offset + 512 <= archive.length) {
+        const header = archive.subarray(offset, offset + 512);
+        const name = decoder.decode(header.subarray(0, 100)).replace(/\0.*$/s, "");
+        if (name === "") break;
+
+        const size = parseInt(decoder.decode(header.subarray(124, 136)).replace(/\0.*$/s, "").trim(), 8);
+        const kind = String.fromCharCode(header[156]);
+        offset += 512;
+
+        if (kind === "0" || kind === "\0") files.set(name, archive.subarray(offset, offset + size));
+        offset += Math.ceil(size / 512) * 512;
+      }
+
+      return files;
+    }
+
+    async function packageArchive(prefix: string, version: string): Promise<Uint8Array> {
+      const cache = "target/icon-sets/" + prefix + "-" + version + ".tgz";
+      if (await Bun.file(cache).exists()) return new Uint8Array(await Bun.file(cache).arrayBuffer());
+
+      const metadataResponse = await fetch("https://registry.npmjs.org/@iconify-json/" + prefix + "/" + version);
+      if (!metadataResponse.ok) fail("npm has no @iconify-json/" + prefix + " " + version);
+
+      const { dist } = (await metadataResponse.json()) as { dist: { tarball: string; integrity: string } };
+      const archiveResponse = await fetch(dist.tarball);
+      if (!archiveResponse.ok) fail("could not download " + dist.tarball);
+
+      const archive = new Uint8Array(await archiveResponse.arrayBuffer());
+      const integrity = "sha512-" + new Bun.CryptoHasher("sha512").update(archive).digest("base64");
+      if (integrity !== dist.integrity) fail("the download of @iconify-json/" + prefix + " " + version + " does not match its integrity");
+
+      await mkdir("target/icon-sets", { recursive: true });
+      await Bun.write(cache, archive);
+
+      return archive;
+    }
+
+    async function loadSet(prefix: string, version: string): Promise<{ data: SetData; information: SetInformation }> {
+      const files = readTarball(Bun.gunzipSync(await packageArchive(prefix, version)));
+      const read = (name: string) => {
+        const content = files.get("package/" + name);
+        if (content === undefined) fail("@iconify-json/" + prefix + " " + version + " has no " + name);
+        return JSON.parse(new TextDecoder().decode(content));
+      };
+
+      const published = read("package.json");
+      if (published.version !== version) fail("@iconify-json/" + prefix + " is at " + published.version + ", not " + version);
+
+      return { data: read("icons.json"), information: read("info.json") };
+    }
+
+    // Follows an alias to its icon, and adds the transformations along the way, as Iconify does.
+    function resolve(data: SetData, name: string): IconData | undefined {
+      const icon = data.icons[name];
+      if (icon !== undefined) return icon;
+
+      const alias = data.aliases?.[name];
+      if (alias === undefined) return undefined;
+
+      const parent = resolve(data, alias.parent);
+      if (parent === undefined) return undefined;
+
+      return {
+        ...parent,
+        ...alias,
+        rotate: ((parent.rotate ?? 0) + (alias.rotate ?? 0)) % 4,
+        hFlip: (parent.hFlip ?? false) !== (alias.hFlip ?? false),
+        vFlip: (parent.vFlip ?? false) !== (alias.vFlip ?? false),
+      };
+    }
+
+    // The body of an icon with its flip and rotation applied, and the box that it draws in.
+    function place(data: SetData, icon: IconData): Resolved {
+      const box = { left: icon.left ?? 0, top: icon.top ?? 0, width: icon.width ?? data.width ?? 16, height: icon.height ?? data.height ?? 16 };
+      const transformations: string[] = [];
+
+      if (icon.hFlip) {
+        transformations.push("translate(" + (box.width + box.left) + " " + (0 - box.top) + ")", "scale(-1 1)");
+        box.left = 0;
+        box.top = 0;
+      }
+      if (icon.vFlip) {
+        transformations.push("translate(" + (0 - box.left) + " " + (box.height + box.top) + ")", "scale(1 -1)");
+        box.left = 0;
+        box.top = 0;
+      }
+
+      const quarterTurns = (icon.rotate ?? 0) % 4;
+      if (quarterTurns === 1) {
+        const center = box.height / 2 + box.top;
+        transformations.push("rotate(90 " + center + " " + center + ")");
+      } else if (quarterTurns === 2) {
+        transformations.push("rotate(180 " + (box.width / 2 + box.left) + " " + (box.height / 2 + box.top) + ")");
+      } else if (quarterTurns === 3) {
+        const center = box.width / 2 + box.left;
+        transformations.push("rotate(-90 " + center + " " + center + ")");
+      }
+      if (quarterTurns % 2 === 1) {
+        [box.left, box.top] = [box.top, box.left];
+        [box.width, box.height] = [box.height, box.width];
+      }
+
+      const body = icon.body ?? "";
+      return { ...box, body: transformations.length === 0 ? body : '<g transform="' + transformations.join(" ") + '">' + body + "</g>" };
+    }
+
+    // A Rust string literal that holds the text as it is.
+    function rustString(text: string): string {
+      if (!text.includes('"') && !text.includes("\\")) return '"' + text + '"';
+
+      let hashes = "#";
+      while (text.includes('"' + hashes)) hashes += "#";
+
+      return "r" + hashes + '"' + text + '"' + hashes;
+    }
+
+    function rustFloat(value: number): string {
+      return Number.isInteger(value) ? value + ".0" : String(value);
+    }
+
+    function rustIdentifier(prefix: string, name: string): string {
+      return (prefix + "_" + name).toUpperCase().replace(/[^A-Z0-9]/g, "_");
+    }
+
+    const list = Bun.TOML.parse(await Bun.file(listPath).text()) as { icons: string[]; sets: Record<string, { version: string }>; agents: Agent[] };
+
+    const sets = new Map<string, { data: SetData; information: SetInformation; version: string }>();
+    for (const [prefix, { version }] of Object.entries(list.sets)) {
+      sets.set(prefix, { ...(await loadSet(prefix, version)), version });
+    }
+
+    const statics: string[] = [];
+    const identifiers = new Set<string>();
+    const resolved = new Map<string, Resolved>();
+
+    for (const reference of list.icons) {
+      const [prefix, name, ...rest] = reference.split(":");
+      if (prefix === undefined || name === undefined || rest.length > 0) fail("'" + reference + "' is not written as set:name");
+
+      const set = sets.get(prefix);
+      if (set === undefined) fail("'" + reference + "' is from a set that [sets] does not pin");
+
+      const icon = resolve(set.data, name);
+      if (icon === undefined) fail("'" + reference + "' is not in @iconify-json/" + prefix + " " + set.version);
+
+      const identifier = rustIdentifier(prefix, name);
+      if (identifiers.has(identifier)) fail("'" + reference + "' is listed twice, or clashes with another name");
+      identifiers.add(identifier);
+
+      const placed = place(set.data, icon);
+      resolved.set(reference, placed);
+
+      const square = placed.left === 0 && placed.top === 0 && placed.width === placed.height;
+      const view = square ? rustFloat(placed.width) : "0.0";
+      const body = square
+        ? placed.body
+        : '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + [placed.left, placed.top, placed.width, placed.height].join(" ") + '">' + placed.body + "</svg>";
+
+      statics.push(
+        "pub static " + identifier + ": Icon = Icon {\n\tname: " + rustString(reference) + ",\n\tview: " + view + ",\n\tbody: " + rustString(body) + ",\n};\n",
+      );
+    }
+
+    const all = "pub static ALL: &[&Icon] = &[\n" + [...identifiers].map((identifier) => "\t&" + identifier + ",\n").join("") + "];\n";
+    const content = "use rune::Icon;\n\n" + statics.join("\n") + "\n" + all;
+    const digest = new Bun.CryptoHasher("sha256").update(content).digest("hex");
+
+    const header =
+      [
+        "//! Generated by `devenv tasks run desktop:icons` from `crates/jade-desktop/icons.toml`. Do not edit it by hand.",
+        "//!",
+        ...[...sets].map(([prefix, set]) => {
+          const { name, version, license } = set.information;
+          return "//! - `" + prefix + "`: " + name + " " + version + ", from `@iconify-json/" + prefix + "` " + set.version + ", license " + license.spdx + " (<" + license.url + ">).";
+        }),
+        "//!",
+        "//! Digest of the icons: sha256:" + digest,
+      ].join("\n") + "\n\n";
+
+    await Bun.write(modulePath, header + content);
+
+    for (const agent of list.agents) {
+      const placed = resolved.get(agent.icon);
+      if (placed === undefined) fail("the agent " + agent.name + " draws " + agent.icon + ", which `icons` does not list");
+
+      const [prefix] = agent.icon.split(":");
+      const set = sets.get(prefix);
+      if (set === undefined || placed.left !== 0 || placed.top !== 0) fail(agent.icon + " cannot be written as an SVG document");
+
+      const body = placed.body.replaceAll('fill="currentColor"', 'fill="' + agent.color + '"');
+      const document =
+        "<!--\n" +
+        "\tSource: " + agent.icon + " of " + set.information.name + " " + set.information.version + " (@iconify-json/" + prefix + " " + set.version + ").\n" +
+        "\t" + set.information.name + " licenses the drawing under " + set.information.license.spdx + ". The " + agent.name + " mark stays a trademark of its owner.\n" +
+        "\tGenerated by `devenv tasks run desktop:icons`. Do not edit it by hand.\n" +
+        "-->\n" +
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + placed.width + " " + placed.height + '" width="' + placed.width + '" height="' + placed.height + '">\n' +
+        "\t" + body + "\n" +
+        "</svg>\n";
+
+      await Bun.write(agent.document, document);
+    }
+
+    console.log("icons: wrote " + list.icons.length + " icons and " + list.agents.length + " marks");
+  '';
 }

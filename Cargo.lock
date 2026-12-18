@@ -764,9 +764,11 @@ dependencies = [
  "jade-protocol",
  "rune",
  "rune-kit",
+ "sha2",
  "tempfile",
  "thiserror",
  "tokio",
+ "toml",
 ]
 
 [[package]]

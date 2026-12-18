@@ -3,6 +3,7 @@ use rune::AppSpec;
 
 use super::ShellState;
 use super::view;
+use crate::icons::install;
 use crate::theme::Theme;
 
 /// The size of the window when it opens, in points.
@@ -15,6 +16,8 @@ const WINDOW_MINIMUM_SIZE: (f32, f32) = (720.0, 480.0);
 #[must_use]
 pub fn application() -> App<ShellState> {
 	let typography = Theme::dark().typography;
+
+	install();
 
 	return App::new(AppSpec {
 		families: (typography.interface_family, typography.monospace_family),
