@@ -2,6 +2,7 @@
 //! program on a PATH that the test controls, and the calls of the host.
 
 use super::DEFAULT_PLUGINS;
+use jade_host::configuration::Configuration;
 use jade_host::configuration::EnvironmentChanges;
 use jade_host::environment::CaptureOptions;
 use jade_host::environment::HostEnvironment;
@@ -141,6 +142,25 @@ async fn pi_older_than_the_oldest_supported_version_needs_an_update() {
 
 	assert_eq!(status.version.as_deref(), Some("1.7.0"));
 	assert!(hint.contains("1.8.0"), "{hint}");
+}
+
+#[tokio::test]
+async fn pi_detection_runs_pi_with_the_variables_set_for_pi() {
+	let folder = tempfile::tempdir().expect("a temporary folder");
+	let path = folder.path().join("pi");
+
+	fs::write(&path, "#!/bin/sh\necho \"$JADE_PI_VERSION\"\n").expect("the script");
+	fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("the permissions");
+
+	let mut host = host(folder.path());
+	let configuration = Configuration::parse("[plugins.pi.settings]\nenvironment = { JADE_PI_VERSION = \"1.8.0\" }\n")
+		.expect("a valid file");
+
+	host.configure(&configuration, &BTreeMap::new());
+
+	let status = detect(&host).await;
+
+	assert_eq!(status.version.as_deref(), Some("1.8.0"), "the run of pi did not see JADE_PI_VERSION");
 }
 
 #[tokio::test]
