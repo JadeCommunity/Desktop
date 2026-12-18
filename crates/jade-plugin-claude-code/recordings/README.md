@@ -1,6 +1,6 @@
 # Recordings of Claude Code
 
-Each file is a session of Claude Code 2.1.332 in stream-json (`claude -p --output-format stream-json --input-format stream-json`), recorded on 2026-12-17 with `--model haiku`, the cheapest model that Claude Code offers, and short prompts. The tests in `src/tests/` replay them through the driver and compare the actions it returns with the `actions` member of each line. The test in `crates/jade/src/default_plugins/claude_code.rs` replays them again through the built component and the plugin host.
+Each file is a session of Claude Code 2.1.332 in stream-json (`claude -p --output-format stream-json --input-format stream-json`), recorded on 2026-12-17 with `--model haiku`, the cheapest model that Claude Code offers, and short prompts. `cancelled-while-asking.jsonl` is a session of Claude Code 2.1.339, recorded the same way on 2026-12-18. The tests in `src/tests/` replay them through the driver and compare the actions it returns with the `actions` member of each line. The test in `crates/jade/src/default_plugins/claude_code.rs` replays them again through the built component and the plugin host.
 
 | File | What it holds |
 |---|---|
@@ -10,6 +10,7 @@ Each file is a session of Claude Code 2.1.332 in stream-json (`claude -p --outpu
 | `question.jsonl` | `AskUserQuestion` with two options, and the person picking one. |
 | `edits-and-plan.jsonl` | `TaskCreate` and `TaskUpdate`, a `Write` and an `Edit`, which become a plan and two diffs. |
 | `cancelled.jsonl` | A turn that the person cancels while the text streams. |
+| `cancelled-while-asking.jsonl` | A turn that the person cancels while a command waits for permission. Claude Code withdraws the request with `control_cancel_request`, ends the turn, and answers the next prompt. |
 | `not-signed-in.jsonl` | A configuration folder that is empty. Claude Code answers every prompt with `Not logged in`. |
 | `settings-and-title.jsonl` | A change of the permission mode, a change of the model, and a session renamed with `/rename`. |
 | `resumed.jsonl` | A session started with `--resume`. |
@@ -30,6 +31,7 @@ A script started `claude` with the arguments that the driver returns, plus `--mo
 - Costs above zero became `0.01`.
 - The `init` frame lost the lists of plugins, skills and agents, the list of MCP servers and the path of its socket. Its lists of slash commands hold only the built-in ones.
 - The answer to `initialize` lost `account`, `pid`, `agents`, the folder of output styles and the custom model of the owner's provider. It keeps three built-in commands, the models of Claude Code, and the permission mode.
+- In `cancelled-while-asking.jsonl`, the `init` frames also lost `served_by_anthropic`, which says who served the session, `memory_paths` and `written_at`. Its answer to `initialize` lost four custom models of the owner's provider.
 
 ## Recording again
 
