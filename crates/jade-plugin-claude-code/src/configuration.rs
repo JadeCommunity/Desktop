@@ -1,5 +1,7 @@
-//! The model and the permission mode of a session, as configuration options.
+//! The model and the permission mode of a session, as configuration options,
+//! and the models that Claude Code offers.
 
+use jade_protocol::AgentModel;
 use jade_protocol::ConfigurationOption;
 use jade_protocol::ConfigurationOptionCategory;
 use jade_protocol::ConfigurationOptionChoice;
@@ -24,14 +26,63 @@ const PERMISSION_MODES: [(&str, &str, &str); 3] = [
 	("plan", "Plan", "Plans and changes nothing."),
 ];
 
+/// A model that Claude Code offers, as its answer to `initialize` lists it.
 #[derive(Debug, Clone, Deserialize)]
-struct Model {
+#[serde(rename_all = "camelCase")]
+pub struct Model {
 	value: String,
-	#[serde(rename = "displayName")]
 	display_name: Option<String>,
 	description: Option<String>,
 	#[serde(rename = "resolvedModel")]
 	resolved: Option<String>,
+	#[serde(default)]
+	supported_effort_levels: Vec<String>,
+}
+
+impl Model {
+	/// The model as the list of agents shows it (T-0078). Its efforts are the
+	/// values that the effort of a session takes.
+	pub fn describe(&self) -> AgentModel {
+		return AgentModel {
+			value: self.value.clone(),
+			name: self.name(),
+			description: self.description.clone(),
+			efforts: self
+				.supported_effort_levels
+				.iter()
+				.map(|level| return effort_choice(level))
+				.collect(),
+		};
+	}
+
+	/// The name of the model for the person, or its value when Claude Code
+	/// gives none.
+	fn name(&self) -> String {
+		return self.display_name.clone().unwrap_or_else(|| return self.value.clone());
+	}
+}
+
+/// The models of an answer to `initialize`, in Claude Code's order. An answer
+/// without a list that decodes has none.
+pub fn read_models(response: &Value) -> Vec<Model> {
+	return response
+		.get("models")
+		.cloned()
+		.and_then(|models| return serde_json::from_value(models).ok())
+		.unwrap_or_default();
+}
+
+/// An effort level of Claude Code, as a choice for the person.
+pub fn effort_choice(level: &str) -> ConfigurationOptionChoice {
+	return ConfigurationOptionChoice { value: level.to_owned(), name: capitalize(level), description: None };
+}
+
+fn capitalize(text: &str) -> String {
+	let mut characters = text.chars();
+
+	return characters
+		.next()
+		.map_or_else(String::new, |first| return first.to_uppercase().chain(characters).collect());
 }
 
 /// What the session knows about its model and its permission mode. It knows
@@ -47,11 +98,7 @@ pub struct Configuration {
 impl Configuration {
 	/// Reads the answer to the `initialize` request.
 	pub fn initialize(&mut self, response: &Value) {
-		self.models = response
-			.get("models")
-			.cloned()
-			.and_then(|models| return serde_json::from_value(models).ok())
-			.unwrap_or_default();
+		self.models = read_models(response);
 
 		self.model = self
 			.models
@@ -129,7 +176,7 @@ impl Configuration {
 				.map(|model| {
 					return ConfigurationOptionChoice {
 						value: model.value.clone(),
-						name: model.display_name.clone().unwrap_or_else(|| return model.value.clone()),
+						name: model.name(),
 						description: model.description.clone(),
 					};
 				})

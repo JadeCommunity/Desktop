@@ -166,6 +166,34 @@ async fn claude_code_older_than_the_oldest_supported_version_needs_an_update() {
 	assert!(hint.contains("2.1.332"), "{hint}");
 }
 
+#[tokio::test]
+async fn claude_code_lists_its_models_through_the_component_as_the_recording_expects() {
+	let folder = folder_with_claude("2.1.339 (Claude Code)");
+	let (host, _) = host(folder.path());
+	let plugin = claude_code(&host);
+
+	let text = fs::read_to_string(recordings().join("models.jsonl")).expect("the recording");
+	let events: Vec<Value> = text
+		.lines()
+		.map(|line| return serde_json::from_str(line).expect("an event is JSON"))
+		.collect();
+
+	let listing = within(plugin.list_models(AGENT)).await.expect("the driver gives the listing");
+	let launch = plugin.listing_launch(AGENT, &listing).expect("the plugin declares the agent");
+	let input: Value = serde_json::from_slice(&listing.input).expect("the input is one frame");
+
+	assert_eq!(launch.program, "claude");
+	assert_eq!(json!(launch.arguments), events[0]["arguments"]);
+	assert_eq!(input, events[0]["input"]);
+	assert!(listing.input.ends_with(b"\n"), "the frame ends with a line feed");
+
+	let models = within(plugin.on_listing_output(AGENT, &events[1]["line"].to_string()))
+		.await
+		.expect("the line translates");
+
+	assert_eq!(json!(models), events[1]["models"]);
+}
+
 /// The start of a session as the `start` member of an event of a recording says.
 fn session_start(start: &Value) -> SessionStart {
 	return SessionStart {
@@ -272,10 +300,12 @@ async fn translate(plugin: &Plugin, event: &Value) -> Vec<DriverAction> {
 async fn the_component_translates_every_recording_as_the_plugin_does() {
 	let empty = tempfile::tempdir().expect("a temporary folder");
 
+	// `models.jsonl` is a listing of the models, not a session, and has a test of its own.
 	let mut names: Vec<PathBuf> = fs::read_dir(recordings())
 		.expect("the folder of recordings")
 		.map(|entry| return entry.expect("an entry").path())
 		.filter(|path| return path.extension().is_some_and(|extension| return extension == "jsonl"))
+		.filter(|path| return path.file_stem().is_none_or(|stem| return stem != "models"))
 		.collect();
 
 	names.sort();
