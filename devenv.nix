@@ -174,9 +174,10 @@ in
 
   # Builds rune, Rune's command line, from the revision that Cargo.toml pins, so that it and the application speak the
   # same inspect protocol (T-0054). The task is done when rune --version names that revision, so a bump of the pin
-  # builds it again. It needs the pin on one line, as desktop:rune-bump keeps it.
+  # builds it again. It is not part of the shell start, because the build takes about 45 seconds. Run it once in a
+  # checkout with devenv tasks run desktop:rune-cli, and desktop:snap runs it first.
+  # It needs the pin on one line, as desktop:rune-bump keeps it.
   tasks."desktop:rune-cli".cwd = toString ./.;
-  tasks."desktop:rune-cli".before = [ "devenv:enterShell" ];
   tasks."desktop:rune-cli".status = ''
     revision=$(sed -n 's/^rune = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
     test -x "${runeRoot}/bin/rune" && "${runeRoot}/bin/rune" --version | grep -q "($(printf %.12s "$revision"))"
