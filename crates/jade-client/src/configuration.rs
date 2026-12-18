@@ -25,11 +25,17 @@ pub struct ClientConfiguration {
 	/// How long to wait for the host to answer `initialize` before the
 	/// attempt counts as failed.
 	pub handshake_timeout: Duration,
+
+	/// The name that the client gives the host at `initialize`, such as the
+	/// name of the application. The host stamps the client's answers to
+	/// permission requests and questions with it (D-0097). `None` leaves the
+	/// client without a name.
+	pub name: Option<String>,
 }
 
 impl ClientConfiguration {
 	/// A configuration for the socket at `socket_path`, with the versions of
-	/// this build and the default waits.
+	/// this build, the default waits and no name.
 	#[must_use]
 	pub fn new(socket_path: impl Into<PathBuf>) -> Self {
 		return Self {
@@ -37,6 +43,7 @@ impl ClientConfiguration {
 			versions: SUPPORTED_VERSIONS,
 			backoff: Backoff::default(),
 			handshake_timeout: DEFAULT_HANDSHAKE_TIMEOUT,
+			name: None,
 		};
 	}
 

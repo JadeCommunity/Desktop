@@ -10,6 +10,7 @@ use tokio::sync::mpsc;
 
 use crate::controller::control;
 use crate::controller::forward;
+use crate::host::CLIENT_NAME;
 use crate::host::HostConnection;
 use crate::host::HostProcess;
 use crate::shell::ConnectionState;
@@ -53,7 +54,11 @@ fn connect(shell: &AppHandle<ShellState>, intents: mpsc::UnboundedReceiver<Inten
 		return None;
 	};
 
-	let configuration = ClientConfiguration::in_state_directory(&state_directory);
+	let configuration = ClientConfiguration {
+		name: Some(CLIENT_NAME.to_owned()),
+		..ClientConfiguration::in_state_directory(&state_directory)
+	};
+
 	let connection = HostConnection::start(configuration, HostProcess::beside_application(state_directory));
 
 	tokio::spawn(forward(connection.watch(), shell.clone(), ShellState::show_connection));
