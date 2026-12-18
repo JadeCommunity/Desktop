@@ -31,7 +31,9 @@
 //! - `{"type":"stop"}` stops the agent;
 //! - `{"type":"trap"}` panics.
 //!
-//! When the agent ends, the plugin adds the message `exit`, which says how.
+//! When the agent ends during a turn, the plugin ends the turn with the stop
+//! reason `agentExited`, as the drivers of Claude Code and Pi do. Then it adds
+//! the message `exit`, which says how the agent ended.
 //!
 //! Detection answers by the identifier of the agent: `old` has a version that
 //! the plugin does not support, `signed-out` needs a sign-in, and any other
@@ -116,6 +118,9 @@ struct State {
 
 	/// The text of the reply of the running turn.
 	reply: String,
+
+	/// Whether a prompt started a turn that the agent has not ended.
+	running: bool,
 }
 
 thread_local! {
@@ -172,9 +177,15 @@ impl Guest for Plugin {
 		});
 	}
 
-	fn on_command(_session: String, command: Command) -> Vec<Action> {
+	fn on_command(session: String, command: Command) -> Vec<Action> {
 		return match command {
 			Command::Prompt(prompt) => {
+				SESSIONS.with_borrow_mut(|sessions| {
+					if let Some(state) = sessions.get_mut(&session) {
+						state.running = true;
+					}
+				});
+
 				let prompt: Vec<PromptContent> = serde_json::from_str(&prompt).unwrap_or_default();
 				let text: Vec<&str> = prompt
 					.iter()
@@ -206,11 +217,17 @@ impl Guest for Plugin {
 	}
 
 	fn on_exit(session: String, code: Option<i32>) -> Vec<Action> {
-		SESSIONS.with_borrow_mut(|sessions| return sessions.remove(&session));
+		let state = SESSIONS.with_borrow_mut(|sessions| return sessions.remove(&session));
+		let running = state.is_some_and(|state| return state.running);
 
 		let how = code.map_or_else(|| return "a signal".to_owned(), |code| return format!("the code {code}"));
+		let exit = message(&session, "exit", &format!("the agent exited with {how}"));
 
-		return vec![message(&session, "exit", &format!("the agent exited with {how}"))];
+		if running {
+			return vec![Action::EndTurn(Some(to_json(&StopReason::AgentExited))), exit];
+		}
+
+		return vec![exit];
 	}
 }
 
@@ -242,6 +259,7 @@ fn translate(session: &str, state: &mut State, output: Output) -> Vec<Action> {
 		Output::Done { reason } => {
 			state.turns += 1;
 			state.reply.clear();
+			state.running = false;
 
 			vec![Action::EndTurn(reason.as_ref().map(to_json))]
 		}

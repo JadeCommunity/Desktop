@@ -166,6 +166,23 @@ async fn no_agent_is_left_when_the_host_stops() {
 }
 
 #[tokio::test]
+async fn a_turn_that_the_host_stopped_keeps_its_reason_when_the_driver_ends_it_again() {
+	let fixture = Fixture::new(&json!({ "prompt": [text("working")] }));
+	let mut client = fixture.client().await;
+	let session = client.create("first").await;
+
+	client.prompt(&session.identifier, "Work").await.expect("the prompt is sent");
+	client.updates_until(|update| return sets_message(update, "reply-0")).await;
+
+	within(fixture.sessions.shutdown()).await;
+
+	// The driver ends the turn as the agent exits, before it adds `exit`.
+	let updates = client.updates_until(|update| return sets_message(update, "exit")).await;
+
+	assert_eq!(turns(&updates), [(TurnState::Idle, Some(StopReason::HostStopped))]);
+}
+
+#[tokio::test]
 async fn no_agent_is_left_when_the_sessions_of_the_host_drop() {
 	let fixture = Fixture::new(&json!({ "start": record_processes() }));
 	let mut client = fixture.client().await;
