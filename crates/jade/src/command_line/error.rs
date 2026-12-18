@@ -61,6 +61,9 @@ pub enum StatusError {
 	#[error("no host runs for the state directory {} (nothing listens on {})", state_directory.display(), socket.display())]
 	NoHost { state_directory: PathBuf, socket: PathBuf },
 
+	#[error("the state directory: {0}")]
+	State(#[from] StateError),
+
 	#[error("cannot talk to the host on {}: {source}", socket.display())]
 	Connection {
 		socket: PathBuf,

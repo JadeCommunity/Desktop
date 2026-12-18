@@ -1,6 +1,7 @@
 use super::StatusArguments;
 use super::StatusError;
 use super::StatusReport;
+use jade_host::state::HostLock;
 use jade_protocol::Capabilities;
 use jade_protocol::Frame;
 use jade_protocol::HostStatusResult;
@@ -29,11 +30,15 @@ use std::time::Duration;
 use tokio::net::UnixStream;
 use tokio::net::unix::OwnedReadHalf;
 use tokio::net::unix::OwnedWriteHalf;
+use tokio::time::sleep;
 use tokio::time::timeout;
 
 /// How long the host has to answer. A host that is still loading its plugins
 /// answers once it serves, and loading takes a few seconds.
 const PATIENCE: Duration = Duration::from_secs(30);
+
+/// How long to wait before looking again for a host that is starting.
+const RETRY_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Asks the host of a state directory what it is doing, and prints the answer.
 pub(super) async fn status(arguments: &StatusArguments) -> Result<(), StatusError> {
@@ -53,16 +58,37 @@ pub(super) async fn status(arguments: &StatusArguments) -> Result<(), StatusErro
 }
 
 /// Connects to the socket, agrees on a protocol version and calls `host/status`.
+///
+/// A host takes the lock of the state directory before it binds the socket.
+/// While the lock is held and nothing listens yet, the host is starting, so
+/// this waits for it and ends only at the limit of the caller.
 async fn fetch(state_directory: &Path, socket: &Path) -> Result<HostStatusResult, StatusError> {
-	let stream = match UnixStream::connect(socket).await {
-		Ok(stream) => stream,
-		Err(source) if matches!(source.kind(), ErrorKind::NotFound | ErrorKind::ConnectionRefused) => {
-			return Err(StatusError::NoHost {
-				state_directory: state_directory.to_path_buf(),
-				socket: socket.to_path_buf(),
-			});
+	let mut announced = false;
+
+	let stream = loop {
+		match UnixStream::connect(socket).await {
+			Ok(stream) => break stream,
+			Err(source) if matches!(source.kind(), ErrorKind::NotFound | ErrorKind::ConnectionRefused) => {
+				if !HostLock::is_held(state_directory)? {
+					return Err(StatusError::NoHost {
+						state_directory: state_directory.to_path_buf(),
+						socket: socket.to_path_buf(),
+					});
+				}
+
+				if !announced {
+					announced = true;
+					let _ = writeln!(
+						io::stderr().lock(),
+						"jade: the host for the state directory {} is starting; waiting for it",
+						state_directory.display()
+					);
+				}
+
+				sleep(RETRY_INTERVAL).await;
+			}
+			Err(source) => return Err(StatusError::Connection { socket: socket.to_path_buf(), source }),
 		}
-		Err(source) => return Err(StatusError::Connection { socket: socket.to_path_buf(), source }),
 	};
 
 	let (reader, writer) = stream.into_split();

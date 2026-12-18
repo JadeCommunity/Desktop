@@ -3,6 +3,7 @@ use super::secure;
 use std::fs::File;
 use std::fs::OpenOptions;
 use std::fs::TryLockError;
+use std::io::ErrorKind;
 use std::path::Path;
 
 /// The name of the lock file in the state directory.
@@ -45,6 +46,33 @@ impl HostLock {
 		return match file.try_lock() {
 			Ok(()) => Ok(Self { _file: file }),
 			Err(TryLockError::WouldBlock) => Err(StateError::HostRunning { path }),
+			Err(TryLockError::Error(source)) => Err(StateError::io(&path, source)),
+		};
+	}
+
+	/// Tells whether a process holds the lock of the state directory, which is
+	/// the case from the start of a host until it ends. A directory without a
+	/// lock file has no host.
+	///
+	/// The check takes a shared lock for an instant, so a host that starts in
+	/// that instant finds the lock taken and stops. Call it only after the
+	/// host did not answer.
+	///
+	/// # Errors
+	///
+	/// Returns an error when the lock file exists and cannot be opened or locked.
+	pub fn is_held(directory: &Path) -> Result<bool, StateError> {
+		let path = directory.join(LOCK_FILE_NAME);
+
+		let file = match File::open(&path) {
+			Ok(file) => file,
+			Err(source) if source.kind() == ErrorKind::NotFound => return Ok(false),
+			Err(source) => return Err(StateError::io(&path, source)),
+		};
+
+		return match file.try_lock_shared() {
+			Ok(()) => Ok(false),
+			Err(TryLockError::WouldBlock) => Ok(true),
 			Err(TryLockError::Error(source)) => Err(StateError::io(&path, source)),
 		};
 	}

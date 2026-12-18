@@ -2,7 +2,6 @@
 //! own, a host that ends with the test, and a limit on every wait.
 
 use jade_protocol::location::socket_path_in;
-use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::Child;
 use std::process::Command;
@@ -66,19 +65,48 @@ impl Sandbox {
 		return command;
 	}
 
-	/// Starts `jade serve` and waits until it listens on the socket.
-	pub fn start_host(&self) -> RunningHost {
+	/// Starts `jade serve` and returns at once.
+	pub fn spawn_host(&self) -> RunningHost {
 		let child = self.command("serve").spawn().expect("jade serve starts");
-		let host = RunningHost { child };
 
-		let deadline = Instant::now() + LIMIT;
+		return RunningHost { child };
+	}
 
-		while UnixStream::connect(self.socket()).is_err() {
-			assert!(Instant::now() < deadline, "the host did not listen within {LIMIT:?}");
-			thread::sleep(Duration::from_millis(50));
-		}
+	/// Starts `jade serve` and waits until it answers `jade status`.
+	pub fn start_host(&self) -> RunningHost {
+		let mut host = self.spawn_host();
+
+		self.wait_until_answering(&mut host);
 
 		return host;
+	}
+
+	/// Runs `jade status` until it succeeds, and fails when the host exits or
+	/// does not answer within [`LIMIT`]. A status that finds no host yet, or one
+	/// that is starting, is not a failure.
+	pub fn wait_until_answering(&self, host: &mut RunningHost) {
+		let deadline = Instant::now() + LIMIT;
+
+		loop {
+			if let Some(status) = host.child.try_wait().expect("the host can be waited for") {
+				panic!("the host exited with {status} before it answered status");
+			}
+
+			let output = self.run("status");
+
+			if output.status.success() {
+				return;
+			}
+
+			assert!(
+				Instant::now() < deadline,
+				"the host on {} did not answer status within {LIMIT:?}; the last status said: {}",
+				self.socket().display(),
+				text(&output.stderr)
+			);
+
+			thread::sleep(Duration::from_millis(50));
+		}
 	}
 
 	pub fn run(&self, subcommand: &str) -> Output {
