@@ -205,6 +205,14 @@ fn theme_spacing_and_the_sidebar_sit_on_the_4_point_grid() {
 }
 
 #[test]
+fn theme_row_marks_sit_a_whole_point_inside_a_line_of_meta_text() {
+	let theme = Theme::dark();
+	let room = theme.typography.caption.line_px() - theme.sizes.row_mark;
+
+	assert!(room > 0.0 && (room / 2.0).fract() == 0.0, "a row mark leaves {room} points of its line");
+}
+
+#[test]
 fn theme_session_row_holds_its_three_lines_and_their_padding() {
 	let theme = Theme::dark();
 	let typography = theme.typography;

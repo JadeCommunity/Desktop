@@ -8,7 +8,7 @@ use crate::theme::Theme;
 /// top row of an open session show it.
 pub fn project_mark(project: &str, theme: &Theme) -> El {
 	let letter: String = project.chars().take(1).flat_map(char::to_uppercase).collect();
-	let side = theme.sizes.row_icon;
+	let side = theme.sizes.row_mark;
 
 	return el()
 		.size(side, side)

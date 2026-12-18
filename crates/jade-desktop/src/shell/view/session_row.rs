@@ -1,7 +1,6 @@
 use jade_protocol::Session;
 use jade_protocol::SessionState;
 use jade_protocol::Timestamp;
-use rune::Color;
 use rune::Current;
 use rune::El;
 use rune::Tx;
@@ -55,7 +54,7 @@ pub fn session_row(session: &Session, state: &ShellState, theme: &Theme) -> El {
 		.child(
 			text(project)
 				.font(typography.caption)
-				.color(colors.text_secondary)
+				.color(colors.text_tertiary)
 				.truncate()
 				.grow(1.0)
 				.shrink(),
@@ -80,7 +79,7 @@ pub fn session_row(session: &Session, state: &ShellState, theme: &Theme) -> El {
 		.gap(spacing.small)
 		.items_center()
 		.child(
-			icon(&REICON_MONITOR, theme.sizes.row_icon)
+			icon(&REICON_MONITOR, theme.sizes.row_mark)
 				.key(part("host-icon"))
 				.color(colors.text_tertiary),
 		)
@@ -94,7 +93,7 @@ pub fn session_row(session: &Session, state: &ShellState, theme: &Theme) -> El {
 		)
 		.children(line_counts(session, theme).map(|counts| return counts.key(part("lines"))))
 		.children(agent.and_then(|agent| agent.icon.clone()).map(|mark| {
-			return icon(mark, theme.sizes.row_icon).key(part("agent")).color(colors.text_primary);
+			return icon(mark, theme.sizes.row_mark).key(part("agent")).color(colors.text_primary);
 		}));
 
 	let agent_name = agent.map_or("", |agent| agent.name.as_str());
@@ -114,27 +113,21 @@ pub fn session_row(session: &Session, state: &ShellState, theme: &Theme) -> El {
 		.px(spacing.small)
 		.py(spacing.small)
 		.radius(theme.radii.medium)
-		.fill(row_fill(open, theme))
 		.hover_fill(colors.background_surface)
 		.on_press(move |state: &mut ShellState, _: &mut Tx| state.open(opening.clone()))
 		.child(first_line.a11y_hidden())
 		.child(title.a11y_hidden())
 		.child(third_line.a11y_hidden());
 
+	// A row rests on the sidebar with no surface of its own, and the open session steps up from it.
 	if open {
-		return row.current(Current::True);
+		return row
+			.current(Current::True)
+			.fill(colors.background_raised)
+			.border(theme.sizes.divider, colors.border_subtle);
 	}
 
 	return row;
-}
-
-/// The open session steps up from the sidebar.
-const fn row_fill(open: bool, theme: &Theme) -> Color {
-	if open {
-		return theme.colors.background_raised;
-	}
-
-	return theme.colors.background_sidebar;
 }
 
 /// What sits at the end of the first line, with the name of its key: the mark that the session waits for the person,
@@ -142,7 +135,7 @@ const fn row_fill(open: bool, theme: &Theme) -> Color {
 /// because its turn cannot go on.
 fn status(session: &Session, now: Timestamp, theme: &Theme) -> (&'static str, El) {
 	let colors = &theme.colors;
-	let side = theme.sizes.row_icon;
+	let side = theme.sizes.row_mark;
 
 	if session.waiting_for_person {
 		return ("waiting", icon(&REICON_ALERT_CIRCLE_FILLED, side).color(colors.warning.foreground));
