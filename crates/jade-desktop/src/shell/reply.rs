@@ -1,3 +1,4 @@
+use jade_client::AskKey;
 use jade_protocol::Project;
 use jade_protocol::Session;
 use jade_protocol::SessionDeleteOutcome;
@@ -43,4 +44,7 @@ pub enum Reply {
 
 	/// The host deleted the session, settled it instead, or refused to.
 	Deleted { session: SessionIdentifier, result: Result<SessionDeleteOutcome, Refusal> },
+
+	/// The host took the answer to the ask, or refused it.
+	Answered { session: SessionIdentifier, ask: AskKey, result: Result<(), Refusal> },
 }

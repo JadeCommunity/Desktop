@@ -1,6 +1,8 @@
 use jade_client::Client;
 use jade_protocol::PromptContent;
 use jade_protocol::TextContent;
+use jade_protocol::method::PermissionAnswer;
+use jade_protocol::method::PermissionAnswerParameters;
 use jade_protocol::method::ProjectAdd;
 use jade_protocol::method::ProjectAddParameters;
 use jade_protocol::method::SessionCancel;
@@ -17,6 +19,7 @@ use jade_protocol::method::SessionSettle;
 use rune::AppHandle;
 
 use super::refusal::refusal;
+use crate::shell::Answer;
 use crate::shell::Intent;
 use crate::shell::Reply;
 use crate::shell::ShellState;
@@ -76,6 +79,18 @@ pub async fn answer(client: Client, shell: AppHandle<ShellState>, intent: Intent
 				.await;
 
 			Reply::Deleted { session, result: result.map(|deleted| return deleted.outcome).map_err(refusal) }
+		}
+		Intent::Answer { session, answer } => {
+			let ask = answer.key();
+			let result = match answer {
+				Answer::Permission { request, option } => {
+					let parameters = PermissionAnswerParameters { session: session.clone(), request, option };
+
+					client.request::<PermissionAnswer>(&parameters).await.map_err(refusal)
+				}
+			};
+
+			Reply::Answered { session, ask, result }
 		}
 	};
 

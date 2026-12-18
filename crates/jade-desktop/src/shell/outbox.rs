@@ -5,6 +5,8 @@ use jade_protocol::ProjectIdentifier;
 use jade_protocol::SessionIdentifier;
 use tokio::sync::mpsc;
 
+use super::Answer;
+
 /// What the person asked of the host, for `crate::controller` to carry out.
 ///
 /// The views never reach the host. A handler calls a method of `ShellState`, which changes the state and pushes an
@@ -34,6 +36,9 @@ pub enum Intent {
 
 	/// Delete the session, which the person confirmed (D-0041).
 	Delete(SessionIdentifier),
+
+	/// Answer a permission request or a question of the session (D-0028).
+	Answer { session: SessionIdentifier, answer: Answer },
 }
 
 /// Where the state of the shell sends its intents: the controller, or nothing in the stories and the tests that have

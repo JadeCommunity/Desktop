@@ -36,7 +36,7 @@ const COMPONENT_STORIES: [&str; 13] = [
 
 const JADE_COMPONENT_STORIES: [&str; 1] = ["Components/Side by side"];
 
-const SHELL_STORIES: [&str; 21] = [
+const SHELL_STORIES: [&str; 22] = [
 	"Shell/First open",
 	"Shell/Groups by state",
 	"Shell/A turn starts and ends",
@@ -53,6 +53,7 @@ const SHELL_STORIES: [&str; 21] = [
 	"Session/Configuration options",
 	"Session/Slash commands",
 	"Session/Delete",
+	"Session/Permission request",
 	"Shell/Waiting for the person",
 	"Shell/Connecting",
 	"Shell/Reconnecting",
@@ -147,6 +148,7 @@ fn playground_shell_stories_show_what_their_scenario_says() {
 		("Session/Configuration options", "Claude Sonnet 5.5"),
 		("Session/Slash commands", "/compact"),
 		("Session/Delete", "Delete this session?"),
+		("Session/Permission request", "Run touch marker.txt"),
 		("Shell/Waiting for the person", "Delete the build directory"),
 		("Shell/Connecting", "Connecting to the host"),
 		("Shell/Reconnecting", "Reconnecting to the host"),

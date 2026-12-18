@@ -10,6 +10,7 @@ use super::ShellState;
 use crate::components::with_overlays;
 use crate::theme::dark;
 
+mod asks;
 mod composer;
 mod connection_status;
 mod main_area;

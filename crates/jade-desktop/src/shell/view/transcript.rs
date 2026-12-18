@@ -5,6 +5,7 @@ use jade_protocol::Timestamp;
 use jade_protocol::ToolCall;
 use jade_protocol::ToolCallStatus;
 use jade_protocol::TranscriptMessage;
+use jade_protocol::TurnState;
 use jade_protocol::TurnTimes;
 use rune::El;
 use rune::Icon;
@@ -18,6 +19,7 @@ use rune::text;
 use crate::components::DiffCard;
 use crate::components::Markdown;
 use crate::components::Spinner;
+use crate::icons::generated::REICON_ALERT_CIRCLE_FILLED;
 use crate::icons::generated::REICON_CHECK;
 use crate::icons::generated::REICON_CHEVRON_DOWN;
 use crate::icons::generated::REICON_CHEVRON_RIGHT;
@@ -82,9 +84,10 @@ fn turn_view(
 
 	if !turn.work.is_empty() || live {
 		let unfolded = open.unfolded.contains(&turn.key().cloned());
+		let times = times_of(&snapshot.turn_times, turn.key());
+		let live_state = live.then_some(&snapshot.turn.state);
 
-		column =
-			column.child(fold_line(times_of(&snapshot.turn_times, turn.key()), turn, live, unfolded, state.now, theme));
+		column = column.child(fold_line(times, turn, live_state, unfolded, state.now, theme));
 
 		if unfolded {
 			column = column.child(
@@ -142,7 +145,7 @@ fn prompt_bubble(prompt: &TranscriptMessage, theme: &Theme) -> El {
 fn fold_line(
 	times: Option<&TurnTimes>,
 	turn: &TurnView<'_>,
-	live: bool,
+	live: Option<&TurnState>,
 	unfolded: bool,
 	now: Timestamp,
 	theme: &Theme,
@@ -181,19 +184,27 @@ fn fold_line(
 		}));
 }
 
-/// What the fold line of a turn says, what it adds in quiet type, and its mark: the spinner while the turn runs, and
-/// otherwise the chevron. The time comes from the host (T-0060), and a turn without times says only that it worked.
+/// What the fold line of a turn says, what it adds in quiet type, and its mark: the spinner while the turn runs, the
+/// mark of the sidebar while it waits for the person, and otherwise the chevron. `live` is the state of a turn that has
+/// not ended. The time comes from the host (T-0060), and a turn without times says only that it worked.
 fn fold_parts(
 	times: Option<&TurnTimes>,
 	turn: &TurnView<'_>,
-	live: bool,
+	live: Option<&TurnState>,
 	unfolded: bool,
 	now: Timestamp,
 	theme: &Theme,
 ) -> (String, Option<String>, El) {
 	let side = theme.sizes.row_icon;
 
-	if live {
+	if live == Some(&TurnState::WaitingForAnswer) {
+		let detail = turn.current_tool_call().map(|tool_call| return tool_call.title.clone());
+		let mark = icon(&REICON_ALERT_CIRCLE_FILLED, side).color(theme.colors.warning.foreground);
+
+		return ("Waiting for you".to_owned(), detail, mark);
+	}
+
+	if live.is_some() {
 		let running_for = times.map(|times| return now.0.saturating_sub(times.started_at.0));
 		let words = running_for.map_or_else(
 			|| return "Working".to_owned(),
