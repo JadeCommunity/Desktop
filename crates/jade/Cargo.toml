@@ -8,6 +8,7 @@ license.workspace = true
 clap = { workspace = true, features = ["derive", "error-context", "help", "std", "usage"] }
 jade-host.workspace = true
 jade-protocol = { workspace = true, features = ["framing"] }
+rustix = { workspace = true, features = ["process", "std"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

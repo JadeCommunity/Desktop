@@ -765,6 +765,7 @@ dependencies = [
  "clap",
  "jade-host",
  "jade-protocol",
+ "rustix",
  "serde",
  "serde_json",
  "tempfile",

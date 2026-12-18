@@ -1,5 +1,5 @@
-//! `jade serve` and `jade status`, run as the real binary on a state directory
-//! of their own.
+//! `jade serve`, `jade status` and `jade stop`, run as the real binary on a
+//! state directory of their own.
 
 use jade_host::state::HostLock;
 use std::fs;
@@ -247,6 +247,29 @@ fn command_line_signal_ends_the_host_and_removes_the_socket() {
 
 	assert!(wait_for_exit(&mut host).success(), "the host exited with an error");
 	assert!(!sandbox.socket().exists(), "the socket file is still there");
+}
+
+#[test]
+fn command_line_stop_without_a_host() {
+	let sandbox = Sandbox::new();
+
+	let output = sandbox.run("stop");
+
+	assert_eq!(output.status.code(), Some(1), "{}", text(&output.stderr));
+	assert!(text(&output.stderr).contains("no host runs"), "{}", text(&output.stderr));
+}
+
+#[test]
+fn command_line_stop_ends_the_host() {
+	let sandbox = Sandbox::new();
+	let mut host = sandbox.start_host();
+
+	let output = sandbox.run("stop");
+
+	assert!(output.status.success(), "{}", text(&output.stderr));
+	assert!(wait_for_exit(&mut host).success(), "the host exited with an error");
+	assert!(!sandbox.socket().exists(), "the socket file is still there");
+	assert!(!HostLock::is_held(&sandbox.state()).expect("the lock file can be read"), "the lock is still held");
 }
 
 #[test]
