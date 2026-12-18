@@ -27,25 +27,13 @@ jobs:
         include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"Linux","runner":"ubuntu-24.04"}]' || '[{"name":"Linux","runner":"ubuntu-24.04"},{"name":"macOS","runner":"macos-15"}]') }}
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@v4
 
-      - name: Install Nix
-        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
-        with:
-          extra_nix_config: |
-            extra-substituters = https://devenv.cachix.org
-            extra-trusted-public-keys = devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw=
-
-      - name: Cache Nix Store
-        uses: nix-community/cache-nix-action@135667ec418502fa5a3598af6fb9eb733888ce6a # v6
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('devenv.lock', 'devenv.nix', 'devenv.yaml') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          gc-max-store-size-linux: 5G
-          gc-max-store-size-macos: 5G
+      - name: Setup Devenv
+        uses: JadeCommunity/Actions/setup-devenv@v1
 
       - name: Cache Cargo
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
@@ -53,14 +41,6 @@ jobs:
             target
           key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
-
-      # The devenv of nixpkgs (2.4.0) rejects this configuration, so CI uses the revision the project is developed with (2.4.1).
-      - name: Install Devenv
-        run: nix profile install github:cachix/devenv/e3f2634a300e0a638d8968863d83aa17b8b0d97a
-
-      # Entering the shell generates .rustfmt.toml and .cargo/config.toml, which the tasks read.
-      - name: Enter Devenv
-        run: devenv shell -- true
 
       - name: Check Format
         run: devenv tasks run desktop:format
