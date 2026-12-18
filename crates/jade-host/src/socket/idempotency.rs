@@ -1,3 +1,4 @@
+use super::caller::Caller;
 use super::router::Handler;
 use super::router::run_handler;
 use jade_protocol::ErrorObject;
@@ -54,8 +55,15 @@ impl IdempotencyStore {
 	/// A request that arrives while the first one still runs waits for it.
 	/// The handler runs in a task of its own, so it finishes and stores its
 	/// result even when the connection that asked for it goes away.
-	pub(super) async fn run(&self, key: String, method: &str, parameters: Option<Value>, handler: Handler) -> Outcome {
-		let mut receiver = self.start_or_join(key, method, parameters, handler)?;
+	pub(super) async fn run(
+		&self,
+		key: String,
+		method: &str,
+		parameters: Option<Value>,
+		caller: Caller,
+		handler: Handler,
+	) -> Outcome {
+		let mut receiver = self.start_or_join(key, method, parameters, caller, handler)?;
 
 		let outcome = receiver.wait_for(Option::is_some).await.map_err(|_| lost_result())?.clone();
 
@@ -69,6 +77,7 @@ impl IdempotencyStore {
 		key: String,
 		method: &str,
 		parameters: Option<Value>,
+		caller: Caller,
 		handler: Handler,
 	) -> Result<watch::Receiver<Option<Outcome>>, ErrorObject> {
 		let mut entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
@@ -94,7 +103,7 @@ impl IdempotencyStore {
 		drop(entries);
 
 		tokio::spawn(async move {
-			let outcome = run_handler(&handler, parameters).await;
+			let outcome = run_handler(&handler, caller, parameters).await;
 			sender.send_replace(Some(outcome));
 		});
 

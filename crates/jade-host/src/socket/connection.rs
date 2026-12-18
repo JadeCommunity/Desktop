@@ -1,3 +1,4 @@
+use super::caller::Caller;
 use super::router::MethodKind;
 use super::router::run_handler;
 use super::server::Shared;
@@ -59,6 +60,7 @@ where
 		shared,
 		sender,
 		initialized: false,
+		caller: Caller::default(),
 		next_subscription: 1,
 		subscriptions: HashMap::new(),
 		tasks: JoinSet::new(),
@@ -118,6 +120,11 @@ struct Connection {
 	shared: Arc<Shared>,
 	sender: mpsc::Sender<Frame>,
 	initialized: bool,
+
+	/// Who the client said it is in `initialize`. Every method it calls gets
+	/// it.
+	caller: Caller,
+
 	next_subscription: u64,
 	subscriptions: HashMap<SubscriptionIdentifier, AbortHandle>,
 
@@ -206,6 +213,7 @@ impl Connection {
 		};
 
 		self.initialized = true;
+		self.caller = Caller::from(parameters.client);
 
 		let result = InitializeResult { version, capabilities: self.shared.capabilities, run: self.shared.run.clone() };
 
@@ -291,10 +299,11 @@ impl Connection {
 
 		let handler = Arc::clone(&method.handler);
 		let sender = self.sender.clone();
+		let caller = self.caller.clone();
 
 		if method.kind == MethodKind::Query {
 			self.tasks.spawn(async move {
-				let outcome = run_handler(&handler, request.parameters).await;
+				let outcome = run_handler(&handler, caller, request.parameters).await;
 				send_through(&sender, &Response::from_outcome(request.identifier, outcome)).await;
 			});
 
@@ -314,7 +323,11 @@ impl Connection {
 
 		let shared = Arc::clone(&self.shared);
 		self.tasks.spawn(async move {
-			let outcome = shared.idempotency.run(key, &request.method, request.parameters, handler).await;
+			let outcome = shared
+				.idempotency
+				.run(key, &request.method, request.parameters, caller, handler)
+				.await;
+
 			send_through(&sender, &Response::from_outcome(request.identifier, outcome)).await;
 		});
 	}

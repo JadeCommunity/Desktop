@@ -1,3 +1,4 @@
+use super::caller::Caller;
 use super::topic::Topic;
 use jade_protocol::ErrorObject;
 use jade_protocol::error_code;
@@ -10,7 +11,7 @@ use std::sync::Arc;
 /// The future that a method returns.
 pub type MethodFuture = Pin<Box<dyn Future<Output = Result<Value, ErrorObject>> + Send>>;
 
-pub(super) type Handler = Arc<dyn Fn(Option<Value>) -> MethodFuture + Send + Sync>;
+pub(super) type Handler = Arc<dyn Fn(Caller, Option<Value>) -> MethodFuture + Send + Sync>;
 
 /// Finds the topic that a name names, from the part of the name after the
 /// prefix of its family.
@@ -55,7 +56,7 @@ impl Router {
 		F: Fn(Option<Value>) -> Fut + Send + Sync + 'static,
 		Fut: Future<Output = Result<Value, ErrorObject>> + Send + 'static,
 	{
-		return self.method(name.into(), MethodKind::Query, handler);
+		return self.method(name.into(), MethodKind::Query, move |_, parameters| return handler(parameters));
 	}
 
 	/// Adds a method that changes state. Requests to it carry an idempotency
@@ -67,7 +68,7 @@ impl Router {
 		F: Fn(Option<Value>) -> Fut + Send + Sync + 'static,
 		Fut: Future<Output = Result<Value, ErrorObject>> + Send + 'static,
 	{
-		return self.method(name.into(), MethodKind::Command, handler);
+		return self.method(name.into(), MethodKind::Command, move |_, parameters| return handler(parameters));
 	}
 
 	/// Adds a topic that clients subscribe to by name.
@@ -108,12 +109,13 @@ impl Router {
 		});
 	}
 
-	fn method<F, Fut>(mut self, name: String, kind: MethodKind, handler: F) -> Self
+	/// Adds a method whose handler also gets the client that calls it.
+	pub(super) fn method<F, Fut>(mut self, name: String, kind: MethodKind, handler: F) -> Self
 	where
-		F: Fn(Option<Value>) -> Fut + Send + Sync + 'static,
+		F: Fn(Caller, Option<Value>) -> Fut + Send + Sync + 'static,
 		Fut: Future<Output = Result<Value, ErrorObject>> + Send + 'static,
 	{
-		let handler: Handler = Arc::new(move |parameters| return Box::pin(handler(parameters)));
+		let handler: Handler = Arc::new(move |caller, parameters| return Box::pin(handler(caller, parameters)));
 		self.methods.insert(name, Method { kind, handler });
 
 		return self;
@@ -122,8 +124,12 @@ impl Router {
 
 /// Runs a handler in its own task, so that a panic becomes an error response
 /// and a client that disconnects does not stop it halfway.
-pub(super) async fn run_handler(handler: &Handler, parameters: Option<Value>) -> Result<Value, ErrorObject> {
-	let future = handler(parameters);
+pub(super) async fn run_handler(
+	handler: &Handler,
+	caller: Caller,
+	parameters: Option<Value>,
+) -> Result<Value, ErrorObject> {
+	let future = handler(caller, parameters);
 
 	return tokio::spawn(future)
 		.await

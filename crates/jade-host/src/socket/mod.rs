@@ -14,9 +14,11 @@
 //! mechanism: a [`Router`] with the methods and topics, and a [`Server`]
 //! that runs it.
 
+pub use self::caller::Caller;
 pub use self::error::SocketError;
 pub use self::register::MethodFailure;
 pub use self::register::add_method;
+pub use self::register::add_method_with_caller;
 pub use self::router::MethodFuture;
 pub use self::router::Router;
 pub use self::server::Server;
@@ -30,6 +32,7 @@ pub use self::transport::StreamReader;
 pub use self::transport::StreamWriter;
 pub use self::unix::UnixSocketListener;
 
+mod caller;
 mod connection;
 mod error;
 mod idempotency;
