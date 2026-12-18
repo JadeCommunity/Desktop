@@ -120,6 +120,15 @@ impl driver::Guest for Plugin {
 
 		return state.map_or_else(Vec::new, |mut state| return state.on_exit().into_iter().map(into_action).collect());
 	}
+
+	fn list_models(_agent: String, _settings: Vec<Setting>) -> driver::Listing {
+		// Until the driver reads the models, the listing reads the version and finds none.
+		return driver::Listing { arguments: vec!["--version".to_owned()], environment: Vec::new(), input: Vec::new() };
+	}
+
+	fn on_listing_output(_agent: String, _line: String) -> Option<String> {
+		return None;
+	}
 }
 
 /// Runs `call` on the session, and gives no action for a session that did not start.

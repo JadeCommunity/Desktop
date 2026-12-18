@@ -1,5 +1,4 @@
 use super::agent::AgentDeclaration;
-use super::driver::SessionLaunch;
 use super::manifest::Manifest;
 use super::setting::ARGUMENTS_KEY;
 use super::setting::ENVIRONMENT_KEY;
@@ -321,20 +320,26 @@ impl AgentLaunch {
 		};
 	}
 
-	/// Works out what starts `agent` for one session. The arguments and the
-	/// variables that the driver returned in `session` go between those of the
-	/// manifest and those of the person (D-0085).
+	/// Works out what starts `agent` for one run of its driver: a session, or
+	/// the listing of its models. The arguments and the variables that the
+	/// driver returned for the run go between those of the manifest and those
+	/// of the person (D-0085).
 	#[must_use]
-	pub fn for_session(agent: &AgentDeclaration, standard: &StandardSettings, session: &SessionLaunch) -> Self {
+	pub fn for_driver(
+		agent: &AgentDeclaration,
+		standard: &StandardSettings,
+		driver_arguments: &[String],
+		driver_environment: &BTreeMap<String, String>,
+	) -> Self {
 		let mut arguments =
-			Vec::with_capacity(agent.arguments.len() + session.arguments.len() + standard.arguments.len());
+			Vec::with_capacity(agent.arguments.len() + driver_arguments.len() + standard.arguments.len());
 		arguments.extend(agent.arguments.iter().cloned());
-		arguments.extend(session.arguments.iter().cloned());
+		arguments.extend(driver_arguments.iter().cloned());
 		arguments.extend(standard.arguments.iter().cloned());
 
 		let mut environment = agent.environment.clone();
 
-		for variables in [&session.environment, &standard.environment] {
+		for variables in [driver_environment, &standard.environment] {
 			environment.extend(variables.iter().map(|(name, value)| return (name.clone(), value.clone())));
 		}
 

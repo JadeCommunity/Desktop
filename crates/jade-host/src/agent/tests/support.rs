@@ -1,3 +1,5 @@
+use crate::agent::DEFAULT_LISTING_LIMIT;
+use crate::agent::ListingOptions;
 use crate::agent::ProjectFolders;
 use crate::agent::SessionOptions;
 use crate::agent::Sessions;
@@ -78,6 +80,9 @@ pub const ABSENT_PROGRAM: &str = "jade-absent-agent";
 /// The folder of the fixture that the host searches first for programs.
 const BIN: &str = "bin";
 
+/// The file of the fixture that holds the script of the scripted agent.
+const SCRIPT: &str = "script.json";
+
 /// The component of `test-plugins/scripted`, built once for all the tests.
 fn scripted_component() -> &'static Path {
 	static COMPONENT: OnceLock<PathBuf> = OnceLock::new();
@@ -102,6 +107,7 @@ fn scripted_agent() -> &'static Path {
 pub struct Fixture {
 	directory: TempDir,
 	options: SessionOptions,
+	listing: ListingOptions,
 	socket: PathBuf,
 	pub sessions: Sessions,
 	pub statuses: AgentStatuses,
@@ -114,31 +120,22 @@ impl Fixture {
 	}
 
 	pub fn with_options(script: &Value, options: SessionOptions) -> Self {
-		// The socket path stays under the 104 bytes of macOS.
-		let directory = tempfile::Builder::new()
-			.prefix("ja")
-			.tempdir_in("/tmp")
-			.expect("a temporary folder");
+		return build_fixture(script, options, DEFAULT_LISTING_LIMIT);
+	}
 
-		let root = directory.path();
+	/// A fixture whose listings of the models stop after `limit`.
+	pub fn with_listing_limit(script: &Value, limit: Duration) -> Self {
+		return build_fixture(script, SessionOptions::default(), limit);
+	}
 
-		let script_path = root.join("script.json");
-		fs::write(&script_path, script.to_string()).expect("the script");
+	/// Gives the scripted agent `script` from its next start on.
+	pub fn write_script(&self, script: &Value) {
+		fs::write(self.directory.path().join(SCRIPT), script.to_string()).expect("the script");
+	}
 
-		let plugin = root.join("plugins/scripted");
-		fs::create_dir_all(&plugin).expect("the plugin folder");
-		fs::copy(scripted_component(), plugin.join("plugin.wasm")).expect("the component");
-		fs::write(plugin.join("plugin.toml"), manifest(scripted_agent(), &script_path)).expect("the manifest");
-
-		for project in PROJECTS {
-			fs::create_dir_all(root.join(project)).expect("the project folder");
-		}
-
-		fs::create_dir_all(root.join(BIN)).expect("the folder of programs");
-
-		let (sessions, statuses, socket, server) = serve(root, options);
-
-		return Self { directory, options, socket, sessions, statuses, server };
+	/// The folder where the agents run to list their models.
+	pub fn listing_folder(&self) -> &Path {
+		return &self.listing.folder;
 	}
 
 	/// The folder on the host's `PATH` where a test installs the agent
@@ -159,7 +156,7 @@ impl Fixture {
 		self.server.abort();
 		let _ = (&mut self.server).await;
 
-		let (sessions, statuses, socket, server) = serve(self.directory.path(), self.options);
+		let (sessions, statuses, socket, server) = serve(self.directory.path(), self.options, self.listing.clone());
 
 		self.sessions = sessions;
 		self.statuses = statuses;
@@ -175,7 +172,7 @@ impl Fixture {
 		self.server.abort();
 		let _ = (&mut self.server).await;
 
-		let (sessions, statuses, socket, server) = serve(self.directory.path(), self.options);
+		let (sessions, statuses, socket, server) = serve(self.directory.path(), self.options, self.listing.clone());
 
 		self.statuses = statuses;
 		self.socket = socket;
@@ -212,12 +209,47 @@ impl Drop for Fixture {
 	}
 }
 
+/// A fixture whose scripted agent follows `script`, with the time limits of
+/// `options` and listings that stop after `listing_limit`.
+fn build_fixture(script: &Value, options: SessionOptions, listing_limit: Duration) -> Fixture {
+	// The socket path stays under the 104 bytes of macOS.
+	let directory = tempfile::Builder::new()
+		.prefix("ja")
+		.tempdir_in("/tmp")
+		.expect("a temporary folder");
+
+	let root = directory.path();
+
+	let script_path = root.join(SCRIPT);
+	fs::write(&script_path, script.to_string()).expect("the script");
+
+	let plugin = root.join("plugins/scripted");
+	fs::create_dir_all(&plugin).expect("the plugin folder");
+	fs::copy(scripted_component(), plugin.join("plugin.wasm")).expect("the component");
+	fs::write(plugin.join("plugin.toml"), manifest(scripted_agent(), &script_path)).expect("the manifest");
+
+	for project in PROJECTS {
+		fs::create_dir_all(root.join(project)).expect("the project folder");
+	}
+
+	fs::create_dir_all(root.join(BIN)).expect("the folder of programs");
+
+	let listing = ListingOptions { folder: root.join("listing"), limit: listing_limit };
+	let (sessions, statuses, socket, server) = serve(root, options, listing.clone());
+
+	return Fixture { directory, options, listing, socket, sessions, statuses, server };
+}
+
 /// The projects of a fixture, each with a folder of its name.
 const PROJECTS: [&str; 2] = ["first", "second"];
 
 /// Loads the plugins of `root`, opens its state directory and session store,
 /// and serves the sessions on its socket.
-fn serve(root: &Path, options: SessionOptions) -> (Sessions, AgentStatuses, PathBuf, JoinHandle<()>) {
+fn serve(
+	root: &Path,
+	options: SessionOptions,
+	listing: ListingOptions,
+) -> (Sessions, AgentStatuses, PathBuf, JoinHandle<()>) {
 	let environment = environment_with_folder(&root.join(BIN));
 
 	let plugins = PluginHost::load(&root.join("plugins"), PluginLimits::default(), environment.clone())
@@ -250,7 +282,7 @@ fn serve(root: &Path, options: SessionOptions) -> (Sessions, AgentStatuses, Path
 
 	let plugins = Arc::new(plugins);
 	let environment: Arc<HostEnvironment> = Arc::new(environment);
-	let statuses = AgentStatuses::new(Arc::clone(&plugins), Arc::clone(&environment));
+	let statuses = AgentStatuses::new(Arc::clone(&plugins), Arc::clone(&environment), listing);
 
 	let sessions = Sessions::new(
 		plugins,
@@ -280,7 +312,7 @@ fn manifest(agent: &Path, script: &Path) -> String {
 identifier = "scripted"
 name = "Scripted"
 version = "0.1.0"
-host_api_version = "0.4.0"
+host_api_version = "0.5.0"
 exports = ["driver"]
 component = "plugin.wasm"
 

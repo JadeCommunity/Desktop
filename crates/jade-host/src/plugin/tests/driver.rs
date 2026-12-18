@@ -40,7 +40,7 @@ const DRIVER: &str = r#"
 identifier = "driver"
 name = "Driver"
 version = "0.1.0"
-host_api_version = "0.4.0"
+host_api_version = "0.5.0"
 interfaces = ["programs"]
 programs = ["sh"]
 exports = ["driver"]
@@ -340,6 +340,65 @@ async fn launch_with_a_variable_that_is_not_valid_is_refused() {
 
 	assert!(matches!(&error, CallError::InvalidLaunch { plugin, .. } if plugin == "driver"), "{error}");
 	assert!(error.to_string().contains("A=B"), "{error}");
+}
+
+#[tokio::test]
+async fn agent_models_listing_starts_the_agent_of_the_manifest_with_what_the_driver_returns() {
+	let host = load_driver();
+	let plugin = driver(&host);
+
+	let listing = within(plugin.list_models("test")).await.expect("the call works");
+	let launch = plugin.listing_launch("test", &listing).expect("the plugin declares the agent");
+
+	assert_eq!(launch.program, "test-agent");
+	assert_eq!(launch.arguments, ["--list", "test"]);
+	assert_eq!(launch.environment.get("TEST_AGENT").map(String::as_str), Some("test"));
+	assert_eq!(listing.input, b"models\n");
+}
+
+#[tokio::test]
+async fn agent_models_listing_with_a_variable_that_is_not_valid_is_refused() {
+	let host = load_driver();
+
+	let error = within(driver(&host).list_models("bad-variable"))
+		.await
+		.expect_err("the host refuses the listing");
+
+	assert!(matches!(&error, CallError::InvalidLaunch { plugin, .. } if plugin == "driver"), "{error}");
+}
+
+#[tokio::test]
+async fn agent_models_come_from_the_line_that_holds_them() {
+	let host = load_driver();
+	let plugin = driver(&host);
+	let models = json!([{ "value": "large", "name": "Large", "efforts": [{ "value": "low", "name": "Low" }] }]);
+
+	let before = within(plugin.on_listing_output("test", "starting"))
+		.await
+		.expect("the call works");
+	let listed = within(plugin.on_listing_output("test", &format!("models {models}")))
+		.await
+		.expect("the call works")
+		.expect("the line holds the models");
+
+	assert_eq!(before, None);
+	assert_eq!(serde_json::to_value(&listed).expect("the models encode"), models);
+}
+
+#[tokio::test]
+async fn agent_models_that_do_not_decode_are_refused_and_the_instance_stays() {
+	let host = load_driver();
+	let plugin = driver(&host);
+
+	within(plugin.list_models("test")).await.expect("the call works");
+
+	let error = within(plugin.on_listing_output("test", r#"models [{"value": 3}]"#))
+		.await
+		.expect_err("the host refuses the models");
+
+	assert!(matches!(&error, CallError::InvalidModels { plugin, .. } if plugin == "driver"), "{error}");
+	assert!(!error.discards_instance());
+	assert_eq!(plugin.instantiation_count(), 1);
 }
 
 #[tokio::test]

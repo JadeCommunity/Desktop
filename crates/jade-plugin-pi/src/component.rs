@@ -122,6 +122,15 @@ impl driver::Guest for Plugin {
 
 		return actions.into_iter().map(convert).collect();
 	}
+
+	fn list_models(_agent: String, _settings: Vec<Setting>) -> driver::Listing {
+		// Until the driver reads the models, the listing reads the version and finds none.
+		return driver::Listing { arguments: vec!["--version".to_owned()], environment: Vec::new(), input: Vec::new() };
+	}
+
+	fn on_listing_output(_agent: String, _line: String) -> Option<String> {
+		return None;
+	}
 }
 
 fn convert(action: Action) -> driver::Action {

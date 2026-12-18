@@ -9,7 +9,11 @@
 //!   profiles/
 //!     Default/
 //!   backups/
+//!   listing/
 //! ```
+//!
+//! `listing/` stays empty: the host runs agents in it to list their models
+//! (T-0078), and creates it then.
 
 use std::fs;
 use std::fs::DirBuilder;
@@ -127,6 +131,13 @@ impl StateDirectory {
 	#[must_use]
 	pub fn logs(&self) -> PathBuf {
 		return self.path.join("logs");
+	}
+
+	/// The empty folder where the host runs agents to list their models, so
+	/// that no project's settings change them (T-0078).
+	#[must_use]
+	pub fn listing(&self) -> PathBuf {
+		return self.path.join("listing");
 	}
 
 	/// The folder of a profile.

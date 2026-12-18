@@ -40,14 +40,20 @@
 //! Detection answers by the identifier of the agent: `old` has a version that
 //! the plugin does not support, `signed-out` needs a sign-in, and any other
 //! agent is at version 1.0.0, signed in and supported.
+//!
+//! A listing of the models writes `{"type":"models"}` to the agent, and the
+//! agent's line `{"type":"models","models":…}` gives the models, a list of
+//! `AgentModel`.
 
 use bindings::exports::jade::host::agents;
 use bindings::exports::jade::host::driver::Action;
 use bindings::exports::jade::host::driver::Command;
 use bindings::exports::jade::host::driver::Guest;
 use bindings::exports::jade::host::driver::Launch;
+use bindings::exports::jade::host::driver::Listing;
 use bindings::exports::jade::host::driver::SessionStart;
 use bindings::jade::host::settings::Setting;
+use jade_protocol::AgentModel;
 use jade_protocol::AgentSessionIdentifier;
 use jade_protocol::ChoiceInput;
 use jade_protocol::ConfigurationOption;
@@ -113,6 +119,7 @@ enum Output {
 	SignIn { hint: String },
 	Stop,
 	Trap,
+	Models { models: Vec<AgentModel> },
 }
 
 /// What the plugin keeps for a session between calls.
@@ -239,6 +246,20 @@ impl Guest for Plugin {
 
 		return vec![exit];
 	}
+
+	fn list_models(_agent: String, _settings: Vec<Setting>) -> Listing {
+		let input = format!("{}\n", json!({ "type": "models" })).into_bytes();
+
+		return Listing { arguments: Vec::new(), environment: Vec::new(), input };
+	}
+
+	fn on_listing_output(_agent: String, line: String) -> Option<String> {
+		let Ok(Output::Models { models }) = serde_json::from_str::<Output>(&line) else {
+			return None;
+		};
+
+		return Some(to_json(&models));
+	}
 }
 
 fn translate(session: &str, state: &mut State, output: Output) -> Vec<Action> {
@@ -283,6 +304,8 @@ fn translate(session: &str, state: &mut State, output: Output) -> Vec<Action> {
 		Output::SignIn { hint } => vec![Action::SignInRequired(hint)],
 		Output::Stop => vec![Action::Stop],
 		Output::Trap => panic!("the agent asked for a trap"),
+		// A session ignores the models, which only a listing reads.
+		Output::Models { .. } => Vec::new(),
 	};
 }
 

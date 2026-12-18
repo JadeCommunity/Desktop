@@ -3,9 +3,11 @@ use super::bindings::exports::jade::host::driver;
 use super::bindings::jade::host::settings;
 use super::driver::DriverAction;
 use super::driver::DriverCommand;
+use super::driver::ModelListing;
 use super::driver::SessionLaunch;
 use super::driver::SessionStart;
 use super::driver::decode_actions;
+use super::driver::decode_models;
 use super::error::CallError;
 use super::error::LoadError;
 use super::limits::PluginLimits;
@@ -22,6 +24,7 @@ use super::settings::PluginSettings;
 use super::source::PluginFiles;
 use super::source::PluginOrigin;
 use crate::environment::HostEnvironment;
+use jade_protocol::AgentModel;
 use jade_protocol::SessionIdentifier;
 use std::collections::BTreeMap;
 use std::path::Component;
@@ -188,17 +191,19 @@ impl Plugin {
 	}
 
 	/// What starts the agent with this identifier for one session, with what
-	/// the driver returned for it in `session` (see [`AgentLaunch::for_session`]).
+	/// the driver returned for it in `session` (see [`AgentLaunch::for_driver`]).
 	/// Nothing when the plugin does not declare the agent.
 	#[must_use]
 	pub fn session_launch(&self, agent: &str, session: &SessionLaunch) -> Option<AgentLaunch> {
-		let declaration = self
-			.manifest
-			.agents
-			.iter()
-			.find(|declaration| return declaration.identifier == agent)?;
+		return self.driver_launch(agent, &session.arguments, &session.environment);
+	}
 
-		return Some(AgentLaunch::for_session(declaration, &self.settings().standard(), session));
+	/// What starts the agent with this identifier to list its models, with
+	/// what the driver returned in `listing`. Nothing when the plugin does not
+	/// declare the agent.
+	#[must_use]
+	pub fn listing_launch(&self, agent: &str, listing: &ModelListing) -> Option<AgentLaunch> {
+		return self.driver_launch(agent, &listing.arguments, &listing.environment);
 	}
 
 	/// Whether the plugin can drive the sessions of its agents: it has a
@@ -351,6 +356,63 @@ impl Plugin {
 		drop(slot);
 
 		return decode_actions(actions, &self.manifest.identifier, session);
+	}
+
+	/// Asks the driver how to run `agent` once so that it lists its models,
+	/// with the settings of the plugin (T-0078).
+	///
+	/// # Errors
+	///
+	/// Returns an error as [`start_session`](Self::start_session) does.
+	pub async fn list_models(&self, agent: &str) -> Result<ModelListing, CallError> {
+		let settings = interface_settings(&self.settings());
+		let mut slot = self.instance.lock().await;
+		let (mut running, driver) = self.take_driver(&mut slot).await?;
+
+		let listing = running.list_models(&driver, agent, &settings, &self.limits).await?;
+
+		*slot = Some(running);
+		drop(slot);
+
+		return ModelListing::decode(listing, &self.manifest.identifier);
+	}
+
+	/// Gives the driver a line that `agent` wrote during a listing, without
+	/// the line feed, and gets the models once a line holds them.
+	///
+	/// # Errors
+	///
+	/// Returns an error as [`start_session`](Self::start_session) does, and when
+	/// the models do not decode.
+	pub async fn on_listing_output(&self, agent: &str, line: &str) -> Result<Option<Vec<AgentModel>>, CallError> {
+		let mut slot = self.instance.lock().await;
+		let (mut running, driver) = self.take_driver(&mut slot).await?;
+
+		let models = running.on_listing_output(&driver, agent, line, &self.limits).await?;
+
+		*slot = Some(running);
+		drop(slot);
+
+		return models
+			.map(|json| return decode_models(&json, &self.manifest.identifier))
+			.transpose();
+	}
+
+	/// What starts `agent` for one run of the driver, with `arguments` and
+	/// `environment` from the driver.
+	fn driver_launch(
+		&self,
+		agent: &str,
+		arguments: &[String],
+		environment: &BTreeMap<String, String>,
+	) -> Option<AgentLaunch> {
+		let declaration = self
+			.manifest
+			.agents
+			.iter()
+			.find(|declaration| return declaration.identifier == agent)?;
+
+		return Some(AgentLaunch::for_driver(declaration, &self.settings().standard(), arguments, environment));
 	}
 
 	/// Takes the instance out of `slot` for one call, creating it if there is

@@ -11,13 +11,20 @@
 //! [`Sessions`] keeps the sessions of the host, with the session store
 //! (T-0011), and [`add_session_methods`] serves them on the socket. The
 //! projects they belong to are in [`crate::project`] (T-0024).
+//!
+//! The host also runs an agent once, outside any session, so that it lists
+//! the models it offers (T-0078). The driver says how, and [`ListingOptions`]
+//! says where and for how long.
 
+pub use self::listing::DEFAULT_LISTING_LIMIT;
+pub use self::listing::ListingOptions;
 pub use self::methods::add_session_methods;
 pub use self::options::SessionOptions;
 pub use self::projects::ProjectFolders;
 pub use self::sessions::Sessions;
 
 pub(crate) mod identifier;
+pub(crate) mod listing;
 mod methods;
 mod options;
 mod output;

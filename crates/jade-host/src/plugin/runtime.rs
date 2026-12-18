@@ -245,6 +245,36 @@ impl Running {
 		return settle(outcome, self.store.data(), limits);
 	}
 
+	/// Calls `driver.list-models` on `driver`, the driver of this instance.
+	pub(super) async fn list_models(
+		&mut self,
+		driver: &driver::Guest,
+		agent: &str,
+		settings: &[Setting],
+		limits: &PluginLimits,
+	) -> Result<driver::Listing, CallError> {
+		self.prepare_driver_call();
+
+		let outcome = timeout(limits.call_duration, driver.call_list_models(&mut self.store, agent, settings)).await;
+
+		return settle(outcome, self.store.data(), limits);
+	}
+
+	/// Calls `driver.on-listing-output` on `driver`, the driver of this instance.
+	pub(super) async fn on_listing_output(
+		&mut self,
+		driver: &driver::Guest,
+		agent: &str,
+		line: &str,
+		limits: &PluginLimits,
+	) -> Result<Option<String>, CallError> {
+		self.prepare_driver_call();
+
+		let outcome = timeout(limits.call_duration, driver.call_on_listing_output(&mut self.store, agent, line)).await;
+
+		return settle(outcome, self.store.data(), limits);
+	}
+
 	/// A driver does no I/O (D-0080), so its calls reach no program.
 	fn prepare_driver_call(&mut self) {
 		self.store.data_mut().programs.set_available(false);

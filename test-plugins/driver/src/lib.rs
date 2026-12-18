@@ -25,12 +25,18 @@
 //! A command becomes a line written to the agent. `cancel` also ends the turn
 //! as cancelled. `on-exit` with a code other than 0 ends the turn as the agent
 //! having exited.
+//!
+//! A listing of the models runs with the arguments `--list` and the agent, the
+//! variable `TEST_AGENT` and the input `models`. The agent `bad-variable`
+//! gets a variable whose name holds `=`. A line `models <json>` gives the
+//! JSON as the models, as it is, and any other line gives none.
 
 use bindings::exports::jade::host::agents;
 use bindings::exports::jade::host::driver::Action;
 use bindings::exports::jade::host::driver::Command;
 use bindings::exports::jade::host::driver::Guest;
 use bindings::exports::jade::host::driver::Launch;
+use bindings::exports::jade::host::driver::Listing;
 use bindings::exports::jade::host::driver::SessionStart;
 use bindings::exports::jade::host::driver::Variable;
 use bindings::jade::host::programs;
@@ -160,6 +166,20 @@ impl Guest for Plugin {
 		}
 
 		return vec![end_turn(Some(&StopReason::AgentExited))];
+	}
+
+	fn list_models(agent: String, _settings: Vec<Setting>) -> Listing {
+		let mut environment = vec![variable("TEST_AGENT", &agent)];
+
+		if agent == "bad-variable" {
+			environment.push(variable("A=B", "value"));
+		}
+
+		return Listing { arguments: vec!["--list".to_owned(), agent], environment, input: b"models\n".to_vec() };
+	}
+
+	fn on_listing_output(_agent: String, line: String) -> Option<String> {
+		return line.strip_prefix("models ").map(str::to_owned);
 	}
 }
 

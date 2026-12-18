@@ -5,6 +5,7 @@
 pub use self::agent::AgentDeclaration;
 pub use self::driver::DriverAction;
 pub use self::driver::DriverCommand;
+pub use self::driver::ModelListing;
 pub use self::driver::SessionLaunch;
 pub use self::driver::SessionStart;
 pub use self::error::CallError;
