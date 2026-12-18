@@ -55,6 +55,11 @@ const ENVIRONMENT: [(&str, &str); 1] = [("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1")];
 /// The model that Claude Code starts on without `--model`.
 const DEFAULT_MODEL: &str = "default";
 
+/// The identifier of the `get_settings` request that a session sends at its
+/// start. It stays out of the numbered requests, so that the numbers of the
+/// requests after it do not depend on whether the session asked.
+pub const SETTINGS_REQUEST: &str = "jade-settings";
+
 /// A tool call that has no result yet.
 struct PendingTool {
 	name: String,
@@ -153,7 +158,7 @@ impl Session {
 		}
 
 		if let Some(choice) = model {
-			self.configuration.start_on(&choice.model);
+			self.configuration.start_on(choice);
 
 			if choice.model != DEFAULT_MODEL {
 				arguments.extend(["--model".to_owned(), choice.model.clone()]);
@@ -171,11 +176,14 @@ impl Session {
 
 		self.initialize_request = self.next_request();
 
-		return Launch {
-			arguments,
-			environment,
-			actions: vec![Action::Write(request::initialize(&self.initialize_request))],
-		};
+		let mut actions = vec![Action::Write(request::initialize(&self.initialize_request))];
+
+		// The effort comes from `--effort`, or else from the settings that Claude Code applies.
+		if !self.configuration.knows_effort() {
+			actions.push(Action::Write(request::get_settings(SETTINGS_REQUEST)));
+		}
+
+		return Launch { arguments, environment, actions };
 	}
 
 	/// Translates a line of Claude Code's standard output, without the line

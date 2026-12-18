@@ -2,6 +2,7 @@
 
 use super::Session;
 use crate::action::Action;
+use crate::configuration::EFFORT_OPTION;
 use crate::configuration::MODEL_OPTION;
 use crate::configuration::PERMISSION_MODE_OPTION;
 use crate::request;
@@ -142,8 +143,8 @@ impl Session {
 		return vec![Action::Write(request::allow(request, &input))];
 	}
 
-	/// Asks Claude Code to change the model or the permission mode. The option
-	/// changes when Claude Code accepts the value.
+	/// Asks Claude Code to change the model, the effort or the permission mode.
+	/// The option changes when Claude Code accepts the value.
 	pub(super) fn change_configuration(&mut self, option: &str, value: &ConfigurationOptionValue) -> Vec<Action> {
 		let ConfigurationOptionValue::Select(select) = value else {
 			return Vec::new();
@@ -151,6 +152,7 @@ impl Session {
 
 		let build = match option {
 			MODEL_OPTION => request::set_model,
+			EFFORT_OPTION => request::set_effort,
 			PERMISSION_MODE_OPTION => request::set_permission_mode,
 			_ => return Vec::new(),
 		};

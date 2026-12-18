@@ -3,6 +3,7 @@
 
 use super::PendingPermission;
 use super::PendingQuestions;
+use super::SETTINGS_REQUEST;
 use super::Session;
 use crate::action::Action;
 use crate::frame::ControlRequest;
@@ -60,6 +61,14 @@ impl Session {
 			}
 
 			return self.configuration_options();
+		}
+
+		if response.request_id == SETTINGS_REQUEST {
+			if accepted && self.configuration.read_settings(&response.response) {
+				return self.configuration_options();
+			}
+
+			return Vec::new();
 		}
 
 		let Some((option, value)) = self.pending_changes.remove(&response.request_id) else {

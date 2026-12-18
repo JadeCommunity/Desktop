@@ -4,7 +4,8 @@
 //! third changes the model of a session whose agent ended (T-0061). A fourth
 //! keeps the permission mode of a session across a restart of the host
 //! (T-0067), a fifth asks for a plan of two steps (T-0066), and a sixth keeps
-//! that plan across a restart of the host (T-0068).
+//! that plan across a restart of the host (T-0068). A seventh keeps the effort
+//! of a session across a restart (T-0079).
 //!
 //! The tests are ignored: they need Claude Code installed and signed in, and
 //! they spend the tokens of the person who runs them. Each test serves the
@@ -148,6 +149,14 @@ async fn real_agent_claude_code_reports_a_plan() {
 #[ignore = "runs Claude Code, signed in, with the tokens of the person who runs it"]
 async fn real_agent_claude_code_keeps_its_plan_across_a_restart() {
 	timeout(LIMIT, plan_after_restart())
+		.await
+		.expect("Claude Code answered within the limit");
+}
+
+#[tokio::test]
+#[ignore = "runs Claude Code, signed in, with the tokens of the person who runs it"]
+async fn real_agent_claude_code_keeps_the_effort_of_a_session_across_a_restart() {
+	timeout(LIMIT, effort_after_restart())
 		.await
 		.expect("Claude Code answered within the limit");
 }
@@ -345,7 +354,7 @@ async fn permission_mode_after_restart() {
 	let mut client = Client::connect(&host, "A").await;
 	let session = client.create().await;
 
-	while permission_mode_of(&client.next_update().await).is_none() {}
+	while current_value_of(&client.next_update().await, "permissionMode").is_none() {}
 
 	let change = json!({
 		"session": session.identifier,
@@ -355,7 +364,7 @@ async fn permission_mode_after_restart() {
 
 	client.call("session/set_config_option", change).await;
 
-	while permission_mode_of(&client.next_update().await).as_deref() != Some("acceptEdits") {}
+	while current_value_of(&client.next_update().await, "permissionMode").as_deref() != Some("acceptEdits") {}
 
 	client.prompt(&session, SHORT_PROMPT).await;
 	assert_eq!(client.end_of_turn().await, Some(StopReason::TurnEnded));
@@ -378,7 +387,7 @@ async fn permission_mode_after_restart() {
 
 				break None;
 			}
-			update => shown.extend(permission_mode_of(&update)),
+			update => shown.extend(current_value_of(&update, "permissionMode")),
 		}
 	};
 
@@ -392,8 +401,54 @@ async fn permission_mode_after_restart() {
 	assert_eq!(shown.last().map(String::as_str), Some("acceptEdits"), "the modes after the restart: {shown:?}");
 }
 
-/// The current permission mode, when `update` gives the options.
-fn permission_mode_of(update: &Update) -> Option<String> {
+/// The session shows the effort that Claude Code applies, and the person picks
+/// `low`. Claude Code names its session in a first turn, the host restarts,
+/// and the session that resumes shows `low` again once Claude Code applied it.
+async fn effort_after_restart() {
+	let host = Host::start().await;
+	let mut client = Client::connect(&host, "A").await;
+	let session = client.create().await;
+
+	while current_value_of(&client.next_update().await, "effort").is_none() {}
+
+	let change = json!({
+		"session": session.identifier,
+		"option": "effort",
+		"value": { "type": "select", "value": "low" },
+	});
+
+	client.call("session/set_config_option", change).await;
+
+	while current_value_of(&client.next_update().await, "effort").as_deref() != Some("low") {}
+
+	client.prompt(&session, SHORT_PROMPT).await;
+	assert_eq!(client.end_of_turn().await, Some(StopReason::TurnEnded));
+
+	drop(client);
+	let host = host.restart().await;
+
+	let mut client = Client::connect(&host, "A").await;
+	client.watch(&session).await;
+	client.prompt(&session, SHORT_PROMPT).await;
+
+	let mut shown = Vec::new();
+
+	let stop_reason = loop {
+		match client.next_update().await {
+			Update::SessionTurn(turn) if turn.state == TurnState::Idle => break turn.stop_reason,
+			update => shown.extend(current_value_of(&update, "effort")),
+		}
+	};
+
+	host.stop().await;
+
+	assert_eq!(stop_reason, Some(StopReason::TurnEnded));
+	assert_eq!(shown.last().map(String::as_str), Some("low"), "the efforts after the restart: {shown:?}");
+}
+
+/// The current value of the select option `option`, when `update` gives the
+/// options.
+fn current_value_of(update: &Update, option: &str) -> Option<String> {
 	let Update::SessionConfigurationOptions(options) = update else {
 		return None;
 	};
@@ -401,7 +456,7 @@ fn permission_mode_of(update: &Update) -> Option<String> {
 	return options
 		.configuration_options
 		.iter()
-		.filter(|option| return option.identifier.as_str() == "permissionMode")
+		.filter(|candidate| return candidate.identifier.as_str() == option)
 		.find_map(|option| {
 			return match &option.control {
 				ConfigurationOptionControl::Select(select) => Some(select.current_value.clone()),
