@@ -1,3 +1,4 @@
+use super::Ask;
 use crate::SubscriptionError;
 use jade_protocol::SessionSnapshot;
 
@@ -27,10 +28,17 @@ pub struct SessionReading {
 	pub state: Option<SessionSnapshot>,
 
 	pub status: SessionStatus,
+
+	/// The asks that stopped waiting while the session was followed, in the
+	/// order they did, with their last status: answered, with the client that
+	/// answered, or cancelled. A snapshot leaves them as they are, and
+	/// following the session again starts with none, because the host's
+	/// snapshot holds only the asks that wait.
+	pub closed: Vec<Ask>,
 }
 
 impl SessionReading {
 	pub(super) const fn empty() -> Self {
-		return Self { state: None, status: SessionStatus::Loading };
+		return Self { state: None, status: SessionStatus::Loading, closed: Vec::new() };
 	}
 }

@@ -780,3 +780,18 @@ fn the_plan_and_the_diffs_of_a_recording_are_in_the_state() -> TestResult {
 
 	return Ok(());
 }
+
+#[test]
+fn a_request_that_the_person_allowed_closes_with_the_option() -> TestResult {
+	let (_, reading) = replay(recorded("claude-code-permission-allowed")?);
+
+	let [crate::Ask::Permission(closed)] = reading.closed.as_slice() else {
+		return Err(format!("one closed permission request, not {:?}", reading.closed).into());
+	};
+
+	assert_eq!(closed.title, "Run touch marker.txt");
+	assert_eq!(closed.status, PermissionRequestStatus::Answered);
+	assert_eq!(closed.selected_option.as_ref().map(|option| return option.as_str()), Some("allow"));
+
+	return Ok(());
+}

@@ -26,7 +26,7 @@ fn press(runtime: &mut Runtime<ShellState>, key: &str) {
 }
 
 fn reading(snapshot: SessionSnapshot) -> SessionReading {
-	return SessionReading { state: Some(snapshot), status: SessionStatus::Ready };
+	return SessionReading { state: Some(snapshot), status: SessionStatus::Ready, closed: Vec::new() };
 }
 
 #[test]

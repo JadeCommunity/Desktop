@@ -1,5 +1,6 @@
 //! What each update of a session does to its state (D-0040).
 
+use super::Ask;
 use jade_protocol::ContentBlock;
 use jade_protocol::Diff;
 use jade_protocol::DiffUpdate;
@@ -28,13 +29,14 @@ use jade_protocol::TurnTimes;
 use jade_protocol::Update;
 
 /// Applies one update of a session to its state, and returns whether the
-/// state changed.
+/// state changed. A permission request or a question that stops waiting
+/// leaves the state for `closed`.
 ///
 /// A snapshot is not handled here, because it replaces the state and sets the
 /// sequence number, which the keeper owns. An update of a kind that this
 /// version does not know, or one that is not about a session, changes
 /// nothing.
-pub fn apply(state: &mut SessionSnapshot, update: Update) -> bool {
+pub fn apply(state: &mut SessionSnapshot, closed: &mut Vec<Ask>, update: Update) -> bool {
 	return match update {
 		Update::SessionDetails(details) => apply_details(&mut state.details, details),
 		Update::SessionMessage(message) => upsert_message(&mut state.transcript, message),
@@ -54,8 +56,10 @@ pub fn apply(state: &mut SessionSnapshot, update: Update) -> bool {
 
 			replace(&mut state.turn, Turn { state: turn.state, stop_reason: turn.stop_reason }) | times_changed
 		}
-		Update::SessionPermissionRequest(request) => apply_permission_request(&mut state.permission_requests, request),
-		Update::SessionQuestion(question) => apply_question(&mut state.questions, question),
+		Update::SessionPermissionRequest(request) => {
+			apply_permission_request(&mut state.permission_requests, closed, request)
+		}
+		Update::SessionQuestion(question) => apply_question(&mut state.questions, closed, question),
 		Update::SessionSnapshot(_)
 		| Update::IndexSession(_)
 		| Update::IndexSessionRemoved(_)
@@ -251,9 +255,15 @@ fn upsert_turn_times(list: &mut Vec<TurnTimes>, times: TurnTimes) -> bool {
 }
 
 /// A request that waits for an answer stays in the list. One that was
-/// answered or cancelled leaves it, because the state holds only the
-/// requests that wait (D-0040).
-fn apply_permission_request(requests: &mut Vec<PermissionRequest>, update: PermissionRequestUpdate) -> bool {
+/// answered or cancelled leaves it for `closed`, because the state holds only
+/// the requests that wait (D-0040). A request that closes without having
+/// waited in the list is one the snapshot already left out, and changes
+/// nothing.
+fn apply_permission_request(
+	requests: &mut Vec<PermissionRequest>,
+	closed: &mut Vec<Ask>,
+	update: PermissionRequestUpdate,
+) -> bool {
 	let request = PermissionRequest {
 		identifier: update.request,
 		tool_call: update.tool_call,
@@ -270,6 +280,7 @@ fn apply_permission_request(requests: &mut Vec<PermissionRequest>, update: Permi
 	return match (position, finished) {
 		(Some(position), true) => {
 			requests.remove(position);
+			closed.push(Ask::Permission(request));
 
 			true
 		}
@@ -284,7 +295,7 @@ fn apply_permission_request(requests: &mut Vec<PermissionRequest>, update: Permi
 }
 
 /// Like [`apply_permission_request`], for the questions of the agent.
-fn apply_question(questions: &mut Vec<Question>, update: QuestionUpdate) -> bool {
+fn apply_question(questions: &mut Vec<Question>, closed: &mut Vec<Ask>, update: QuestionUpdate) -> bool {
 	let question = Question {
 		identifier: update.question,
 		title: update.title,
@@ -301,6 +312,7 @@ fn apply_question(questions: &mut Vec<Question>, update: QuestionUpdate) -> bool
 	return match (position, finished) {
 		(Some(position), true) => {
 			questions.remove(position);
+			closed.push(Ask::Question(question));
 
 			true
 		}

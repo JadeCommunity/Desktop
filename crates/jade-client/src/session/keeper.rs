@@ -84,7 +84,8 @@ impl SessionKeeper {
 			Phase::Live { sequence: current } => {
 				*current = sequence;
 
-				let changed = reading.state.as_mut().is_some_and(|state| return apply(state, update));
+				let SessionReading { state, closed, .. } = reading;
+				let changed = state.as_mut().is_some_and(|state| return apply(state, closed, update));
 
 				Outcome { changed, gap: false }
 			}
