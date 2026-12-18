@@ -1,3 +1,4 @@
+use jade_client::Ask;
 use jade_client::AskKey;
 use jade_protocol::ChoiceAnswer;
 use jade_protocol::ChoiceInput;
@@ -21,8 +22,11 @@ use rune::text;
 
 use crate::components::Button;
 use crate::components::Checkbox;
+use crate::components::IconButton;
 use crate::components::PromptField;
 use crate::icons::generated::REICON_ALERT_CIRCLE_FILLED;
+use crate::icons::generated::REICON_CHECK_CIRCLE;
+use crate::icons::generated::REICON_X;
 use crate::shell::Answer;
 use crate::shell::AnswerDelivery;
 use crate::shell::AskForm;
@@ -34,9 +38,11 @@ const TEXT_PLACEHOLDER: &str = "Your answer";
 
 /// What the agent of the open session asks the person, between the plan and the composer, where the person acts: a
 /// card for each permission request that waits, then one for each question, in the order the agent asked (D-0028,
-/// D-0080). Nothing when nothing waits.
+/// D-0080), then a note for each ask that another client answered. Nothing when nothing waits or needs a note.
 pub fn asks(state: &ShellState, snapshot: &SessionSnapshot, theme: &Theme) -> Option<El> {
-	if snapshot.permission_requests.is_empty() && snapshot.questions.is_empty() {
+	let notes = state.answered_elsewhere();
+
+	if snapshot.permission_requests.is_empty() && snapshot.questions.is_empty() && notes.is_empty() {
 		return None;
 	}
 
@@ -56,8 +62,123 @@ pub fn asks(state: &ShellState, snapshot: &SessionSnapshot, theme: &Theme) -> Op
 			.w_full()
 			.gap(theme.spacing.small)
 			.children(requests)
-			.children(questions),
+			.children(questions)
+			.children(notes.into_iter().map(|ask| return note(ask, theme))),
 	);
+}
+
+/// A note that another client answered an ask: what the agent asked, who answered and how, and a button that hides
+/// the note.
+fn note(ask: &Ask, theme: &Theme) -> El {
+	let colors = &theme.colors;
+	let prefix = key_prefix(&ask.key());
+	let title = match ask {
+		Ask::Permission(request) => request.title.as_str(),
+		Ask::Question(question) => question.title.as_str(),
+	};
+
+	let dismissed = ask.key();
+	let dismiss = IconButton::new(&REICON_X, "Dismiss")
+		.on_press(move |state: &mut ShellState, _: &mut Tx| state.dismiss_note(dismissed.clone()))
+		.build()
+		.key([prefix.as_str(), "/dismiss"].concat());
+
+	let words = col()
+		.grow(1.0)
+		.shrink()
+		.child(text(title).truncate().font(theme.typography.body).color(colors.text_secondary))
+		.child(
+			text(answer_words(ask))
+				.key([prefix.as_str(), "/answered-by"].concat())
+				.truncate()
+				.font(theme.typography.caption)
+				.color(colors.text_tertiary),
+		);
+
+	return row()
+		.key([prefix.as_str(), "/answered"].concat())
+		.role("status")
+		.w_full()
+		.pl(theme.spacing.medium)
+		.pr(theme.spacing.small)
+		.py(theme.spacing.small)
+		.gap(theme.spacing.small)
+		.items_center()
+		.radius(theme.radii.large)
+		.border(theme.sizes.divider, colors.border_subtle)
+		.child(
+			icon(&REICON_CHECK_CIRCLE, theme.sizes.row_icon)
+				.color(colors.text_tertiary)
+				.a11y_hidden(),
+		)
+		.child(words)
+		.child(dismiss);
+}
+
+/// Who answered an ask, and with what: the option of a request, the options, yes or no, or the text of a question.
+fn answer_words(ask: &Ask) -> String {
+	let who = ask
+		.answered_by()
+		.and_then(|answerer| return answerer.name.as_deref())
+		.unwrap_or("Another client");
+
+	if let Ask::Question(question) = ask
+		&& matches!(question.answer, Some(QuestionAnswer::Dismissed(_)))
+	{
+		return [who, " skipped it"].concat();
+	}
+
+	let answer = match ask {
+		Ask::Permission(request) => request.selected_option.as_ref().and_then(|selected| {
+			return request
+				.options
+				.iter()
+				.find(|option| return option.identifier == *selected)
+				.map(|option| return option.name.clone());
+		}),
+		Ask::Question(question) => question
+			.answer
+			.as_ref()
+			.and_then(|answer| return question_answer_words(question, answer)),
+	};
+
+	let Some(answer) = answer else {
+		return [who, " answered"].concat();
+	};
+
+	return [who, " answered: ", answer.as_str()].concat();
+}
+
+/// The words of the answer to a question.
+fn question_answer_words(question: &Question, answer: &QuestionAnswer) -> Option<String> {
+	return match answer {
+		QuestionAnswer::Choice(choice) => {
+			let QuestionInput::Choice(input) = &question.input else {
+				return None;
+			};
+
+			let labels: Vec<&str> = input
+				.options
+				.iter()
+				.filter(|option| return choice.options.contains(&option.identifier))
+				.map(|option| return option.label.as_str())
+				.collect();
+
+			Some(labels.join(", "))
+		}
+		QuestionAnswer::Confirmation(confirmation) if confirmation.confirmed => Some("Yes".to_owned()),
+		QuestionAnswer::Confirmation(_) => Some("No".to_owned()),
+		QuestionAnswer::Text(text) => Some(text.text.split_whitespace().collect::<Vec<_>>().join(" ")),
+		QuestionAnswer::Dismissed(_) | QuestionAnswer::Unknown(_) => None,
+	};
+}
+
+/// The prefix of the keys of an ask in the view.
+fn key_prefix(key: &AskKey) -> String {
+	return match key {
+		AskKey::Permission(request) => ["permission/", request.as_str()].concat(),
+		AskKey::Question(question) => ["question/", question.as_str()].concat(),
+	};
 }
 
 /// A permission request: what the agent wants to do, and a button for each option it offers, in its order. The first
@@ -66,7 +187,7 @@ fn permission_card(state: &ShellState, request: &PermissionRequest, theme: &Them
 	let key = AskKey::Permission(request.identifier.clone());
 	let delivery = state.asks.get(&key).map(|form| return &form.delivery);
 	let can_send = delivery.is_none_or(AnswerDelivery::can_send);
-	let prefix = ["permission/", request.identifier.as_str()].concat();
+	let prefix = key_prefix(&key);
 
 	let primary = request.options.iter().position(|option| {
 		return matches!(option.kind, PermissionOptionKind::AllowOnce | PermissionOptionKind::AllowAlways);
@@ -92,10 +213,11 @@ fn permission_card(state: &ShellState, request: &PermissionRequest, theme: &Them
 /// A question of the agent: what it asks, the way to answer that its input calls for, and Skip, which tells the agent
 /// that the person dismissed it.
 fn question_card(state: &ShellState, question: &Question, theme: &Theme) -> El {
-	let form = state.asks.get(&AskKey::Question(question.identifier.clone()));
+	let key = AskKey::Question(question.identifier.clone());
+	let form = state.asks.get(&key);
 	let delivery = form.map(|form| return &form.delivery);
 	let can_send = delivery.is_none_or(AnswerDelivery::can_send);
-	let prefix = ["question/", question.identifier.as_str()].concat();
+	let prefix = key_prefix(&key);
 	let part = |name: &str| return [prefix.as_str(), "/", name].concat();
 	let colors = &theme.colors;
 

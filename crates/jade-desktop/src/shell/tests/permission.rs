@@ -1,14 +1,18 @@
 //! The permission requests and the questions of the open session, without a host: the scenarios "Answer" and
-//! "Question" up to the intent that leaves the window. The intents are read from the outbox.
+//! "Question" up to the intent that leaves the window, and "Answered elsewhere" from what the client says. The intents
+//! are read from the outbox.
 
+use jade_client::Ask;
 use jade_client::AskKey;
 use jade_client::SessionReading;
 use jade_client::SessionStatus;
+use jade_protocol::Answerer;
 use jade_protocol::ChoiceAnswer;
 use jade_protocol::ConfirmationAnswer;
 use jade_protocol::DismissedAnswer;
 use jade_protocol::PermissionOptionIdentifier;
 use jade_protocol::PermissionRequestIdentifier;
+use jade_protocol::PermissionRequestStatus;
 use jade_protocol::QuestionAnswer;
 use jade_protocol::QuestionIdentifier;
 use jade_protocol::QuestionOptionIdentifier;
@@ -24,6 +28,7 @@ use super::bottom;
 use super::rect;
 use super::runtime_with;
 use super::tree;
+use crate::host::CLIENT_NAME;
 use crate::shell::Answer;
 use crate::shell::Intent;
 use crate::shell::Outbox;
@@ -301,4 +306,115 @@ fn question_skip_tells_the_agent_that_the_person_dismissed_it() {
 
 		assert_eq!(sent(&mut intents), [answered_with(&runtime, QuestionAnswer::Dismissed(DismissedAnswer {}))]);
 	}
+}
+
+/// The recorded request as it closed: allowed by the client named `name`, or cancelled with no name.
+fn closed_request(name: Option<&str>) -> Ask {
+	let mut request = fixtures::permission_request().permission_requests.remove(0);
+
+	request.status = PermissionRequestStatus::Cancelled;
+
+	if let Some(name) = name {
+		request.status = PermissionRequestStatus::Answered;
+		request.selected_option = Some(PermissionOptionIdentifier::new("allow"));
+		request.answered_by = Some(Answerer { name: Some(name.to_owned()) });
+	}
+
+	return Ask::Permission(request);
+}
+
+/// The client says that the request of the open session closed as `closed`.
+fn close(runtime: &mut Runtime<ShellState>, closed: Ask) {
+	let identifier = session(runtime);
+	let mut state = fixtures::permission_request();
+
+	state.permission_requests.clear();
+
+	runtime.update(move |shell, _| {
+		shell.show_reading(
+			&identifier,
+			SessionReading { state: Some(state), status: SessionStatus::Ready, closed: vec![closed] },
+		);
+	});
+
+	runtime.frame(0.0);
+}
+
+fn refuse(runtime: &mut Runtime<ShellState>, words: &str) {
+	let identifier = session(runtime);
+	let ask = AskKey::Permission(PermissionRequestIdentifier::new(REQUEST));
+	let refusal = Refusal::new(words);
+
+	runtime.update(move |state, _| state.receive(Reply::Answered { session: identifier, ask, result: Err(refusal) }));
+	runtime.frame(0.0);
+}
+
+#[test]
+fn answered_elsewhere_closes_the_request_and_says_who_answered() {
+	let (runtime, _) = window(fixtures::answered_elsewhere());
+
+	assert!(runtime.find(&key("")).is_none(), "the card of a request that another client answered still shows");
+	assert!(tree(&runtime).contains("Phone answered: Allow"));
+}
+
+#[test]
+fn answered_elsewhere_note_goes_when_the_person_dismisses_it() {
+	let (mut runtime, _) = window(fixtures::answered_elsewhere());
+
+	click(&mut runtime, &key("/dismiss"));
+
+	assert!(runtime.find(&key("/answered")).is_none());
+}
+
+#[test]
+fn answered_elsewhere_after_the_host_refused_the_answer_of_this_window_says_who_answered() {
+	let (mut runtime, _) = window(fixtures::claude_code_permission_request());
+
+	click(&mut runtime, &key("/reject"));
+	refuse(&mut runtime, "Someone answered this first");
+	close(&mut runtime, closed_request(Some("Phone")));
+
+	assert!(tree(&runtime).contains("Phone answered: Allow"));
+}
+
+#[test]
+fn answered_here_closes_the_request_without_a_note() {
+	let (mut runtime, _) = window(fixtures::claude_code_permission_request());
+
+	click(&mut runtime, &key("/allow"));
+	close(&mut runtime, closed_request(Some(CLIENT_NAME)));
+
+	assert!(runtime.find(&key("")).is_none());
+	assert!(runtime.find(&key("/answered")).is_none(), "the answer of this window has a note before the host replied");
+
+	let identifier = session(&runtime);
+	let ask = AskKey::Permission(PermissionRequestIdentifier::new(REQUEST));
+
+	runtime.update(move |state, _| state.receive(Reply::Answered { session: identifier, ask, result: Ok(()) }));
+	runtime.frame(0.0);
+
+	assert!(runtime.find(&key("/answered")).is_none(), "the answer of this window has a note");
+}
+
+#[test]
+fn cancelled_request_closes_without_a_note() {
+	let (mut runtime, _) = window(fixtures::claude_code_permission_request());
+
+	close(&mut runtime, closed_request(None));
+
+	assert!(runtime.find(&key("")).is_none());
+	assert!(runtime.find(&key("/answered")).is_none());
+}
+
+#[test]
+fn answered_elsewhere_names_a_client_without_a_name_as_another_client() {
+	let (mut runtime, _) = window(fixtures::claude_code_permission_request());
+	let Ask::Permission(mut request) = closed_request(Some("Phone")) else {
+		panic!("the closed request is a permission request");
+	};
+
+	request.answered_by = Some(Answerer { name: None });
+	close(&mut runtime, Ask::Permission(request));
+
+	assert!(tree(&runtime).contains("Another client answered: Allow"));
 }
