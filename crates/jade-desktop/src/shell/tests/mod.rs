@@ -19,6 +19,7 @@ use super::fixtures;
 use super::session_title;
 use crate::theme::Theme;
 
+mod accessibility;
 mod composer;
 mod new_session;
 mod options;
