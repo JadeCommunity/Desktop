@@ -38,6 +38,7 @@ fn permission(status: PermissionRequestStatus) -> Update {
 		options: Vec::new(),
 		status,
 		selected_option: None,
+		answered_by: None,
 	});
 }
 

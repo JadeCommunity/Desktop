@@ -306,8 +306,11 @@ impl Client {
 
 		let mut client = Self { reader, writer, next_identifier: 1, pending: VecDeque::new() };
 
-		let parameters =
-			InitializeParameters { versions: SUPPORTED_VERSIONS, capabilities: Capabilities { streams: false } };
+		let parameters = InitializeParameters {
+			versions: SUPPORTED_VERSIONS,
+			capabilities: Capabilities { streams: false },
+			client: None,
+		};
 
 		client
 			.call(INITIALIZE_METHOD, &parameters)

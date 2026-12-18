@@ -190,7 +190,8 @@ async fn status_is_a_method_of_the_socket() -> TestResult {
 	let stream = timeout(PATIENCE, UnixStream::connect(UnixSocketListener::path_in(&state))).await??;
 	let (mut reader, mut writer) = stream.into_split();
 
-	let initialize = InitializeParameters { versions: SUPPORTED_VERSIONS, capabilities: Capabilities::default() };
+	let initialize =
+		InitializeParameters { versions: SUPPORTED_VERSIONS, capabilities: Capabilities::default(), client: None };
 	let requests = [
 		Request::new(RequestIdentifier::Number(1), INITIALIZE_METHOD, Some(serde_json::to_value(initialize)?)),
 		Request::new(RequestIdentifier::Number(2), "host/status", Some(serde_json::json!({}))),

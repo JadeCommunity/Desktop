@@ -122,6 +122,7 @@ impl Session {
 			],
 			status: PermissionRequestStatus::Pending,
 			selected_option: None,
+			answered_by: None,
 		}));
 
 		self.permissions
@@ -157,6 +158,7 @@ impl Session {
 				}),
 				status: QuestionStatus::Pending,
 				answer: None,
+				answered_by: None,
 			}));
 
 			texts.push(text);

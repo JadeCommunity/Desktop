@@ -94,7 +94,8 @@ async fn fetch(state_directory: &Path, socket: &Path) -> Result<HostStatusResult
 	let (reader, writer) = stream.into_split();
 	let mut connection = Connection { reader, writer, next_identifier: 1 };
 
-	let initialize = InitializeParameters { versions: SUPPORTED_VERSIONS, capabilities: Capabilities::default() };
+	let initialize =
+		InitializeParameters { versions: SUPPORTED_VERSIONS, capabilities: Capabilities::default(), client: None };
 	let _: InitializeResult = connection.call(INITIALIZE_METHOD, &initialize).await?;
 
 	return connection.call(HostStatus::NAME, &Empty {}).await;

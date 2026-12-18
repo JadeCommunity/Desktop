@@ -213,6 +213,7 @@ fn permission_request() -> PermissionRequest {
 		],
 		status: PermissionRequestStatus::Pending,
 		selected_option: None,
+		answered_by: None,
 	};
 }
 
@@ -224,6 +225,7 @@ fn question() -> Question {
 		input: QuestionInput::Text(TextInput { multiline: false, placeholder: None, initial_text: None }),
 		status: QuestionStatus::Pending,
 		answer: None,
+		answered_by: None,
 	};
 }
 

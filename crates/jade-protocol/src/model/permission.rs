@@ -1,3 +1,4 @@
+use crate::Answerer;
 use crate::PermissionOptionIdentifier;
 use crate::PermissionRequestIdentifier;
 use crate::SessionIdentifier;
@@ -72,6 +73,10 @@ pub struct PermissionRequest {
 	/// The option that was chosen, once the request is answered.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub selected_option: Option<PermissionOptionIdentifier>,
+
+	/// The client that answered, once the request is answered (D-0097).
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub answered_by: Option<Answerer>,
 }
 
 /// The update of kind `session/permissionRequest`: adds a permission request,
@@ -93,4 +98,7 @@ pub struct PermissionRequestUpdate {
 
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub selected_option: Option<PermissionOptionIdentifier>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub answered_by: Option<Answerer>,
 }

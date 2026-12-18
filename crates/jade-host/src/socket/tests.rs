@@ -185,7 +185,7 @@ impl Client {
 	}
 
 	async fn initialize(&mut self, versions: VersionRange) -> Result<Response, Box<dyn Error>> {
-		let parameters = InitializeParameters { versions, capabilities: Capabilities { streams: true } };
+		let parameters = InitializeParameters { versions, capabilities: Capabilities { streams: true }, client: None };
 
 		return self
 			.call(INITIALIZE_METHOD, Some(serde_json::to_value(parameters)?), None)

@@ -76,6 +76,7 @@ impl Session {
 			input,
 			status: QuestionStatus::Pending,
 			answer: None,
+			answered_by: None,
 		};
 
 		self.dialogs.insert(request.id, dialog);

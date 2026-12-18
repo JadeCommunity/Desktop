@@ -1,3 +1,4 @@
+use crate::Answerer;
 use crate::QuestionIdentifier;
 use crate::QuestionOptionIdentifier;
 use crate::SessionIdentifier;
@@ -143,6 +144,10 @@ pub struct Question {
 	/// The answer, once the question is answered.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub answer: Option<QuestionAnswer>,
+
+	/// The client that answered, once the question is answered (D-0097).
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub answered_by: Option<Answerer>,
 }
 
 /// The update of kind `session/question`: adds a question, or replaces the one
@@ -165,4 +170,7 @@ pub struct QuestionUpdate {
 
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub answer: Option<QuestionAnswer>,
+
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub answered_by: Option<Answerer>,
 }

@@ -407,6 +407,7 @@ fn permission_update(session: &SessionIdentifier, request: &PermissionRequest) -
 		options: request.options.clone(),
 		status: request.status.clone(),
 		selected_option: request.selected_option.clone(),
+		answered_by: request.answered_by.clone(),
 	});
 }
 
@@ -419,6 +420,7 @@ fn question_update(session: &SessionIdentifier, question: &Question) -> Update {
 		input: question.input.clone(),
 		status: question.status.clone(),
 		answer: question.answer.clone(),
+		answered_by: question.answered_by.clone(),
 	});
 }
 

@@ -112,7 +112,8 @@ async fn initialize(
 	writer: &mut OwnedWriteHalf,
 	configuration: &ClientConfiguration,
 ) -> Result<InitializeResult, Refusal> {
-	let parameters = InitializeParameters { versions: configuration.versions, capabilities: Capabilities::default() };
+	let parameters =
+		InitializeParameters { versions: configuration.versions, capabilities: Capabilities::default(), client: None };
 	let request = Request::new(
 		RequestIdentifier::Number(INITIALIZE_IDENTIFIER),
 		INITIALIZE_METHOD,

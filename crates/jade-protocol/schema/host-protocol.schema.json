@@ -186,6 +186,19 @@
 			],
 			"type": "object"
 		},
+		"Answerer": {
+			"description": "The client that answered a permission request or a question. The host\nstamps it on the answer with the name that the client gave in\n`initialize` (D-0097).",
+			"properties": {
+				"name": {
+					"description": "The name of the client, when it gave one. Nothing checks it in M-0001\n(D-0048).",
+					"type": [
+						"string",
+						"null"
+					]
+				}
+			},
+			"type": "object"
+		},
 		"BooleanControl": {
 			"description": "An option that is on or off.",
 			"properties": {
@@ -253,6 +266,19 @@
 			"required": [
 				"options",
 				"multiple"
+			],
+			"type": "object"
+		},
+		"ClientInformation": {
+			"description": "Who a client says it is (D-0097).",
+			"properties": {
+				"name": {
+					"description": "A name for people, such as the name of the device or of the\napplication. The host stamps the client's answers to permission\nrequests and questions with it. Nothing checks it in M-0001 (D-0048).",
+					"type": "string"
+				}
+			},
+			"required": [
+				"name"
 			],
 			"type": "object"
 		},
@@ -876,6 +902,17 @@
 				"capabilities": {
 					"$ref": "#/$defs/Capabilities"
 				},
+				"client": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/ClientInformation"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "Who the client is. A client that leaves it out answers with no name."
+				},
 				"versions": {
 					"$ref": "#/$defs/VersionRange",
 					"description": "The versions the client supports."
@@ -1226,6 +1263,17 @@
 		"PermissionRequest": {
 			"description": "An agent's request for the person's permission, such as to run a command\n(D-0028). A plugin never answers one itself (D-0034).",
 			"properties": {
+				"answeredBy": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Answerer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "The client that answered, once the request is answered (D-0097)."
+				},
 				"identifier": {
 					"$ref": "#/$defs/PermissionRequestIdentifier"
 				},
@@ -1345,6 +1393,16 @@
 		"PermissionRequestUpdate": {
 			"description": "The update of kind `session/permissionRequest`: adds a permission request,\nor replaces the one with the same identifier whole, as when it is answered.",
 			"properties": {
+				"answeredBy": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Answerer"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
 				"options": {
 					"items": {
 						"$ref": "#/$defs/PermissionOption"
@@ -1807,6 +1865,17 @@
 					],
 					"description": "The answer, once the question is answered."
 				},
+				"answeredBy": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Answerer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"description": "The client that answered, once the question is answered (D-0097)."
+				},
 				"detail": {
 					"description": "More about the question, when the agent gives it.",
 					"type": [
@@ -2197,6 +2266,16 @@
 					"anyOf": [
 						{
 							"$ref": "#/$defs/QuestionAnswer"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"answeredBy": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Answerer"
 						},
 						{
 							"type": "null"
