@@ -100,10 +100,10 @@ fn a_database_of_a_newer_host_is_refused() {
 	let path = directory.path().join("sessions.sqlite");
 
 	let connection = rusqlite::Connection::open(&path).expect("the file opens");
-	connection.pragma_update(None, "user_version", 3).expect("the version is set");
+	connection.pragma_update(None, "user_version", 4).expect("the version is set");
 	drop(connection);
 
 	let error = SessionStore::open(&path).err().expect("the store refuses the file");
 
-	assert!(error.to_string().contains("version 3"), "{error}");
+	assert!(error.to_string().contains("version 4"), "{error}");
 }

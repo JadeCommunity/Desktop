@@ -1,10 +1,14 @@
+use crate::agent::ProjectFolders;
 use crate::agent::SessionOptions;
 use crate::agent::Sessions;
 use crate::agent::add_session_methods;
 use crate::plugin::PluginHost;
 use crate::plugin::PluginLimits;
+use crate::project::Projects;
+use crate::project::add_project_methods;
 use crate::session_store::DATABASE_FILE_NAME;
 use crate::session_store::SessionStore;
+use crate::session_store::StoredProject;
 use crate::socket::Router;
 use crate::socket::Server;
 use crate::socket::UnixSocketListener;
@@ -34,13 +38,13 @@ use jade_protocol::SubscribeParameters;
 use jade_protocol::SubscribeResult;
 use jade_protocol::SubscriptionUpdate;
 use jade_protocol::TextContent;
+use jade_protocol::Timestamp;
 use jade_protocol::Update;
 use jade_protocol::read_frame;
 use jade_protocol::write_frame;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use serde_json::json;
-use std::collections::BTreeMap;
 use std::collections::VecDeque;
 use std::fs;
 use std::path::Path;
@@ -161,25 +165,47 @@ const PROJECTS: [&str; 2] = ["first", "second"];
 /// Loads the plugins of `root`, opens its state directory and session store,
 /// and serves the sessions on its socket.
 fn serve(root: &Path, options: SessionOptions) -> (Sessions, PathBuf, JoinHandle<()>) {
-	let projects: BTreeMap<ProjectIdentifier, PathBuf> = PROJECTS
-		.iter()
-		.map(|project| return (ProjectIdentifier::new(*project), root.join(project)))
-		.collect();
-
 	let plugins =
 		PluginHost::load(&root.join("plugins"), PluginLimits::default(), environment()).expect("the plugin host loads");
 
 	assert!(plugins.failures().is_empty(), "{:?}", plugins.failures());
 
 	let state = StateDirectory::open(root.join("s")).expect("the state directory");
-	let store = SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME)).expect("the store");
+	let store =
+		Arc::new(SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME)).expect("the store"));
 
-	let sessions = Sessions::new(Arc::new(plugins), Arc::new(environment()), Arc::new(projects), options, store)
-		.expect("the sessions load");
+	// The projects are named after their folders, and the host that restarts
+	// finds them in the database.
+	for project in PROJECTS {
+		let identifier = ProjectIdentifier::new(project);
+
+		if store.project(&identifier).expect("the store reads").is_none() {
+			store
+				.insert_project(&StoredProject {
+					identifier,
+					name: project.to_owned(),
+					folder: root.join(project),
+					created_at: Timestamp(1),
+				})
+				.expect("the project is added");
+		}
+	}
+
+	let projects = Projects::new(Arc::clone(&store));
+
+	let sessions = Sessions::new(
+		Arc::new(plugins),
+		Arc::new(environment()),
+		Arc::clone(&projects) as Arc<dyn ProjectFolders>,
+		options,
+		store,
+	)
+	.expect("the sessions load");
 
 	let listener = UnixSocketListener::bind_in(&state).expect("the socket");
 	let socket = listener.path().to_path_buf();
-	let server = Server::new(add_session_methods(Router::new(), &sessions));
+	let router = add_session_methods(Router::new(), &sessions);
+	let server = Server::new(add_project_methods(router, &projects, &sessions));
 
 	let server = tokio::spawn(async move {
 		let _ = server.serve(listener).await;

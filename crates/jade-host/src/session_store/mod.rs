@@ -13,6 +13,9 @@
 //! reaches back to its number (D-0083). Streamed chunks stay in the log, and
 //! the cache merges them into their message.
 //!
+//! The projects of the profile (D-0045) are in the same database, with
+//! methods of [`SessionStore`] in `projects`.
+//!
 //! [`SessionIndex`] serves the topic `index`. [`SessionCache`] keeps one
 //! session, under the lock of its owner. [`SessionStore`] is the database.
 
@@ -22,6 +25,7 @@ pub use self::database::SessionStore;
 pub(crate) use self::database::StoredSession;
 pub use self::error::StoreError;
 pub(crate) use self::index::SessionIndex;
+pub use self::projects::StoredProject;
 
 mod cache;
 mod database;
@@ -29,6 +33,7 @@ mod error;
 mod index;
 mod lines;
 mod model;
+mod projects;
 
 #[cfg(test)]
 mod tests;

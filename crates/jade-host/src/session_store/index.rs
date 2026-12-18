@@ -4,7 +4,9 @@ use crate::socket::Snapshot;
 use crate::socket::Topic;
 use jade_protocol::IndexSnapshot;
 use jade_protocol::Session;
+use jade_protocol::SessionIdentifier;
 use jade_protocol::SessionListResult;
+use jade_protocol::SessionRemoved;
 use jade_protocol::Update;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -63,6 +65,22 @@ impl SessionIndex {
 		}
 
 		self.topic.publish(encode(&Update::IndexSession(session.clone())));
+		drop(sessions);
+	}
+
+	/// Removes a session and tells the subscribers. A session that the index
+	/// does not have changes nothing.
+	pub fn remove(&self, session: &SessionIdentifier) {
+		let mut sessions = self.lock();
+		let before = sessions.len();
+
+		sessions.retain(|known| return known.identifier != *session);
+
+		if sessions.len() < before {
+			self.topic
+				.publish(encode(&Update::IndexSessionRemoved(SessionRemoved { session: session.clone() })));
+		}
+
 		drop(sessions);
 	}
 

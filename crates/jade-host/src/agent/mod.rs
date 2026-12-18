@@ -9,16 +9,15 @@
 //! two calls at once (D-0055).
 //!
 //! [`Sessions`] keeps the sessions of the host, with the session store
-//! (T-0011), and [`add_session_methods`] serves them on the socket. Projects
-//! come with T-0024.
+//! (T-0011), and [`add_session_methods`] serves them on the socket. The
+//! projects they belong to are in [`crate::project`] (T-0024).
 
 pub use self::methods::add_session_methods;
 pub use self::options::SessionOptions;
-pub use self::projects::NoProjects;
 pub use self::projects::ProjectFolders;
 pub use self::sessions::Sessions;
 
-mod identifier;
+pub(crate) mod identifier;
 mod methods;
 mod options;
 mod output;
