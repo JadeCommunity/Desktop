@@ -9,6 +9,8 @@
 //! - `{"print": <text>}` writes the text and a line feed to the standard
 //!   output, as it is;
 //! - `{"standardError": <text>}` writes it to the standard error;
+//! - `"echo"` writes the line it read as the text of the reply,
+//!   `{"type":"text","text":<line>}`;
 //! - `{"sleep": <milliseconds>}` waits;
 //! - `{"exit": <code>}` ends the agent;
 //! - `{"processFile": <path>}` writes the agent's process identifier to the file;
@@ -37,6 +39,7 @@ use std::time::Duration;
 #[serde(rename_all = "camelCase")]
 enum Step {
 	Print(String),
+	Echo,
 	StandardError(String),
 	Sleep(u64),
 	Exit(i32),
@@ -68,7 +71,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 	let script: BTreeMap<String, Vec<Step>> = serde_json::from_str(&fs::read_to_string(script_path)?)?;
 
 	for line in io::stdin().lock().lines() {
-		let Ok(input) = serde_json::from_str::<Input>(&line?) else {
+		let line = line?;
+
+		let Ok(input) = serde_json::from_str::<Input>(&line) else {
 			continue;
 		};
 
@@ -79,16 +84,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 		}
 
 		for step in script.get(&input.kind).into_iter().flatten() {
-			take(step)?;
+			take(step, &line)?;
 		}
 	}
 
 	return Ok(());
 }
 
-fn take(step: &Step) -> Result<(), Box<dyn std::error::Error>> {
+/// Takes `step` for the line `input` that the agent read.
+fn take(step: &Step, input: &str) -> Result<(), Box<dyn std::error::Error>> {
 	match step {
 		Step::Print(text) => print(text)?,
+		Step::Echo => print(&json!({ "type": "text", "text": input }).to_string())?,
 		Step::StandardError(text) => {
 			let mut standard_error = io::stderr().lock();
 			writeln!(standard_error, "{text}")?;
