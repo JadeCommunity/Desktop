@@ -1,3 +1,6 @@
+# Times of a Linux run on a pull request, from run 50224135593 (before) to be completed after the first sccache runs:
+#   before: Setup Devenv 163 s, Cache Cargo 79 s, lint 66 s, tests 138 s, 7 m 44 s in all.
+#   after: see the pull request of T-0059.
 name: CI
 run-name: CI (${{ github.event.pull_request.title || github.event.head_commit.message || format('Manual run by {0}', github.actor) }})
 
@@ -8,8 +11,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # A run on main is the only macOS check of a merged commit, so a later merge must not cancel it.
+  # A run on main is the only macOS check of a merged commit, so its group holds the commit and no later merge
+  # cancels or replaces it. A pull request has one group per branch, and a push cancels the run it replaces.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -32,15 +36,15 @@ jobs:
       - name: Setup Devenv
         uses: JadeCommunity/Actions/setup-devenv@v1
 
-      - name: Cache Cargo
-        uses: actions/cache@v4
+      # sccache, the rustc wrapper of .cargo/config.toml, reads these to store compiled crates in the GitHub Actions cache.
+      - name: Configure Sccache
+        uses: actions/github-script@v7
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-
+          script: |
+            core.exportVariable('SCCACHE_GHA_ENABLED', 'true');
+            core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
+            core.exportVariable('ACTIONS_RESULTS_URL', process.env.ACTIONS_RESULTS_URL || '');
+            core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
 
       - name: Check Format
         run: devenv tasks run desktop:format
@@ -54,3 +58,7 @@ jobs:
 
       - name: Run Tests
         run: devenv tasks run desktop:test
+
+      - name: Show Sccache Statistics
+        if: always()
+        run: devenv shell -- sccache --show-stats
