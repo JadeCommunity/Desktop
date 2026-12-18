@@ -6,5 +6,5 @@ mod closing;
 mod reconnect;
 mod request;
 mod restart;
-mod support;
+pub mod support;
 mod version;
