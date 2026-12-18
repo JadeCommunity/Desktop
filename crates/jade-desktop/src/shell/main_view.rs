@@ -106,8 +106,24 @@ pub struct OpenSession {
 	/// Whether the person unfolded the plan.
 	pub plan_unfolded: bool,
 
-	/// The configuration option whose list of values is open.
-	pub choosing: Option<ConfigurationOptionIdentifier>,
+	/// What opened over the session: a menu, a dialog or the list of values of an option. One at a time.
+	pub overlay: SessionOverlay,
+}
+
+/// What opened over an open session.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub enum SessionOverlay {
+	#[default]
+	None,
+
+	/// The menu of the session, which settles or deletes it.
+	Menu,
+
+	/// The dialog that asks the person to confirm that the session goes.
+	ConfirmingDelete,
+
+	/// The list of values of this configuration option.
+	Choosing(ConfigurationOptionIdentifier),
 }
 
 impl OpenSession {
@@ -120,7 +136,13 @@ impl OpenSession {
 			notice: None,
 			unfolded: BTreeSet::new(),
 			plan_unfolded: false,
-			choosing: None,
+			overlay: SessionOverlay::None,
 		};
+	}
+
+	/// Whether the list of values of `option` is open.
+	#[must_use]
+	pub fn is_choosing(&self, option: &ConfigurationOptionIdentifier) -> bool {
+		return matches!(&self.overlay, SessionOverlay::Choosing(choosing) if choosing == option);
 	}
 }

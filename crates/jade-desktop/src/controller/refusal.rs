@@ -4,9 +4,11 @@ use jade_client::RequestError;
 use jade_protocol::method::ProjectAddError;
 use jade_protocol::method::SessionCancelError;
 use jade_protocol::method::SessionCreateError;
+use jade_protocol::method::SessionDeleteError;
 use jade_protocol::method::SessionOpenError;
 use jade_protocol::method::SessionPromptError;
 use jade_protocol::method::SessionSetConfigurationOptionError;
+use jade_protocol::method::SessionSettleError;
 use jade_protocol::method::reason::AgentNotFound;
 use jade_protocol::method::reason::AgentNotReady;
 use jade_protocol::method::reason::ConfigurationOptionNotFound;
@@ -116,6 +118,8 @@ reasons! {
 	ProjectAddError { FolderNotFound, NameEmpty }
 	SessionPromptError { SessionNotFound, SessionNotOpen, TurnRunning, ProjectFolderMissing, AgentNotReady }
 	SessionCancelError { SessionNotFound, SessionNotOpen }
+	SessionSettleError { SessionNotFound }
+	SessionDeleteError { SessionNotFound }
 	SessionSetConfigurationOptionError {
 		SessionNotFound,
 		SessionNotOpen,

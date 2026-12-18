@@ -480,6 +480,16 @@ pub fn completing_a_command() -> ShellState {
 	return state;
 }
 
+/// Claude Code's session of [`CLAUDE_CODE_EDITS_AND_PLAN`], with the dialog that asks to confirm that it goes.
+#[must_use]
+pub fn confirming_delete() -> ShellState {
+	let mut state = claude_code_edits_and_plan();
+
+	state.ask_to_delete();
+
+	return state;
+}
+
 /// Claude Code's session of [`CLAUDE_CODE_EDITS_AND_PLAN`], with a prompt that the host lost when it restarted.
 #[must_use]
 pub fn prompt_not_sent() -> ShellState {

@@ -22,6 +22,7 @@ use crate::theme::Theme;
 mod composer;
 mod new_session;
 mod options;
+mod session_actions;
 mod transcript;
 
 const SIZE: (f32, f32) = (1120.0, 760.0);
@@ -679,10 +680,12 @@ const COMPONENT_SOURCES: &[(&str, &str)] = &[
 	("components/button.rs", include_str!("../../components/button.rs")),
 	("components/choice_group.rs", include_str!("../../components/choice_group.rs")),
 	("components/completion_list.rs", include_str!("../../components/completion_list.rs")),
+	("components/confirmation.rs", include_str!("../../components/confirmation.rs")),
 	("components/layers.rs", include_str!("../../components/layers.rs")),
 	("components/option_select.rs", include_str!("../../components/option_select.rs")),
 	("components/diff_card.rs", include_str!("../../components/diff_card.rs")),
 	("components/markdown.rs", include_str!("../../components/markdown.rs")),
+	("components/menu.rs", include_str!("../../components/menu.rs")),
 	("components/prompt_field.rs", include_str!("../../components/prompt_field.rs")),
 	("components/icon_button.rs", include_str!("../../components/icon_button.rs")),
 	("components/search_field.rs", include_str!("../../components/search_field.rs")),
@@ -726,4 +729,5 @@ const VIEW_SOURCES: &[(&str, &str)] = &[
 	("view/transcript.rs", include_str!("../view/transcript.rs")),
 	("view/plan.rs", include_str!("../view/plan.rs")),
 	("view/composer.rs", include_str!("../view/composer.rs")),
+	("view/session_menu.rs", include_str!("../view/session_menu.rs")),
 ];

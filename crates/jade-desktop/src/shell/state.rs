@@ -244,7 +244,11 @@ impl ShellState {
 			Reply::Prompted { session, result } => self.prompted(&session, result),
 			Reply::Cancelled { session, result: Err(refusal) } => self.not_cancelled(&session, refusal),
 			Reply::OptionSet { session, result: Err(refusal) } => self.option_not_set(&session, refusal),
-			Reply::Cancelled { result: Ok(()), .. } | Reply::OptionSet { result: Ok(()), .. } => {}
+			Reply::Settled { session, result: Err(refusal) } => self.not_settled(&session, refusal),
+			Reply::Deleted { session, result } => self.deleted(&session, result),
+			Reply::Cancelled { result: Ok(()), .. }
+			| Reply::OptionSet { result: Ok(()), .. }
+			| Reply::Settled { result: Ok(()), .. } => {}
 			Reply::Created(Err(refusal)) | Reply::ProjectAdded(Err(refusal)) => {
 				if let MainView::NewSession(new) = &mut self.main {
 					new.phase = NewSessionPhase::Failed(refusal);

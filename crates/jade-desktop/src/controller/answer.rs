@@ -6,12 +6,14 @@ use jade_protocol::method::ProjectAddParameters;
 use jade_protocol::method::SessionCancel;
 use jade_protocol::method::SessionCreate;
 use jade_protocol::method::SessionCreateParameters;
+use jade_protocol::method::SessionDelete;
 use jade_protocol::method::SessionOpen;
 use jade_protocol::method::SessionParameters;
 use jade_protocol::method::SessionPrompt;
 use jade_protocol::method::SessionPromptParameters;
 use jade_protocol::method::SessionSetConfigurationOption;
 use jade_protocol::method::SessionSetConfigurationOptionParameters;
+use jade_protocol::method::SessionSettle;
 use rune::AppHandle;
 
 use super::refusal::refusal;
@@ -60,6 +62,20 @@ pub async fn answer(client: Client, shell: AppHandle<ShellState>, intent: Intent
 			let result = client.request::<SessionSetConfigurationOption>(&parameters).await;
 
 			Reply::OptionSet { session, result: result.map_err(refusal) }
+		}
+		Intent::Settle(session) => {
+			let result = client
+				.request::<SessionSettle>(&SessionParameters { session: session.clone() })
+				.await;
+
+			Reply::Settled { session, result: result.map_err(refusal) }
+		}
+		Intent::Delete(session) => {
+			let result = client
+				.request::<SessionDelete>(&SessionParameters { session: session.clone() })
+				.await;
+
+			Reply::Deleted { session, result: result.map(|deleted| return deleted.outcome).map_err(refusal) }
 		}
 	};
 

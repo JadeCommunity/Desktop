@@ -16,6 +16,7 @@ mod main_area;
 mod new_session;
 mod plan;
 mod session;
+mod session_menu;
 mod session_row;
 mod sidebar;
 mod transcript;
