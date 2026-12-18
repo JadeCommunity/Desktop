@@ -1,3 +1,4 @@
+use super::lines::LineCount;
 use jade_protocol::ConfigurationOption;
 use jade_protocol::ContentBlock;
 use jade_protocol::Diff;
@@ -100,6 +101,11 @@ pub struct SessionContent {
 	extras: Extras,
 	permission_requests: Vec<PermissionRequest>,
 	questions: Vec<Question>,
+
+	/// The lines of each diff, so that a diff that replaces another counts
+	/// once, and their sum.
+	diff_lines: HashMap<DiffIdentifier, LineCount>,
+	lines: LineCount,
 }
 
 impl SessionContent {
@@ -112,7 +118,30 @@ impl SessionContent {
 			.filter_map(|(position, entry)| return Some((EntryKey::of(entry)?, position)))
 			.collect();
 
-		return Self { transcript, positions, extras, ..Self::default() };
+		let mut diff_lines = HashMap::new();
+		let mut lines = LineCount::default();
+
+		for entry in &transcript {
+			let TranscriptEntry::Diff(diff) = entry else {
+				continue;
+			};
+
+			let count = LineCount::of(diff);
+
+			// A transcript holds each diff once, but the sum must not depend on it.
+			if let Some(previous) = diff_lines.insert(diff.identifier.clone(), count) {
+				lines -= previous;
+			}
+
+			lines += count;
+		}
+
+		return Self { transcript, positions, extras, diff_lines, lines, ..Self::default() };
+	}
+
+	/// The lines that the diffs of the session added and removed.
+	pub const fn lines(&self) -> LineCount {
+		return self.lines;
 	}
 
 	/// The entry of the transcript at `position`.
@@ -299,6 +328,14 @@ impl SessionContent {
 			new_text: update.new_text.clone(),
 		};
 
+		let count = LineCount::of(&diff);
+
+		if let Some(previous) = self.diff_lines.insert(update.diff.clone(), count) {
+			self.lines -= previous;
+		}
+
+		self.lines += count;
+
 		if let Some(position) = self.positions.get(&key).copied() {
 			if let Some(entry) = self.transcript.get_mut(position) {
 				*entry = TranscriptEntry::Diff(diff);
@@ -377,6 +414,14 @@ pub fn apply_details(details: &mut Session, update: &SessionDetailsUpdate) {
 
 	if let Some(updated_at) = update.updated_at {
 		details.updated_at = updated_at;
+	}
+
+	if let Some(lines_added) = update.lines_added {
+		details.lines_added = lines_added;
+	}
+
+	if let Some(lines_removed) = update.lines_removed {
+		details.lines_removed = lines_removed;
 	}
 }
 

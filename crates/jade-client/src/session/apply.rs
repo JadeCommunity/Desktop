@@ -103,6 +103,8 @@ fn apply_details(details: &mut Session, update: SessionDetailsUpdate) -> bool {
 	// `null` clears the error, which is a value of its own.
 	changed |= replace_given(&mut details.error, update.error);
 	changed |= replace_given(&mut details.updated_at, update.updated_at);
+	changed |= replace_given(&mut details.lines_added, update.lines_added);
+	changed |= replace_given(&mut details.lines_removed, update.lines_removed);
 
 	return changed;
 }

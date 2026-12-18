@@ -27,7 +27,7 @@ pub const DATABASE_FILE_NAME: &str = "sessions.sqlite";
 
 /// The version of the tables below, in `PRAGMA user_version`. A later
 /// version migrates from the ones before it.
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
 /// How long a write waits for another connection to the file, such as a copy
 /// that a person opened, before it fails.
@@ -49,7 +49,9 @@ CREATE TABLE sessions (
 	state TEXT NOT NULL,
 	error TEXT,
 	created_at INTEGER NOT NULL,
-	updated_at INTEGER NOT NULL
+	updated_at INTEGER NOT NULL,
+	lines_added INTEGER NOT NULL DEFAULT 0,
+	lines_removed INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 
 CREATE TABLE caches (
@@ -71,6 +73,13 @@ CREATE TABLE updates (
 	payload TEXT NOT NULL,
 	PRIMARY KEY (session, sequence)
 ) STRICT, WITHOUT ROWID;
+";
+
+/// What a database of version 1 needs to become version 2 (T-0056): the lines
+/// that the diffs of a session added and removed.
+const MIGRATION_FROM_VERSION_1: &str = "
+ALTER TABLE sessions ADD COLUMN lines_added INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sessions ADD COLUMN lines_removed INTEGER NOT NULL DEFAULT 0;
 ";
 
 /// A session of the index as the store keeps it, with what the host needs to
@@ -186,6 +195,7 @@ impl SessionStore {
 		let mut statement = connection.prepare(
 			"SELECT
 				identifier, agent, agent_session, project, plugin, folder, title, state, error, created_at, updated_at,
+				lines_added, lines_removed,
 				max(
 					coalesce((SELECT max(sequence) FROM updates WHERE updates.session = sessions.identifier), 0),
 					coalesce((SELECT sequence FROM caches WHERE caches.session = sessions.identifier), 0)
@@ -208,7 +218,9 @@ impl SessionStore {
 					error: row.get(8)?,
 					created_at: row.get(9)?,
 					updated_at: row.get(10)?,
-					sequence: row.get(11)?,
+					lines_added: row.get(11)?,
+					lines_removed: row.get(12)?,
+					sequence: row.get(13)?,
 				});
 			})?
 			.collect::<Result<Vec<Row>, rusqlite::Error>>()?;
@@ -235,8 +247,8 @@ impl SessionStore {
 
 		transaction.execute(
 			"INSERT INTO sessions
-				(identifier, agent, agent_session, project, plugin, folder, title, state, error, created_at, updated_at)
-			VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+				(identifier, agent, agent_session, project, plugin, folder, title, state, error, created_at, updated_at, lines_added, lines_removed)
+			VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
 			params![
 				details.identifier.as_str(),
 				details.agent.as_str(),
@@ -249,6 +261,8 @@ impl SessionStore {
 				error,
 				details.created_at.0,
 				details.updated_at.0,
+				details.lines_added,
+				details.lines_removed,
 			],
 		)?;
 
@@ -341,7 +355,8 @@ impl SessionStore {
 			transaction
 				.prepare_cached(
 					"UPDATE sessions
-					SET agent_session = ?2, title = ?3, state = ?4, error = ?5, updated_at = ?6
+					SET agent_session = ?2, title = ?3, state = ?4, error = ?5, updated_at = ?6,
+						lines_added = ?7, lines_removed = ?8
 					WHERE identifier = ?1",
 				)?
 				.execute(params![
@@ -351,6 +366,8 @@ impl SessionStore {
 					details.state.as_str(),
 					error,
 					details.updated_at.0,
+					details.lines_added,
+					details.lines_removed,
 				])?;
 		}
 
@@ -416,8 +433,14 @@ impl SessionStore {
 			return Err(StoreError::NewerDatabase { found: version, supported: SCHEMA_VERSION });
 		}
 
+		let steps = match version {
+			0 => SCHEMA,
+			1 => MIGRATION_FROM_VERSION_1,
+			_ => "",
+		};
+
 		if version < SCHEMA_VERSION {
-			connection.execute_batch(&format!("BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"))?;
+			connection.execute_batch(&format!("BEGIN; {steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"))?;
 		}
 
 		return Ok(Self { connection: Mutex::new(connection), retention: DEFAULT_RETENTION });
@@ -443,6 +466,8 @@ struct Row {
 	error: Option<String>,
 	created_at: u64,
 	updated_at: u64,
+	lines_added: u64,
+	lines_removed: u64,
 	sequence: u64,
 }
 
@@ -462,6 +487,8 @@ impl Row {
 			error,
 			created_at: Timestamp(self.created_at),
 			updated_at: Timestamp(self.updated_at),
+			lines_added: self.lines_added,
+			lines_removed: self.lines_removed,
 		};
 
 		return Ok(StoredSession {

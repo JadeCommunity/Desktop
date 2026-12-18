@@ -183,6 +183,8 @@ fn translate(session: &str, state: &mut State, output: Output) -> Vec<Action> {
 				waiting_for_person: None,
 				error: None,
 				updated_at: None,
+				lines_added: None,
+				lines_removed: None,
 			}))]
 		}
 		Output::Resumed { identifier: agent_session } => {

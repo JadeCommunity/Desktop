@@ -15,6 +15,8 @@ use crate::socket::UnixSocketListener;
 use crate::state::StateDirectory;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::ContentBlock;
+use jade_protocol::DiffIdentifier;
+use jade_protocol::DiffUpdate;
 use jade_protocol::INDEX_TOPIC;
 use jade_protocol::MessageChunk;
 use jade_protocol::MessageIdentifier;
@@ -196,6 +198,8 @@ pub fn details(identifier: &str) -> Session {
 		error: None,
 		created_at: Timestamp(1),
 		updated_at: Timestamp(1),
+		lines_added: 0,
+		lines_removed: 0,
 	};
 }
 
@@ -206,6 +210,18 @@ pub fn message(session: &str, message: &str, text: &str) -> Update {
 		message: MessageIdentifier::new(message),
 		role: MessageRole::Assistant,
 		content: Some(vec![ContentBlock::Text(TextContent::new(text))]),
+	});
+}
+
+/// A diff of the agent: `old` becomes `new` in `src/main.rs`.
+pub fn diff(session: &str, diff: &str, old: Option<&str>, new: &str) -> Update {
+	return Update::SessionDiff(DiffUpdate {
+		session: SessionIdentifier::new(session),
+		diff: DiffIdentifier::new(diff),
+		tool_call: None,
+		path: "src/main.rs".to_owned(),
+		old_text: old.map(str::to_owned),
+		new_text: new.to_owned(),
 	});
 }
 

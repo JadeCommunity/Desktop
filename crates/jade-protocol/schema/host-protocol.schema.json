@@ -2392,6 +2392,20 @@
 				"identifier": {
 					"$ref": "#/$defs/SessionIdentifier"
 				},
+				"linesAdded": {
+					"default": 0,
+					"description": "The lines that the diffs of the session added (D-0091). A diff that\nreplaces an earlier one of the same identifier counts once.",
+					"format": "uint64",
+					"minimum": 0,
+					"type": "integer"
+				},
+				"linesRemoved": {
+					"default": 0,
+					"description": "The lines that the diffs of the session removed.",
+					"format": "uint64",
+					"minimum": 0,
+					"type": "integer"
+				},
 				"project": {
 					"$ref": "#/$defs/ProjectIdentifier",
 					"description": "The project the session belongs to (D-0045)."
@@ -2624,6 +2638,22 @@
 						}
 					],
 					"description": "The error of the session. `null` clears it, as when the agent starts\nagain."
+				},
+				"linesAdded": {
+					"format": "uint64",
+					"minimum": 0,
+					"type": [
+						"integer",
+						"null"
+					]
+				},
+				"linesRemoved": {
+					"format": "uint64",
+					"minimum": 0,
+					"type": [
+						"integer",
+						"null"
+					]
 				},
 				"session": {
 					"$ref": "#/$defs/SessionIdentifier"

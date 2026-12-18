@@ -27,6 +27,7 @@ mod cache;
 mod database;
 mod error;
 mod index;
+mod lines;
 mod model;
 
 #[cfg(test)]

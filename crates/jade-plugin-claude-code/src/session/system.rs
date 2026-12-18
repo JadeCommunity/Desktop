@@ -111,6 +111,8 @@ impl Session {
 			waiting_for_person: None,
 			error: None,
 			updated_at: None,
+			lines_added: None,
+			lines_removed: None,
 		}));
 	}
 }

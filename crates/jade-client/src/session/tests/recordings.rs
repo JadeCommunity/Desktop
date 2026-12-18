@@ -340,6 +340,8 @@ impl Conversion {
 			waiting_for_person: None,
 			error: None,
 			updated_at,
+			lines_added: None,
+			lines_removed: None,
 		};
 
 		change(&mut update);
