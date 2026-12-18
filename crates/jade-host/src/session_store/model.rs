@@ -58,9 +58,8 @@ pub enum Change {
 	/// the turn.
 	Extras,
 
-	/// A permission request or a question of the agent, which the store keeps
-	/// only in the log.
-	Live,
+	/// The ask of the agent at this position of the asks of the session.
+	Request(usize),
 
 	/// Nothing, as for an update of another topic or of a kind that this host
 	/// does not know.
@@ -104,9 +103,9 @@ pub struct SessionContent {
 }
 
 impl SessionContent {
-	/// The content that the store kept: a transcript and its extras, with
-	/// nothing that waits.
-	pub fn new(transcript: Vec<TranscriptEntry>, extras: Extras) -> Self {
+	/// The content that the store kept: a transcript, its extras and the asks
+	/// of the agent.
+	pub fn new(transcript: Vec<TranscriptEntry>, extras: Extras, asks: Vec<Ask>) -> Self {
 		let positions = transcript
 			.iter()
 			.enumerate()
@@ -131,7 +130,7 @@ impl SessionContent {
 			lines += count;
 		}
 
-		return Self { transcript, positions, extras, diff_lines, lines, ..Self::default() };
+		return Self { transcript, positions, extras, requests: Requests::new(asks), diff_lines, lines };
 	}
 
 	/// The lines that the diffs of the session added and removed.
@@ -186,18 +185,16 @@ impl SessionContent {
 
 	/// Ends what the agent left running when the host stopped without ending
 	/// it, as after a crash: the turn ends as interrupted by the host (D-0042),
-	/// and what waited for an answer is cancelled. Returns whether the turn
-	/// changed.
-	pub fn interrupt(&mut self) -> bool {
-		self.requests.cancel_pending();
+	/// and what waited for an answer is cancelled. Returns what changed.
+	pub fn interrupt(&mut self) -> Vec<Change> {
+		let mut changes: Vec<Change> = self.requests.cancel_pending().into_iter().map(Change::Request).collect();
 
-		if self.extras.turn.state == TurnState::Idle {
-			return false;
+		if self.extras.turn.state != TurnState::Idle {
+			self.extras.turn = Turn { state: TurnState::Idle, stop_reason: Some(StopReason::HostStopped) };
+			changes.push(Change::Extras);
 		}
 
-		self.extras.turn = Turn { state: TurnState::Idle, stop_reason: Some(StopReason::HostStopped) };
-
-		return true;
+		return changes;
 	}
 
 	/// Applies an update of the session's topic, except one of its details,
@@ -234,9 +231,7 @@ impl SessionContent {
 				Change::Extras
 			}
 			Update::SessionPermissionRequest(_) | Update::SessionQuestion(_) => {
-				self.requests.apply(update);
-
-				Change::Live
+				self.requests.apply(update).map_or(Change::Nothing, Change::Request)
 			}
 			// The host takes snapshots itself and never publishes one as an
 			// update of the log, and the details are not content.
