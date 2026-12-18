@@ -19,16 +19,17 @@ use tokio::process::Command;
 /// The plugin reaches only the programs that its manifest names, found by name
 /// on the `PATH` of the host's environment (D-0034, D-0043).
 ///
-/// A plugin asks for a program by the name its manifest gives. When a person
-/// changed the program of the plugin's agent (D-0085), the host finds and runs
-/// the changed program under that name.
+/// A plugin asks for a program by the name its manifest gives. For the
+/// program of the plugin's agent, the host finds and runs the program that the
+/// person set under that name, with the variables of the agent (D-0085). The
+/// person's arguments are for sessions, and stay out of these runs (D-0105).
 ///
 /// During a call of the driver, the plugin reaches no program, because a
 /// driver does no I/O (D-0080).
 #[derive(Debug, Clone)]
 pub struct ProgramAccess {
 	named: BTreeSet<String>,
-	replacements: BTreeMap<String, String>,
+	agent: Option<AgentProgram>,
 	environment: Arc<HostEnvironment>,
 	available: bool,
 }
@@ -36,12 +37,7 @@ pub struct ProgramAccess {
 impl ProgramAccess {
 	/// Gives access to the programs in `named`.
 	pub fn new(named: impl IntoIterator<Item = impl Into<String>>, environment: Arc<HostEnvironment>) -> Self {
-		return Self {
-			named: named.into_iter().map(Into::into).collect(),
-			replacements: BTreeMap::new(),
-			environment,
-			available: true,
-		};
+		return Self { named: named.into_iter().map(Into::into).collect(), agent: None, environment, available: true };
 	}
 
 	/// Whether the plugin reaches its programs in the calls that follow. When
@@ -51,25 +47,28 @@ impl ProgramAccess {
 		self.available = available;
 	}
 
-	/// Runs `replacement` when the plugin asks for `name`. The replacement is a
-	/// program like the ones of an agent: a path, or a name that the host
-	/// searches on its PATH. The plugin still cannot ask for it by its own name.
+	/// Runs `agent` when the plugin asks for the program of its agent. The
+	/// plugin still cannot ask for the program that runs by its own name.
 	#[must_use]
-	pub fn with_replacement(mut self, name: impl Into<String>, replacement: impl Into<String>) -> Self {
-		self.replacements.insert(name.into(), replacement.into());
+	pub fn with_agent(mut self, agent: AgentProgram) -> Self {
+		self.agent = Some(agent);
 
 		return self;
 	}
 
-	/// Puts `replacement`, as `(name, program)`, in place of the replacements
-	/// that were set, or removes them all when there is none. The settings of a
-	/// plugin can change between two calls of one instance.
-	pub(super) fn set_replacement(&mut self, replacement: Option<(String, String)>) {
-		self.replacements = replacement.into_iter().collect();
+	/// Puts `agent` in place of the program of the agent that was set. The
+	/// settings of a plugin can change between two calls of one instance.
+	pub(super) fn set_agent(&mut self, agent: Option<AgentProgram>) {
+		self.agent = agent;
 	}
 
 	fn is_reachable(&self, name: &str) -> bool {
 		return self.available && self.named.contains(name);
+	}
+
+	/// The program of the agent, when `name` is its name in the manifest.
+	fn agent_program(&self, name: &str) -> Option<&AgentProgram> {
+		return self.agent.as_ref().filter(|agent| return agent.name == name);
 	}
 
 	fn locate(&self, name: &str) -> Option<PathBuf> {
@@ -77,10 +76,25 @@ impl ProgramAccess {
 			return None;
 		}
 
-		let program = self.replacements.get(name).map_or(name, String::as_str);
+		let program = self.agent_program(name).map_or(name, |agent| return agent.program.as_str());
 
 		return self.environment.find_program(program);
 	}
+}
+
+/// The program of a plugin's agent as the plugin runs it, with the standard
+/// settings of the agent applied (D-0085).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AgentProgram {
+	/// The name of the program in the manifest, which the plugin asks for.
+	pub name: String,
+
+	/// The program that runs under that name: a path, or a name that the host
+	/// searches on its PATH.
+	pub program: String,
+
+	/// The variables of the agent, which the program gets on top of the PATH.
+	pub environment: BTreeMap<String, String>,
 }
 
 impl Host for ProgramAccess {
@@ -108,6 +122,10 @@ impl Host for ProgramAccess {
 		// The filtered environment of D-0034: the program finds its own helpers on the PATH and nothing else.
 		if let Some(path) = self.environment.variables().get("PATH") {
 			command.env("PATH", path);
+		}
+
+		if let Some(agent) = self.agent_program(&name) {
+			command.envs(&agent.environment);
 		}
 
 		let limits = RunLimits {

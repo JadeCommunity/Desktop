@@ -50,7 +50,9 @@ interface programs {
     /// Runs a program with arguments and waits for it to end.
     ///
     /// The program runs without a shell, with the filtered environment of
-    /// D-0034. A program that ends with a non-zero exit code is not a
+    /// D-0034. The program of the plugin's agent is the one that the person
+    /// set for the agent, and it also gets the variables of the agent
+    /// (D-0085). A program that ends with a non-zero exit code is not a
     /// failure: its exit code is in the output.
     run: func(name: string, arguments: list<string>, limits: limits) -> result<output, failure>;
 }

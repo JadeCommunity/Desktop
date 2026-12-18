@@ -1,5 +1,6 @@
 use super::agent::AgentDeclaration;
 use super::manifest::Manifest;
+use super::programs::AgentProgram;
 use super::setting::ARGUMENTS_KEY;
 use super::setting::ENVIRONMENT_KEY;
 use super::setting::PROGRAM_KEY;
@@ -243,14 +244,17 @@ impl PluginSettings {
 		return &self.problems;
 	}
 
-	/// The program that the plugin runs when it asks for the program of its
-	/// agent by name, as `(name in the manifest, program to run)`. Nothing when
-	/// the configuration does not change the program.
-	pub(super) fn program_replacement(&self, manifest: &Manifest) -> Option<(String, String)> {
-		let program = self.standard().program?;
-		let agent = manifest.agents.first()?;
+	/// What runs when the plugin asks for the program of its agent by name: the
+	/// program and the variables that start the agent. Nothing for a plugin
+	/// that does not declare exactly one agent, which has no standard settings.
+	pub(super) fn agent_program(&self, manifest: &Manifest) -> Option<AgentProgram> {
+		let [agent] = manifest.agents.as_slice() else {
+			return None;
+		};
 
-		return Some((agent.program.clone(), program));
+		let AgentLaunch { program, environment, .. } = AgentLaunch::new(agent, &self.standard());
+
+		return Some(AgentProgram { name: agent.program.clone(), program, environment });
 	}
 }
 

@@ -239,7 +239,8 @@ impl Plugin {
 	}
 
 	/// Asks the plugin about an agent, creating the instance if there is none.
-	/// The plugin gets its settings with the question (D-0085).
+	/// The plugin gets its settings with the question, and the program of its
+	/// agent runs as the person set it, with the agent's variables (D-0085).
 	///
 	/// A call that fails drops the instance, so the next call starts a fresh
 	/// one. So does a call that the host drops before it ends, for example
@@ -254,13 +255,13 @@ impl Plugin {
 	pub async fn detect(&self, agent: &str) -> Result<AgentStatus, CallError> {
 		let current = self.settings();
 		let settings = interface_settings(&current);
-		let replacement = current.program_replacement(&self.manifest);
+		let agent_program = current.agent_program(&self.manifest);
 		drop(current);
 
 		let mut slot = self.instance.lock().await;
 		let mut running = self.take_instance(&mut slot).await?;
 
-		let status = running.detect(agent, &settings, replacement, &self.limits).await?;
+		let status = running.detect(agent, &settings, agent_program, &self.limits).await?;
 
 		*slot = Some(running);
 		drop(slot);
