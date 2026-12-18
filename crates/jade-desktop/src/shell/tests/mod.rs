@@ -95,6 +95,7 @@ fn every_fixture() -> Vec<(&'static str, ShellState)> {
 		("pi_choice_question", fixtures::pi_choice_question()),
 		("pi_text_question", fixtures::pi_text_question()),
 		("claude_code_multiple_choice", fixtures::claude_code_multiple_choice()),
+		("answered_elsewhere", fixtures::answered_elsewhere()),
 		("connecting", fixtures::connecting()),
 		("reconnecting", fixtures::reconnecting()),
 		("version_not_supported", fixtures::version_not_supported()),

@@ -11,6 +11,7 @@ use jade_client::SessionReading;
 use jade_client::SessionStatus;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentState;
+use jade_protocol::Answerer;
 use jade_protocol::PermissionRequest;
 use jade_protocol::PermissionRequestStatus;
 use jade_protocol::Project;
@@ -510,6 +511,33 @@ pub fn permission_request() -> SessionSnapshot {
 #[must_use]
 pub fn claude_code_permission_request() -> ShellState {
 	return open(permission_request());
+}
+
+/// The session of [`permission_request`] after a client named Phone allowed the request while the window showed it.
+#[must_use]
+pub fn answered_elsewhere() -> ShellState {
+	let waiting = permission_request();
+	let identifier = waiting.details.identifier.clone();
+	let mut state = open(waiting.clone());
+	let mut answered = waiting;
+
+	let closed = std::mem::take(&mut answered.permission_requests)
+		.into_iter()
+		.map(|mut request| {
+			request.status = PermissionRequestStatus::Answered;
+			request.selected_option = request.options.first().map(|option| return option.identifier.clone());
+			request.answered_by = Some(Answerer { name: Some("Phone".to_owned()) });
+
+			return Ask::Permission(request);
+		})
+		.collect();
+
+	answered.turn.state = TurnState::Running;
+	answered.details.waiting_for_person = false;
+	state.show_sessions(Listing { entries: vec![answered.details.clone()], status: ListStatus::Ready });
+	state.show_reading(&identifier, SessionReading { state: Some(answered), status: SessionStatus::Ready, closed });
+
+	return state;
 }
 
 /// Pi's session of [`PI_EXTENSION_DIALOGS`] while the question at `index` waits: 0 is the choice of a colour, 1 the

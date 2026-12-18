@@ -42,6 +42,7 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 		.story(story("Session/Question with several lines", fixtures::pi_editor_question))
 		.story(story("Session/Claude Code question", fixtures::claude_code_question))
 		.story(story("Session/Question with several answers", fixtures::claude_code_multiple_choice))
+		.story(story("Session/Answered elsewhere", fixtures::answered_elsewhere))
 		.story(story("Shell/Waiting for the person", fixtures::waiting_for_person))
 		.story(story("Shell/Connecting", fixtures::connecting))
 		.story(story("Shell/Reconnecting", fixtures::reconnecting))

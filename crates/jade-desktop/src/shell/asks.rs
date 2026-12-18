@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 
+use jade_client::Ask;
 use jade_client::AskKey;
 use jade_protocol::ChoiceAnswer;
 use jade_protocol::DismissedAnswer;
@@ -97,6 +98,12 @@ impl AnswerDelivery {
 	pub const fn can_send(&self) -> bool {
 		return matches!(self, Self::Editing | Self::Refused(_));
 	}
+
+	/// Whether this window gave the answer that closes the ask, or one that is still on its way and may.
+	#[must_use]
+	pub const fn answered_here(&self) -> bool {
+		return matches!(self, Self::Sending | Self::Sent);
+	}
 }
 
 impl OpenSession {
@@ -142,6 +149,35 @@ impl ShellState {
 		self.outbox.send(Intent::Answer { session, answer });
 	}
 
+	/// The asks of the open session that another client answered while the session showed, and that the person has
+	/// not dismissed, in the order they closed (D-0028). An ask that this window answered, or was answering, needs no
+	/// note, and a cancelled one closes without one, since the end of the turn says so.
+	#[must_use]
+	pub fn answered_elsewhere(&self) -> Vec<&Ask> {
+		let Some(open) = self.open_session() else {
+			return Vec::new();
+		};
+
+		return open
+			.reading
+			.closed
+			.iter()
+			.filter(|ask| {
+				let key = ask.key();
+				let here = self.asks.get(&key).is_some_and(|form| return form.delivery.answered_here());
+
+				return ask.is_answered() && !here && !open.dismissed.contains(&key);
+			})
+			.collect();
+	}
+
+	/// Hides the note that another client answered the ask.
+	pub fn dismiss_note(&mut self, key: AskKey) {
+		if let MainView::Session(open) = &mut self.main {
+			open.dismissed.insert(key);
+		}
+	}
+
 	/// Answers the question with the text in its field.
 	pub fn answer_with_text(&mut self, question: &QuestionIdentifier) {
 		let key = AskKey::Question(question.clone());
@@ -157,6 +193,7 @@ impl ShellState {
 			.asks
 			.get(&AskKey::Question(question.clone()))
 			.map(|form| return &form.picked);
+
 		let asked = self
 			.open_session()
 			.and_then(|open| return open.reading.state.as_ref())

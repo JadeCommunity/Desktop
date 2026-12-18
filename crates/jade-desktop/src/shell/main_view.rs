@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use jade_client::AskKey;
 use jade_client::SessionReading;
 use jade_client::SessionStatus;
 use jade_protocol::AgentIdentifier;
@@ -108,6 +109,9 @@ pub struct OpenSession {
 
 	/// What opened over the session: a menu, a dialog or the list of values of an option. One at a time.
 	pub overlay: SessionOverlay,
+
+	/// The asks whose note that another client answered them the person dismissed.
+	pub dismissed: BTreeSet<AskKey>,
 }
 
 /// What opened over an open session.
@@ -137,6 +141,7 @@ impl OpenSession {
 			unfolded: BTreeSet::new(),
 			plan_unfolded: false,
 			overlay: SessionOverlay::None,
+			dismissed: BTreeSet::new(),
 		};
 	}
 
