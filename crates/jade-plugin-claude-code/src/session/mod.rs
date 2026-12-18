@@ -43,6 +43,13 @@ const ARGUMENTS: [&str; 9] = [
 	"stdio",
 ];
 
+/// The variables that turn on the tools through which Claude Code keeps its
+/// plan. With `--print`, Claude Code offers `TaskCreate` and `TaskUpdate` only
+/// when this variable is set. `--tools` would turn them on too, but it lists
+/// every tool that Claude Code may use, and it would replace a list that the
+/// person gives.
+const ENVIRONMENT: [(&str, &str); 1] = [("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1")];
+
 /// A tool call that has no result yet.
 struct PendingTool {
 	name: String,
@@ -135,9 +142,18 @@ impl Session {
 			arguments.extend(["--resume".to_owned(), agent_session.to_owned()]);
 		}
 
+		let environment = ENVIRONMENT
+			.iter()
+			.map(|(name, value)| return ((*name).to_owned(), (*value).to_owned()))
+			.collect();
+
 		self.initialize_request = self.next_request();
 
-		return Launch { arguments, actions: vec![Action::Write(request::initialize(&self.initialize_request))] };
+		return Launch {
+			arguments,
+			environment,
+			actions: vec![Action::Write(request::initialize(&self.initialize_request))],
+		};
 	}
 
 	/// Translates a line of Claude Code's standard output, without the line

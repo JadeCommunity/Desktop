@@ -235,9 +235,12 @@ async fn translate(plugin: &Plugin, event: &Value) -> Vec<DriverAction> {
 			.await
 			.expect("the session starts");
 
-		let expected: Vec<String> = serde_json::from_value(event["arguments"].clone()).expect("arguments");
+		let arguments: Vec<String> = serde_json::from_value(event["arguments"].clone()).expect("arguments");
+		let environment: BTreeMap<String, String> =
+			serde_json::from_value(event["environment"].clone()).expect("an environment");
 
-		assert_eq!(launch.arguments, expected);
+		assert_eq!(launch.arguments, arguments);
+		assert_eq!(launch.environment, environment);
 
 		return launch.actions;
 	}

@@ -1,7 +1,7 @@
 use super::recording::RECORDINGS;
 use super::recording::bless;
 use super::recording::play;
-use super::recording::start_arguments;
+use super::recording::start_launch;
 use serde_json::Value;
 use serde_json::json;
 
@@ -30,15 +30,13 @@ fn recordings_translate_to_the_expected_actions() {
 }
 
 #[test]
-fn recordings_start_with_the_arguments_that_they_expect() {
+fn recordings_start_with_the_launch_that_they_expect() {
 	for name in RECORDINGS {
 		let first = &play(name)[0];
-		let expected = first
-			.event
-			.get("arguments")
-			.unwrap_or_else(|| panic!("{name}: no expected arguments"));
+		let launch = start_launch(name);
 
-		assert_eq!(&json!(start_arguments(name)), expected, "{name}");
+		assert_eq!(first.event.get("arguments"), Some(&json!(launch.arguments)), "{name}: arguments");
+		assert_eq!(first.event.get("environment"), Some(&json!(launch.environment)), "{name}: environment");
 	}
 }
 
