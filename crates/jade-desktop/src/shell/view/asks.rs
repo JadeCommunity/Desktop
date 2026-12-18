@@ -37,6 +37,10 @@ use crate::theme::Theme;
 /// What the empty field of a question answered with text says, when the agent gives no hint.
 const TEXT_PLACEHOLDER: &str = "Your answer";
 
+/// The threat model in the Documentation repository. It says that in M-0001 any program that runs as the host's user
+/// can answer a permission request, not only the person at this window (D-0048, T-0028).
+const THREAT_MODEL_URL: &str = "https://github.com/JadeCommunity/Documentation/blob/main/threat-model.md";
+
 /// What the agent of the open session asks the person, between the plan and the composer, where the person acts: a
 /// card for each permission request that waits, then one for each question, in the order the agent asked (D-0028,
 /// D-0080), then a note for each ask that another client answered. Nothing when nothing waits or needs a note.
@@ -206,7 +210,7 @@ fn permission_card(state: &ShellState, request: &PermissionRequest, theme: &Them
 
 	let actions = row().w_full().gap(theme.spacing.small).items_center().children(buttons);
 
-	return card(&prefix, "Permission", &request.title, theme)
+	return card(&prefix, "Permission", &request.title, Some(threat_model_link(&prefix, theme)), theme)
 		.child(actions)
 		.children(delivery.and_then(|delivery| return delivery_line(&prefix, delivery, theme)));
 }
@@ -292,7 +296,7 @@ fn question_card(state: &ShellState, question: &Question, theme: &Theme) -> El {
 			.color(colors.text_secondary);
 	});
 
-	return card(&prefix, "Question", &question.title, theme)
+	return card(&prefix, "Question", &question.title, None, theme)
 		.children(detail)
 		.children(input)
 		.child(footer)
@@ -436,8 +440,28 @@ fn button(label: &str, primary: bool) -> Button {
 	return Button::secondary(label);
 }
 
-/// The frame of an ask: the mark of a session that waits, what kind of ask it is, and what the agent asks.
-fn card(key: &str, kind: &str, title: &str, theme: &Theme) -> El {
+/// A link at the end of the header of a permission card that opens the threat model in the browser. Its padding makes
+/// it 24 points tall, the smallest target that WCAG allows at level AA.
+fn threat_model_link(prefix: &str, theme: &Theme) -> El {
+	let colors = &theme.colors;
+
+	return row()
+		.key([prefix, "/who-can-answer"].concat())
+		.href(THREAT_MODEL_URL)
+		.py(theme.spacing.extra_small)
+		.items_center()
+		.hover_group()
+		.child(
+			text("Who can answer this?")
+				.font(theme.typography.caption)
+				.color(colors.text_secondary)
+				.group_color(colors.text_primary),
+		);
+}
+
+/// The frame of an ask: the mark of a session that waits, what kind of ask it is with `aside` at the end of that
+/// line, and what the agent asks.
+fn card(key: &str, kind: &str, title: &str, aside: Option<El>, theme: &Theme) -> El {
 	let colors = &theme.colors;
 
 	let header = row()
@@ -449,7 +473,8 @@ fn card(key: &str, kind: &str, title: &str, theme: &Theme) -> El {
 				.color(colors.warning.foreground)
 				.a11y_hidden(),
 		)
-		.child(text(kind).font(theme.typography.caption).color(colors.text_secondary));
+		.child(text(kind).font(theme.typography.caption).color(colors.text_secondary))
+		.children(aside.map(|aside| return row().grow(1.0).justify_end().child(aside)));
 
 	return col()
 		.key(key)
