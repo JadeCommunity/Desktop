@@ -31,6 +31,19 @@ pub fn user_message(prompt: &[PromptContent]) -> Value {
 	return json!({ "type": "user", "message": { "role": "user", "content": blocks } });
 }
 
+/// Asks for the settings that apply to the session, which hold its effort.
+pub fn get_settings(request: &str) -> Value {
+	return control_request(request, &json!({ "subtype": "get_settings" }));
+}
+
+/// Changes the effort of the session, as `--effort` sets it at the start.
+pub fn set_effort(request: &str, effort: &str) -> Value {
+	return control_request(
+		request,
+		&json!({ "subtype": "apply_flag_settings", "settings": { "effortLevel": effort } }),
+	);
+}
+
 /// Interrupts the turn that runs.
 pub fn interrupt(request: &str) -> Value {
 	return control_request(request, &json!({ "subtype": "interrupt" }));

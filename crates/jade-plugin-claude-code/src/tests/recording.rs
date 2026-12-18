@@ -29,7 +29,7 @@ use std::fs;
 use std::path::PathBuf;
 
 /// The recordings, by file name without the extension.
-pub const RECORDINGS: [&str; 13] = [
+pub const RECORDINGS: [&str; 14] = [
 	"reply-with-tool",
 	"permission-allowed",
 	"permission-refused",
@@ -43,6 +43,7 @@ pub const RECORDINGS: [&str; 13] = [
 	"resumed",
 	"two-step-plan",
 	"resumed-plan",
+	"effort",
 ];
 
 /// An event of a recording and what the driver did for it.

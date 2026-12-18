@@ -1,5 +1,5 @@
-//! The model and the permission mode of a session, as configuration options,
-//! and the models that Claude Code offers.
+//! The model, the effort and the permission mode of a session, as
+//! configuration options, and the models that Claude Code offers.
 
 use jade_protocol::AgentModel;
 use jade_protocol::ConfigurationOption;
@@ -7,6 +7,7 @@ use jade_protocol::ConfigurationOptionCategory;
 use jade_protocol::ConfigurationOptionChoice;
 use jade_protocol::ConfigurationOptionControl;
 use jade_protocol::ConfigurationOptionIdentifier;
+use jade_protocol::ModelChoice;
 use jade_protocol::SelectControl;
 use serde::Deserialize;
 use serde_json::Value;
@@ -16,6 +17,10 @@ pub const MODEL_OPTION: &str = "model";
 
 /// The identifier of the option that picks the permission mode.
 pub const PERMISSION_MODE_OPTION: &str = "permissionMode";
+
+/// The identifier of the option that picks how much the model reasons, which
+/// Claude Code calls its effort.
+pub const EFFORT_OPTION: &str = "effort";
 
 /// The modes that the option offers, with what each one does. Claude Code has
 /// more of them, and the option adds the one that a session runs in when it
@@ -85,8 +90,8 @@ fn capitalize(text: &str) -> String {
 		.map_or_else(String::new, |first| return first.to_uppercase().chain(characters).collect());
 }
 
-/// What the session knows about its model and its permission mode. It knows
-/// nothing until Claude Code answers the `initialize` request.
+/// What the session knows about its model, its effort and its permission
+/// mode. It knows nothing until Claude Code answers the `initialize` request.
 #[derive(Debug, Default)]
 pub struct Configuration {
 	models: Vec<Model>,
@@ -95,15 +100,55 @@ pub struct Configuration {
 	/// The model that the session started on, when the person picked one.
 	picked_model: Option<String>,
 
+	/// The effort, from `--effort` or from Claude Code's answer to
+	/// `get_settings`.
+	effort: Option<String>,
+
 	permission_mode: Option<String>,
 	known: bool,
 }
 
+/// The part of the answer to `get_settings` that the driver reads. The answer
+/// holds the person's variables and tokens too, which the driver leaves alone.
+#[derive(Debug, Deserialize)]
+struct Settings {
+	applied: AppliedSettings,
+}
+
+#[derive(Debug, Deserialize)]
+struct AppliedSettings {
+	effort: Option<String>,
+}
+
 impl Configuration {
-	/// Records the model that the session starts on, which `initialize` shows
-	/// as the current one when Claude Code lists it.
-	pub fn start_on(&mut self, model: &str) {
-		self.picked_model = Some(model.to_owned());
+	/// Records the model and the effort that the session starts on.
+	/// `initialize` shows the model as the current one when Claude Code lists
+	/// it.
+	pub fn start_on(&mut self, choice: &ModelChoice) {
+		self.picked_model = Some(choice.model.clone());
+		self.effort.clone_from(&choice.effort);
+	}
+
+	/// Whether the session knows its effort, which it learns from Claude Code
+	/// when the person picked none.
+	pub const fn knows_effort(&self) -> bool {
+		return self.effort.is_some();
+	}
+
+	/// Reads the effort from the answer to `get_settings`. Returns whether it
+	/// changed.
+	pub fn read_settings(&mut self, response: &Value) -> bool {
+		let effort = Settings::deserialize(response)
+			.ok()
+			.and_then(|settings| return settings.applied.effort);
+
+		if effort.is_none() || effort == self.effort {
+			return false;
+		}
+
+		self.effort = effort;
+
+		return true;
 	}
 
 	/// Reads the answer to the `initialize` request.
@@ -169,6 +214,7 @@ impl Configuration {
 	pub fn accept(&mut self, option: &str, value: &str) {
 		match option {
 			MODEL_OPTION => self.model = Some(value.to_owned()),
+			EFFORT_OPTION => self.effort = Some(value.to_owned()),
 			PERMISSION_MODE_OPTION => self.permission_mode = Some(value.to_owned()),
 			_ => {}
 		}
@@ -180,7 +226,7 @@ impl Configuration {
 			return None;
 		}
 
-		let mut options = Vec::with_capacity(2);
+		let mut options = Vec::with_capacity(3);
 
 		if let Some(current) = &self.model {
 			let choices = self
@@ -196,6 +242,10 @@ impl Configuration {
 				.collect();
 
 			options.push(option(MODEL_OPTION, "Model", ConfigurationOptionCategory::Model, current, choices));
+		}
+
+		if let Some(effort) = self.effort_option() {
+			options.push(effort);
 		}
 
 		if let Some(current) = &self.permission_mode {
@@ -228,6 +278,33 @@ impl Configuration {
 		}
 
 		return Some(options);
+	}
+
+	/// The effort, with the levels of the current model, once both are known
+	/// and the model has levels. An effort that the model does not list is
+	/// added, so that the option shows the value that holds.
+	fn effort_option(&self) -> Option<ConfigurationOption> {
+		let current = self.effort.as_ref()?;
+		let model = self
+			.models
+			.iter()
+			.find(|model| return Some(&model.value) == self.model.as_ref())?;
+
+		if model.supported_effort_levels.is_empty() {
+			return None;
+		}
+
+		let mut choices: Vec<ConfigurationOptionChoice> = model
+			.supported_effort_levels
+			.iter()
+			.map(|level| return effort_choice(level))
+			.collect();
+
+		if choices.iter().all(|choice| return choice.value != *current) {
+			choices.push(effort_choice(current));
+		}
+
+		return Some(option(EFFORT_OPTION, "Effort", ConfigurationOptionCategory::ThinkingLevel, current, choices));
 	}
 }
 
