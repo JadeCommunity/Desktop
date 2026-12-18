@@ -1,30 +1,29 @@
 use std::path::Path;
 
 use jade_protocol::VersionRange;
+use rune::Align;
 use rune::El;
 use rune::col;
 use rune::text;
-use rune_kit::Button;
-use rune_kit::ButtonVariant;
-use rune_kit::Kit;
 
+use crate::components::Button;
 use crate::shell::ConnectionState;
 use crate::shell::ShellState;
 use crate::theme::Theme;
 
 /// What fills the window beside the sidebar. The session view and the composer come with T-0018,
 /// so for now the main area only says why it is empty, or why the host does not answer.
-pub fn main_area(state: &ShellState, theme: &Theme, kit: &Kit) -> El {
+pub fn main_area(state: &ShellState, theme: &Theme) -> El {
 	return col()
 		.key("main")
 		.grow(1.0)
 		.h_full()
 		.center()
 		.padding(theme.spacing.extra_large)
-		.child(empty_state(state, theme, kit));
+		.child(empty_state(state, theme));
 }
 
-fn empty_state(state: &ShellState, theme: &Theme, kit: &Kit) -> El {
+fn empty_state(state: &ShellState, theme: &Theme) -> El {
 	match &state.connection {
 		ConnectionState::Connected => {}
 		ConnectionState::Connecting => {
@@ -53,10 +52,7 @@ fn empty_state(state: &ShellState, theme: &Theme, kit: &Kit) -> El {
 
 	if state.projects.is_empty() {
 		// The button does nothing yet: adding a project goes through the host, which a later task connects.
-		let add_folder = Button::new("Add a folder")
-			.variant(ButtonVariant::Submit)
-			.build(kit)
-			.key("add-folder");
+		let add_folder = Button::primary("Add a folder").build().key("add-folder");
 
 		return message(
 			theme,
@@ -85,6 +81,7 @@ fn version_not_supported(theme: &Theme, application: VersionRange, host: Version
 		return text(words)
 			.key(key)
 			.wrap()
+			.align(Align::Center)
 			.font(theme.typography.body)
 			.color(colors.text_secondary);
 	};
@@ -107,6 +104,7 @@ fn host_did_not_start(theme: &Theme, reason: &str, log_file: Option<&Path>) -> E
 			text(format!("Log file: {}", log_file.display()))
 				.key("main/log-file")
 				.wrap()
+				.align(Align::Center)
 				.font(theme.typography.monospace)
 				.color(colors.text_tertiary),
 		);
@@ -123,12 +121,18 @@ fn message(theme: &Theme, key: &str, title: &str, description: Option<&str>) -> 
 		.max_w(theme.sizes.message_width)
 		.gap(theme.spacing.medium)
 		.items_center()
-		.child(text(title).font(theme.typography.heading).color(colors.text_primary));
+		.child(
+			text(title)
+				.align(Align::Center)
+				.font(theme.typography.heading)
+				.color(colors.text_primary),
+		);
 
 	if let Some(description) = description {
 		message = message.child(
 			text(description)
 				.wrap()
+				.align(Align::Center)
 				.font(theme.typography.body)
 				.color(colors.text_secondary),
 		);

@@ -34,11 +34,16 @@ const COMPONENT_STORIES: [&str; 13] = [
 	"Shell/Sidebar",
 ];
 
-const SHELL_STORIES: [&str; 9] = [
+const JADE_COMPONENT_STORIES: [&str; 1] = ["Components/Side by side"];
+
+const SHELL_STORIES: [&str; 12] = [
 	"Shell/First open",
 	"Shell/Groups by state",
 	"Shell/A turn starts and ends",
 	"Shell/Row",
+	"Shell/Row without lines or time",
+	"Shell/Long list",
+	"Shell/Search",
 	"Shell/Waiting for the person",
 	"Shell/Connecting",
 	"Shell/Reconnecting",
@@ -59,7 +64,7 @@ fn runtime_on(story: &str) -> Runtime<()> {
 
 #[test]
 fn playground_theme_stories_all_open_and_draw() {
-	for story in TOKEN_STORIES.into_iter().chain(COMPONENT_STORIES) {
+	for story in TOKEN_STORIES.into_iter().chain(COMPONENT_STORIES).chain(JADE_COMPONENT_STORIES) {
 		let runtime = runtime_on(story);
 
 		assert!(runtime.playground_env().is_some(), "{story} did not open");
@@ -121,6 +126,9 @@ fn playground_shell_stories_show_what_their_scenario_says() {
 		("Shell/Groups by state", "Settled"),
 		("Shell/A turn starts and ends", "Review the Effect 4 upgrade"),
 		("Shell/Row", "Claude Code"),
+		("Shell/Row without lines or time", "Sketch the settings screen"),
+		("Shell/Long list", "Sync the thumbnails in the background"),
+		("Shell/Search", "Review the Effect 4 upgrade"),
 		("Shell/Waiting for the person", "Delete the build directory"),
 		("Shell/Connecting", "Connecting to the host"),
 		("Shell/Reconnecting", "Reconnecting to the host"),
@@ -175,6 +183,15 @@ fn playground_theme_component_stories_show_their_components() {
 }
 
 #[test]
+fn playground_jade_components_story_shows_every_component() {
+	let tree = runtime_on("Components/Side by side").accessibility_json().to_string();
+
+	for label in ["Add a folder", "New session", "Search", "Active", "Sessions"] {
+		assert!(tree.contains(label), "Components/Side by side does not show {label}");
+	}
+}
+
+#[test]
 fn playground_theme_story_state_changes_when_the_switch_is_pressed() {
 	let mut runtime = runtime_on("Controls/Switch");
 	let before = runtime.playground_state::<bool>().copied();
@@ -202,6 +219,7 @@ fn playground_theme_stories_use_no_colour_literal() {
 		("playground/context.rs", include_str!("context.rs")),
 		("playground/tokens.rs", include_str!("tokens.rs")),
 		("playground/components.rs", include_str!("components.rs")),
+		("playground/jade_components.rs", include_str!("jade_components.rs")),
 		("playground/shell.rs", include_str!("shell.rs")),
 		("playground/icons.rs", include_str!("icons.rs")),
 	] {

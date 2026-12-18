@@ -12,7 +12,6 @@ use super::ColorTokens;
 use super::StatusColors;
 use super::Theme;
 use super::Typography;
-use super::mix::mix;
 
 impl Theme {
 	/// The `rune-kit` tokens for this theme.
@@ -43,7 +42,7 @@ impl Theme {
 	}
 }
 
-fn apply_colors(kit: &mut Kit, colors: &ColorTokens) {
+const fn apply_colors(kit: &mut Kit, colors: &ColorTokens) {
 	let palette = &mut kit.c;
 
 	palette.page = colors.background_window;
@@ -91,10 +90,12 @@ fn apply_colors(kit: &mut Kit, colors: &ColorTokens) {
 	palette.success = kit_state(&colors.success);
 	palette.warning = kit_state(&colors.warning);
 	palette.danger = kit_state(&colors.danger);
+
+	// Info takes the secondary text with a hairline, so it no longer sits close to success (D-0092).
 	palette.info = kit_state(&StatusColors {
-		foreground: colors.accent,
-		background: mix(colors.background_surface, colors.accent, 0.12),
-		border: mix(colors.background_surface, colors.accent, 0.35),
+		foreground: colors.text_secondary,
+		background: colors.background_surface,
+		border: colors.border_default,
 	});
 }
 
