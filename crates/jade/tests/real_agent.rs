@@ -5,7 +5,10 @@
 //! keeps the permission mode of a session across a restart of the host
 //! (T-0067), a fifth asks for a plan of two steps (T-0066), and a sixth keeps
 //! that plan across a restart of the host (T-0068). A seventh keeps the effort
-//! of a session across a restart (T-0079).
+//! of a session across a restart (T-0079). Two more send no prompt: one waits
+//! for the host to list the models of Claude Code and Pi, and one starts Pi on
+//! a model and a thinking level that it picks from that list (T-0078). They
+//! need Pi installed too.
 //!
 //! The tests are ignored: they need Claude Code installed and signed in, and
 //! they spend the tokens of the person who runs them. Each test serves the
@@ -34,6 +37,8 @@ use jade_host::socket::Server;
 use jade_host::socket::UnixSocketListener;
 use jade_host::state::DEFAULT_PROFILE;
 use jade_host::state::StateDirectory;
+use jade_protocol::AgentIdentifier;
+use jade_protocol::AgentModel;
 use jade_protocol::Capabilities;
 use jade_protocol::ClientInformation;
 use jade_protocol::ConfigurationOptionControl;
@@ -159,6 +164,80 @@ async fn real_agent_claude_code_keeps_the_effort_of_a_session_across_a_restart()
 	timeout(LIMIT, effort_after_restart())
 		.await
 		.expect("Claude Code answered within the limit");
+}
+
+#[tokio::test]
+#[ignore = "runs Claude Code and Pi as the person set them up"]
+async fn real_agent_lists_the_models_of_both_agents() {
+	timeout(LIMIT, models_of_both_agents())
+		.await
+		.expect("the agents listed their models within the limit");
+}
+
+#[tokio::test]
+#[ignore = "runs Pi as the person set it up"]
+async fn real_agent_pi_starts_with_a_picked_model() {
+	timeout(LIMIT, pi_on_a_picked_model())
+		.await
+		.expect("Pi started within the limit");
+}
+
+/// The host lists the models of both agents after it detects them, each with
+/// the values that a session's options take.
+async fn models_of_both_agents() {
+	let host = Host::start().await;
+
+	let claude_code = host.models("claude-code").await;
+	let pi = host.models("pi").await;
+
+	host.stop().await;
+
+	let values: Vec<&str> = claude_code.iter().map(|model| return model.value.as_str()).collect();
+
+	assert!(values.contains(&"default") && values.contains(&"haiku"), "the models of Claude Code: {values:?}");
+	assert!(
+		claude_code.iter().all(|model| return !model.efforts.is_empty()),
+		"every model of Claude Code has efforts: {claude_code:?}"
+	);
+
+	assert!(pi.iter().all(|model| return model.value.contains('/')), "each value of Pi names its provider: {pi:?}");
+}
+
+/// The person picks a model of Pi with the thinking level `low`. Pi starts on
+/// them, and the new session shows both as its options, with no prompt sent.
+async fn pi_on_a_picked_model() {
+	let host = Host::start().await;
+	let models = host.models("pi").await;
+
+	let offers_low = |model: &&AgentModel| return model.efforts.iter().any(|effort| return effort.value == "low");
+	let picked = models
+		.iter()
+		.filter(offers_low)
+		.find(|model| return model.value.contains("haiku"))
+		.or_else(|| return models.iter().find(offers_low))
+		.expect("Pi offers a model that thinks at low")
+		.value
+		.clone();
+
+	let mut client = Client::connect(&host, "A").await;
+	let model = json!({ "model": picked, "effort": "low" });
+	let session = client.create_with("pi", Some(&model)).await;
+
+	let (current, level) = loop {
+		let update = client.next_update().await;
+
+		if let (Some(current), Some(level)) =
+			(current_value_of(&update, "model"), current_value_of(&update, "thinkingLevel"))
+		{
+			break (current, level);
+		}
+	};
+
+	client.call("session/close", json!({ "session": session.identifier })).await;
+	host.stop().await;
+
+	assert_eq!(current, picked);
+	assert_eq!(level, "low");
 }
 
 async fn exchange() {
@@ -490,6 +569,7 @@ fn model_of(update: &Update) -> Option<(String, Vec<String>)> {
 /// temporary folder, with the project `real` in it.
 struct Host {
 	directory: TempDir,
+	statuses: AgentStatuses,
 	sessions: Sessions,
 	socket: PathBuf,
 	serving: JoinHandle<std::io::Result<()>>,
@@ -538,7 +618,7 @@ impl Host {
 		let sessions = Sessions::new(
 			plugins,
 			environment,
-			statuses,
+			statuses.clone(),
 			Arc::new(projects),
 			SessionOptions::default(),
 			Arc::new(store),
@@ -550,7 +630,22 @@ impl Host {
 		let server = Server::new(add_session_methods(Router::new(), &sessions));
 		let serving = tokio::spawn(async move { server.serve(listener).await });
 
-		return Self { directory, sessions, socket, serving };
+		return Self { directory, statuses, sessions, socket, serving };
+	}
+
+	/// The models of `agent`, once the host has listed them.
+	async fn models(&self, agent: &str) -> Vec<AgentModel> {
+		let agent = AgentIdentifier::new(agent);
+
+		loop {
+			let models = self.statuses.models(&agent);
+
+			if !models.is_empty() {
+				return models;
+			}
+
+			tokio::time::sleep(Duration::from_millis(200)).await;
+		}
 	}
 
 	async fn stop(self) {
@@ -590,10 +685,19 @@ impl Client {
 	/// Creates a session of Claude Code in the project `real`, and subscribes
 	/// to it.
 	async fn create(&mut self) -> Session {
-		let result = self
-			.call("session/create", json!({ "project": "real", "agent": "claude-code" }))
-			.await;
+		return self.create_with("claude-code", None).await;
+	}
 
+	/// Creates a session of `agent` in the project `real`, on `model` when
+	/// it is given, and subscribes to it.
+	async fn create_with(&mut self, agent: &str, model: Option<&Value>) -> Session {
+		let mut parameters = json!({ "project": "real", "agent": agent });
+
+		if let Some(model) = model {
+			parameters["model"] = model.clone();
+		}
+
+		let result = self.call("session/create", parameters).await;
 		let session: Session = serde_json::from_value(result).expect("the session decodes");
 		self.subscribe(&session).await;
 
