@@ -27,7 +27,9 @@ use tokio::sync::mpsc;
 
 use super::bottom;
 use super::rect;
+use super::right;
 use super::runtime_with;
+use super::same;
 use super::tree;
 use crate::host::CLIENT_NAME;
 use crate::shell::Answer;
@@ -37,9 +39,13 @@ use crate::shell::Refusal;
 use crate::shell::Reply;
 use crate::shell::ShellState;
 use crate::shell::fixtures;
+use crate::theme::dark;
 
 /// The identifier of the recorded permission request.
 const REQUEST: &str = "00000000-0000-4000-8000-000000000023";
+
+/// The threat model of T-0028, on the main branch of the Documentation repository.
+const THREAT_MODEL: &str = "https://github.com/JadeCommunity/Documentation/blob/main/threat-model.md";
 
 fn window(state: ShellState) -> (Runtime<ShellState>, mpsc::UnboundedReceiver<Intent>) {
 	let (outbox, intents) = Outbox::channel();
@@ -98,6 +104,29 @@ fn permission_request_sits_between_the_transcript_and_the_composer() {
 
 	assert!(bottom(rect(&runtime, &key(""))) <= rect(&runtime, "composer")[1]);
 	assert!(bottom(rect(&runtime, "session/body")) <= rect(&runtime, &key(""))[1]);
+}
+
+#[test]
+fn permission_card_ends_its_header_with_a_link_that_asks_who_can_answer() {
+	let (runtime, _) = window(fixtures::claude_code_permission_request());
+	let link = rect(&runtime, &key("/who-can-answer"));
+	let padding = dark().theme.spacing.medium;
+
+	assert!(tree(&runtime).contains("Who can answer this?"));
+	assert!(same(right(link), right(rect(&runtime, &key(""))) - padding), "the link does not end the header");
+	assert!(bottom(link) <= rect(&runtime, &key("/title"))[1], "the link is not above what the agent asks");
+	assert!(link[3] >= 24.0, "the link is smaller than the 24 points of WCAG level AA");
+}
+
+#[test]
+fn permission_link_opens_the_threat_model_in_the_browser_and_answers_nothing() {
+	let (mut runtime, mut intents) = window(fixtures::claude_code_permission_request());
+
+	sent(&mut intents);
+	click(&mut runtime, &key("/who-can-answer"));
+
+	assert_eq!(runtime.take_url_requests(), [THREAT_MODEL]);
+	assert_eq!(sent(&mut intents), Vec::<Intent>::new(), "the link sent an answer");
 }
 
 #[test]
