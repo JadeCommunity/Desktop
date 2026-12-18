@@ -3,6 +3,9 @@ use crate::command::Command;
 use crate::session::Session;
 use jade_protocol::ConfigurationOptionValue;
 use jade_protocol::ContentBlock;
+use jade_protocol::PlanEntry;
+use jade_protocol::PlanEntryIdentifier;
+use jade_protocol::PlanEntryPriority;
 use jade_protocol::PlanEntryStatus;
 use jade_protocol::PromptContent;
 use jade_protocol::QuestionAnswer;
@@ -16,7 +19,7 @@ use serde_json::json;
 
 fn started() -> Session {
 	let mut session = Session::new("session-1");
-	session.start(None);
+	session.start(None, Vec::new());
 
 	return session;
 }
@@ -203,7 +206,7 @@ fn a_prompt_after_a_cancel_gets_its_own_turn_and_the_old_one_is_dropped() {
 
 #[test]
 fn a_new_session_has_no_resume_argument_and_a_resumed_one_has_it() {
-	let launch = Session::new("session-1").start(None);
+	let launch = Session::new("session-1").start(None, Vec::new());
 
 	assert!(!launch.arguments.iter().any(|argument| return argument == "--resume"));
 	assert!(
@@ -220,7 +223,7 @@ fn a_new_session_has_no_resume_argument_and_a_resumed_one_has_it() {
 			.any(|pair| return pair == ["--input-format", "stream-json"])
 	);
 
-	let launch = Session::new("session-1").start(Some("abc"));
+	let launch = Session::new("session-1").start(Some("abc"), Vec::new());
 
 	assert_eq!(launch.arguments[launch.arguments.len() - 2..], ["--resume", "abc"]);
 }
@@ -228,7 +231,7 @@ fn a_new_session_has_no_resume_argument_and_a_resumed_one_has_it() {
 #[test]
 fn the_launch_turns_the_plan_tools_on() {
 	for agent_session in [None, Some("abc")] {
-		let launch = Session::new("session-1").start(agent_session);
+		let launch = Session::new("session-1").start(agent_session, Vec::new());
 
 		assert_eq!(
 			launch.environment.get("CLAUDE_CODE_ENABLE_TODO_TOOLS").map(String::as_str),
@@ -276,6 +279,177 @@ fn a_todo_list_becomes_a_plan() {
 			("Write the code", &PlanEntryStatus::Running),
 			("Run the checks", &PlanEntryStatus::Pending),
 		]
+	);
+}
+
+/// A step of a plan as the tests read it: Claude Code's number for it, its
+/// subject and its status.
+type Step<'a> = (Option<&'a str>, &'a str, PlanEntryStatus);
+
+/// A session of Claude Code that resumes with the plan that the host stored.
+fn resumed(plan: &[Step]) -> Session {
+	let entries = plan
+		.iter()
+		.map(|(identifier, content, status)| {
+			return PlanEntry {
+				identifier: identifier.map(PlanEntryIdentifier::new),
+				content: (*content).to_owned(),
+				priority: PlanEntryPriority::Medium,
+				status: status.clone(),
+			};
+		})
+		.collect();
+
+	let mut session = Session::new("session-1");
+	session.start(Some("claude-session-1"), entries);
+	prompt(&mut session);
+
+	return session;
+}
+
+/// Claude Code calls the task tool `tool` with `input`, and the call returns
+/// `result`. Gives the plan that the session shows then.
+fn call_task_tool(
+	session: &mut Session,
+	tool: &str,
+	input: &Value,
+	result: &str,
+) -> Vec<(Option<String>, String, PlanEntryStatus)> {
+	session.on_output(&assistant(&json!([{ "type": "tool_use", "id": "toolu_1", "name": tool, "input": input }])));
+
+	let actions = session.on_output(&tool_result("toolu_1", result, false));
+
+	let plan = actions
+		.iter()
+		.find_map(|action| {
+			let Action::Emit(Update::SessionPlan(plan)) = action else {
+				return None;
+			};
+
+			return Some(plan);
+		})
+		.expect("a plan");
+
+	return plan
+		.entries
+		.iter()
+		.map(|entry| {
+			let identifier = entry
+				.identifier
+				.as_ref()
+				.map(|identifier| return identifier.as_str().to_owned());
+
+			return (identifier, entry.content.clone(), entry.status.clone());
+		})
+		.collect();
+}
+
+fn step(identifier: &str, content: &str, status: PlanEntryStatus) -> (Option<String>, String, PlanEntryStatus) {
+	return (Some(identifier.to_owned()), content.to_owned(), status);
+}
+
+#[test]
+fn a_resumed_plan_applies_an_update_of_a_task_made_before_the_restart() {
+	let mut session = resumed(&[
+		(Some("1"), "Write one", PlanEntryStatus::Completed),
+		(Some("2"), "Write two", PlanEntryStatus::Pending),
+	]);
+
+	let plan = call_task_tool(
+		&mut session,
+		"TaskUpdate",
+		&json!({ "taskId": "2", "status": "completed" }),
+		"Updated task #2 status",
+	);
+
+	assert_eq!(
+		plan,
+		[step("1", "Write one", PlanEntryStatus::Completed), step("2", "Write two", PlanEntryStatus::Completed)]
+	);
+}
+
+#[test]
+fn a_task_created_after_a_resume_comes_after_the_resumed_plan() {
+	let mut session = resumed(&[
+		(Some("1"), "Write one", PlanEntryStatus::Completed),
+		(Some("2"), "Write two", PlanEntryStatus::Completed),
+	]);
+
+	let plan = call_task_tool(
+		&mut session,
+		"TaskCreate",
+		&json!({ "subject": "Write three", "description": "Write the word three" }),
+		"Task #3 created successfully: Write three",
+	);
+
+	assert_eq!(
+		plan,
+		[
+			step("1", "Write one", PlanEntryStatus::Completed),
+			step("2", "Write two", PlanEntryStatus::Completed),
+			step("3", "Write three", PlanEntryStatus::Pending),
+		]
+	);
+}
+
+/// Claude Code numbers its tasks for good, so after task 1 was deleted the
+/// first step is task 2.
+#[test]
+fn a_resumed_plan_finds_a_task_by_its_number_after_a_deletion() {
+	let mut session = resumed(&[
+		(Some("2"), "Write two", PlanEntryStatus::Pending),
+		(Some("3"), "Write three", PlanEntryStatus::Pending),
+	]);
+
+	let plan = call_task_tool(
+		&mut session,
+		"TaskUpdate",
+		&json!({ "taskId": "2", "status": "completed" }),
+		"Updated task #2 status",
+	);
+
+	assert_eq!(
+		plan,
+		[step("2", "Write two", PlanEntryStatus::Completed), step("3", "Write three", PlanEntryStatus::Pending)]
+	);
+}
+
+#[test]
+fn a_resumed_plan_stored_without_numbers_numbers_its_tasks_by_position() {
+	let mut session =
+		resumed(&[(None, "Write one", PlanEntryStatus::Completed), (None, "Write two", PlanEntryStatus::Pending)]);
+
+	let plan = call_task_tool(
+		&mut session,
+		"TaskUpdate",
+		&json!({ "taskId": "2", "status": "completed" }),
+		"Updated task #2 status",
+	);
+
+	assert_eq!(
+		plan,
+		[step("1", "Write one", PlanEntryStatus::Completed), step("2", "Write two", PlanEntryStatus::Completed)]
+	);
+}
+
+#[test]
+fn a_resumed_plan_is_not_shown_again_when_the_session_starts() {
+	let entries = vec![PlanEntry {
+		identifier: Some(PlanEntryIdentifier::new("1")),
+		content: "Write one".to_owned(),
+		priority: PlanEntryPriority::Medium,
+		status: PlanEntryStatus::Completed,
+	}];
+
+	let launch = Session::new("session-1").start(Some("claude-session-1"), entries);
+
+	assert!(
+		!launch
+			.actions
+			.iter()
+			.any(|action| return matches!(action, Action::Emit(Update::SessionPlan(_)))),
+		"{:?}",
+		launch.actions
 	);
 }
 

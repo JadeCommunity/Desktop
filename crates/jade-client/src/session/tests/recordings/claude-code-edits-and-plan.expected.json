@@ -141,11 +141,13 @@
 	"plan": {
 		"entries": [
 			{
+				"identifier": "1",
 				"content": "Create notes.txt",
 				"priority": "medium",
 				"status": "completed"
 			},
 			{
+				"identifier": "2",
 				"content": "Edit notes.txt",
 				"priority": "medium",
 				"status": "completed"

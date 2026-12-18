@@ -3,8 +3,10 @@
 //! A recording is a file of `recordings/<name>.jsonl`, one event for each line:
 //!
 //! - `{"start": {"agentSession": null}}` starts the session, or resumes it.
-//!   The expected `arguments`, `environment` and `actions` are what the
-//!   driver asks the host.
+//!   A `plan` beside `agentSession` is the plan that the host stored for a
+//!   session that resumes, and none is a plan with no entries. The expected
+//!   `arguments`, `environment` and `actions` are what the driver asks the
+//!   host.
 //! - `{"line": {...}}` is a line that Claude Code printed, as JSON.
 //! - `{"command": ...}` is a command of the person, and `sent` is the frame
 //!   that a working client wrote to Claude Code for it.
@@ -18,6 +20,7 @@ use crate::action::Action;
 use crate::action::Launch;
 use crate::command::Command;
 use crate::session::Session;
+use jade_protocol::Plan;
 use serde_json::Value;
 use serde_json::json;
 use std::fs;
@@ -82,9 +85,7 @@ pub fn play(name: &str) -> Vec<Step> {
 
 fn apply(session: &mut Session, event: &Value) -> Vec<Action> {
 	if let Some(start) = event.get("start") {
-		let agent_session = start.get("agentSession").and_then(Value::as_str);
-
-		return session.start(agent_session).actions;
+		return start_session(session, start).actions;
 	}
 
 	if let Some(line) = event.get("line") {
@@ -104,13 +105,22 @@ fn apply(session: &mut Session, event: &Value) -> Vec<Action> {
 	panic!("an event with no start, line, command or exit: {event}");
 }
 
+/// Starts `session` as the `start` member of an event says.
+fn start_session(session: &mut Session, start: &Value) -> Launch {
+	let agent_session = start.get("agentSession").and_then(Value::as_str);
+	let plan: Plan = start
+		.get("plan")
+		.map_or_default(|plan| return serde_json::from_value(plan.clone()).expect("a plan"));
+
+	return session.start(agent_session, plan.entries);
+}
+
 /// What the session asked of the host when it started.
 pub fn start_launch(name: &str) -> Launch {
 	let text = fs::read_to_string(path(name)).expect("the recording exists");
 	let event: Value = serde_json::from_str(text.lines().next().expect("a first event")).expect("an event is JSON");
-	let agent_session = event["start"]["agentSession"].as_str();
 
-	return Session::new("session-1").start(agent_session);
+	return start_session(&mut Session::new("session-1"), &event["start"]);
 }
 
 /// Writes the expected actions of every recording again.

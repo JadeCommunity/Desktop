@@ -12,6 +12,7 @@ use bindings::exports::jade::host::driver;
 use bindings::jade::host::programs;
 use bindings::jade::host::settings::Setting;
 use jade_protocol::ConfigurationOptionValue;
+use jade_protocol::Plan;
 use jade_protocol::PromptContent;
 use jade_protocol::QuestionAnswer;
 use serde::Serialize;
@@ -82,8 +83,12 @@ fn read_sign_in() -> agents::SignIn {
 
 impl driver::Guest for Plugin {
 	fn start(session: driver::SessionStart) -> driver::Launch {
+		// A plan that does not decode is the host's mistake, and the session
+		// starts without one rather than not at all.
+		let plan = serde_json::from_str::<Plan>(&session.plan).unwrap_or_default();
+
 		let mut state = Session::new(&session.session);
-		let launch = state.start(session.agent_session.as_deref());
+		let launch = state.start(session.agent_session.as_deref(), plan.entries);
 
 		SESSIONS.with_borrow_mut(|sessions| return sessions.insert(session.session, state));
 

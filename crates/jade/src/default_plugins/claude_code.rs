@@ -166,13 +166,19 @@ async fn claude_code_older_than_the_oldest_supported_version_needs_an_update() {
 	assert!(hint.contains("2.1.332"), "{hint}");
 }
 
-fn session_start(agent_session: Option<&Value>) -> SessionStart {
+/// The start of a session as the `start` member of an event of a recording says.
+fn session_start(start: &Value) -> SessionStart {
 	return SessionStart {
 		session: SessionIdentifier::new("session-1"),
 		agent: AgentIdentifier::new(AGENT),
 		folder: "/work/project".to_owned(),
-		agent_session: agent_session.and_then(Value::as_str).map(AgentSessionIdentifier::new),
-		plan: Plan::default(),
+		agent_session: start
+			.get("agentSession")
+			.and_then(Value::as_str)
+			.map(AgentSessionIdentifier::new),
+		plan: start
+			.get("plan")
+			.map_or_default(|plan| return serde_json::from_value::<Plan>(plan.clone()).expect("a plan")),
 	};
 }
 
@@ -233,7 +239,7 @@ async fn translate(plugin: &Plugin, event: &Value) -> Vec<DriverAction> {
 	let session = SessionIdentifier::new("session-1");
 
 	if let Some(start) = event.get("start") {
-		let launch = within(plugin.start_session(&session_start(start.get("agentSession"))))
+		let launch = within(plugin.start_session(&session_start(start)))
 			.await
 			.expect("the session starts");
 

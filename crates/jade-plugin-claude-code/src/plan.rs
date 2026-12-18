@@ -4,12 +4,15 @@ use crate::tool::TASK_CREATE_TOOL;
 use crate::tool::TASK_UPDATE_TOOL;
 use crate::tool::TODO_TOOL;
 use jade_protocol::PlanEntry;
+use jade_protocol::PlanEntryIdentifier;
 use jade_protocol::PlanEntryPriority;
 use jade_protocol::PlanEntryStatus;
 use serde_json::Value;
 
 struct Task {
-	identifier: String,
+	/// Claude Code's number for the task, or nothing for an entry of a todo list.
+	identifier: Option<PlanEntryIdentifier>,
+
 	content: String,
 	status: PlanEntryStatus,
 }
@@ -21,6 +24,26 @@ pub struct Plan {
 }
 
 impl Plan {
+	/// The plan that the host stored for a session that starts again, so that
+	/// Claude Code's changes of the tasks it made before apply (D-0098). An
+	/// entry stored before entries had identifiers gets its position plus one,
+	/// which is Claude Code's number for it unless a task was deleted.
+	pub fn restore(entries: Vec<PlanEntry>) -> Self {
+		let tasks = entries
+			.into_iter()
+			.enumerate()
+			.map(|(index, entry)| {
+				let identifier = entry
+					.identifier
+					.unwrap_or_else(|| return PlanEntryIdentifier::new((index + 1).to_string()));
+
+				return Task { identifier: Some(identifier), content: entry.content, status: entry.status };
+			})
+			.collect();
+
+		return Self { tasks };
+	}
+
 	/// Applies a call of a tool that changes the plan. Returns whether the
 	/// plan changed.
 	///
@@ -44,7 +67,7 @@ impl Plan {
 			.iter()
 			.map(|task| {
 				return PlanEntry {
-					identifier: None,
+					identifier: task.identifier.clone(),
 					content: task.content.clone(),
 					priority: PlanEntryPriority::Medium,
 					status: task.status.clone(),
@@ -61,15 +84,14 @@ impl Plan {
 
 		self.tasks = todos
 			.iter()
-			.enumerate()
-			.filter_map(|(index, todo)| {
+			.filter_map(|todo| {
 				let content = todo.get("content")?.as_str()?.to_owned();
 				let status = todo
 					.get("status")
 					.and_then(Value::as_str)
 					.map_or(PlanEntryStatus::Pending, status_of);
 
-				return Some(Task { identifier: index.to_string(), content, status });
+				return Some(Task { identifier: None, content, status });
 			})
 			.collect();
 
@@ -88,8 +110,11 @@ impl Plan {
 			.filter(|digits| return !digits.is_empty())
 			.unwrap_or_else(|| return (self.tasks.len() + 1).to_string());
 
-		self.tasks
-			.push(Task { identifier, content: subject.to_owned(), status: PlanEntryStatus::Pending });
+		self.tasks.push(Task {
+			identifier: Some(PlanEntryIdentifier::new(identifier)),
+			content: subject.to_owned(),
+			status: PlanEntryStatus::Pending,
+		});
 
 		return true;
 	}
@@ -99,7 +124,11 @@ impl Plan {
 			return false;
 		};
 
-		let Some(position) = self.tasks.iter().position(|task| return task.identifier == identifier) else {
+		let Some(position) = self
+			.tasks
+			.iter()
+			.position(|task| return task.identifier.as_ref().map(PlanEntryIdentifier::as_str) == Some(identifier))
+		else {
 			return false;
 		};
 
