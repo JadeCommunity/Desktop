@@ -17,6 +17,7 @@ use super::runtime_with;
 use super::tree;
 use crate::shell::Intent;
 use crate::shell::Outbox;
+use crate::shell::SessionOverlay;
 use crate::shell::ShellState;
 use crate::shell::compact;
 use crate::shell::fixtures;
@@ -130,6 +131,70 @@ fn session_configuration_option_that_keeps_its_value_sends_nothing() {
 	runtime.frame(0.0);
 
 	assert_eq!(sent(&mut intents), Vec::<Intent>::new());
+}
+
+/// Whether anything keyed `key` is drawn, including an element that is still leaving.
+fn drawn(runtime: &Runtime<ShellState>, key: &str) -> bool {
+	return runtime
+		.elements()
+		.iter()
+		.any(|element| return element.key.as_deref() == Some(key));
+}
+
+/// A press and release at the centre of `rect`, then a frame with no time passing, as on a clock that does not
+/// move.
+fn press(runtime: &mut Runtime<ShellState>, rect: [f32; 4]) {
+	let (horizontal, vertical) = (rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0);
+
+	runtime.pointer_move(horizontal, vertical);
+	runtime.pointer_down(horizontal, vertical);
+	runtime.pointer_up(horizontal, vertical);
+	runtime.frame(0.0);
+}
+
+/// Opens the picker of `option` and returns the key of its list.
+fn open_picker(runtime: &mut Runtime<ShellState>, option: &str) -> String {
+	let list = ["option/", option, "-content"].concat();
+
+	runtime.click(&["option/", option, "-trigger"].concat());
+	runtime.frame(0.0);
+	assert!(drawn(runtime, &list), "the picker of {option} does not open");
+
+	return list;
+}
+
+fn assert_closed(runtime: &Runtime<ShellState>, list: &str, how: &str) {
+	let overlay = runtime.state.open_session().map(|open| return &open.overlay);
+
+	assert_eq!(overlay, Some(&SessionOverlay::None), "the picker stays open after {how}");
+	assert!(!drawn(runtime, list), "the list stays on screen after {how} until time passes");
+}
+
+#[test]
+fn session_option_pickers_close_at_once_on_a_pick_on_escape_and_on_a_click_outside() {
+	for (option, pick) in [("model", OPUS), ("thinkingLevel", "High")] {
+		let (mut runtime, _) = window(fixtures::pi_configuration());
+
+		let list = open_picker(&mut runtime, option);
+		let choice = runtime
+			.find_all_by_role("option", pick)
+			.first()
+			.map_or_else(|| panic!("the picker of {option} has no {pick}"), |element| return element.rect);
+
+		press(&mut runtime, choice);
+		assert_closed(&runtime, &list, "a pick");
+
+		let list = open_picker(&mut runtime, option);
+
+		key(&mut runtime, Key::Escape);
+		assert_closed(&runtime, &list, "Escape");
+
+		let list = open_picker(&mut runtime, option);
+		let outside = super::rect(&runtime, "session/title");
+
+		press(&mut runtime, outside);
+		assert_closed(&runtime, &list, "a click outside");
+	}
 }
 
 #[test]
