@@ -126,12 +126,11 @@ impl PluginHost {
 	///
 	/// A value that is not valid does not stop the host: the setting takes its
 	/// default, and the problem goes to [`settings_problems`](Self::settings_problems).
-	/// A plugin that has an instance drops it, and the next call starts one that
-	/// follows the new settings.
+	/// The calls that start after it read the new settings.
 	pub fn configure(&mut self, configuration: &Configuration) {
 		let mut problems = Vec::new();
 
-		for (identifier, plugin) in &mut self.plugins {
+		for (identifier, plugin) in &self.plugins {
 			let settings = PluginSettings::resolve(plugin.manifest(), configuration.plugins.get(identifier));
 
 			problems.extend(settings.problems().iter().cloned());

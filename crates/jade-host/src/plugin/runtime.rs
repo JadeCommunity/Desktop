@@ -166,14 +166,19 @@ impl Running {
 		return self.driver.clone();
 	}
 
-	/// Calls `agents.detect`. The plugin reaches its programs.
+	/// Calls `agents.detect`. The plugin reaches its programs, and asking for
+	/// the program named `replacement.0` runs `replacement.1` (see
+	/// [`ProgramAccess::with_replacement`]).
 	pub(super) async fn detect(
 		&mut self,
 		agent: &str,
 		settings: &[Setting],
+		replacement: Option<(String, String)>,
 		limits: &PluginLimits,
 	) -> Result<agents::Status, CallError> {
-		self.store.data_mut().programs.set_available(true);
+		let programs = &mut self.store.data_mut().programs;
+		programs.set_available(true);
+		programs.set_replacement(replacement);
 
 		let call = self.agents.call_detect(&mut self.store, agent, settings);
 		let outcome = timeout(limits.call_duration, call).await;

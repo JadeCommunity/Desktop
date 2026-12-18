@@ -537,8 +537,8 @@ fn host_reports_settings_for_a_plugin_that_is_not_loaded_and_keeps_running() {
 	assert!(message.contains("gone"), "{message}");
 	assert_eq!(
 		host.plugin("my-plugin")
-			.and_then(|plugin| return plugin.settings().get("verbose")),
-		Some(&SettingValue::Boolean(true))
+			.and_then(|plugin| return plugin.settings().get("verbose").cloned()),
+		Some(SettingValue::Boolean(true))
 	);
 }
 
@@ -581,20 +581,25 @@ async fn program_access_does_not_give_the_name_of_the_changed_program_to_the_plu
 }
 
 #[tokio::test]
-async fn detection_finds_the_program_that_the_settings_name() {
+async fn changed_program_reaches_the_next_detection_of_the_same_instance() {
 	let plugins = Plugins::new();
 	plugins.add_with_component("behavior", &behavior_manifest("behavior", "0.4.0", "\"programs\"", ""));
 
-	let mut host = plugins.load();
+	let host = plugins.load();
+	let plugin = host.plugin("behavior").expect("the plugin loaded");
+	let configuration =
+		Configuration::parse("[plugins.behavior.settings]\nprogram = \"/bin/sh\"\n").expect("a valid file");
 
-	let before = within(host.detect("behavior", "counter")).await.expect("the call works");
+	let before = within(plugin.detect("counter")).await.expect("the call works");
 
-	host.configure(
-		&Configuration::parse("[plugins.behavior.settings]\nprogram = \"/bin/sh\"\n").expect("a valid file"),
-	);
+	plugin.set_settings(PluginSettings::resolve(plugin.manifest(), configuration.plugins.get("behavior")));
+	let changed = within(plugin.detect("counter")).await.expect("the call works");
 
-	let after = within(host.detect("behavior", "counter")).await.expect("the call works");
+	plugin.set_settings(PluginSettings::defaults(plugin.manifest()));
+	let reset = within(plugin.detect("counter")).await.expect("the call works");
 
 	assert_eq!(before.version, None);
-	assert_eq!(after.version.as_deref(), Some("/bin/sh"));
+	assert_eq!(changed.version.as_deref(), Some("/bin/sh"));
+	assert_eq!(reset.version, None);
+	assert_eq!(plugin.instantiation_count(), 1);
 }
