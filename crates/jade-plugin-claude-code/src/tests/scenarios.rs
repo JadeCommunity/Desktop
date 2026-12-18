@@ -308,6 +308,36 @@ fn a_two_step_task_becomes_a_plan_with_both_steps() {
 	);
 }
 
+/// Claude Code resumes a session whose first task is done, and marks the
+/// second one done without listing its tasks first (T-0068).
+#[test]
+fn a_resumed_session_keeps_its_plan() {
+	let steps = play("resumed-plan");
+
+	let plan = actions(&steps)
+		.into_iter()
+		.rev()
+		.find_map(|action| {
+			let Action::Emit(Update::SessionPlan(plan)) = action else {
+				return None;
+			};
+
+			return Some(plan);
+		})
+		.expect("the session reports a plan");
+
+	let entries: Vec<(&str, String)> = plan
+		.entries
+		.iter()
+		.map(|entry| return (entry.content.as_str(), entry.status.to_string()))
+		.collect();
+
+	assert_eq!(
+		entries,
+		[("Write the word one", "completed".to_owned()), ("Write the word two", "completed".to_owned())]
+	);
+}
+
 #[test]
 fn the_search_that_loads_the_task_tools_shows_no_tool_call() {
 	let steps = play("two-step-plan");
