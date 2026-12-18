@@ -28,6 +28,7 @@ use std::io::BufReader;
 use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::UnixListener;
+use std::os::unix::net::UnixStream as BlockingUnixStream;
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::Command;
@@ -76,13 +77,13 @@ fn write_configuration(sandbox: &Sandbox, text: &str) {
 }
 
 /// Leaves a socket file in the state directory that nothing listens on, as a
-/// host that crashed does.
+/// host that crashed does, and waits until a connection to it is refused.
 ///
 /// A child that another test spawns while the listener is open holds a copy
 /// of it until it runs its program, so the listener can outlive its drop
 /// (T-0065). The thread below plays that child on every run. It keeps the
-/// listener until a connection closes without sending anything, as a check
-/// for a listener does, and drops the connections of `jade status`.
+/// listener until a connection closes without sending anything, as the wait
+/// does, and drops the connections of `jade status`.
 fn leave_a_socket_behind(sandbox: &Sandbox) {
 	fs::create_dir_all(sandbox.state()).expect("the state directory");
 
@@ -99,6 +100,18 @@ fn leave_a_socket_behind(sandbox: &Sandbox) {
 			}
 		}
 	});
+
+	let deadline = Instant::now() + LIMIT;
+
+	while BlockingUnixStream::connect(sandbox.socket()).is_ok() {
+		assert!(
+			Instant::now() < deadline,
+			"something still listens on {} {LIMIT:?} after the test dropped its listener",
+			sandbox.socket().display()
+		);
+
+		thread::sleep(Duration::from_millis(50));
+	}
 
 	assert!(sandbox.socket().exists(), "the socket file was not left behind");
 }
