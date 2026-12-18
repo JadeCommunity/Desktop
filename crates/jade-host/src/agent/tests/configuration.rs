@@ -1,4 +1,7 @@
+use super::script::done;
+use super::script::ends_turn;
 use super::script::print;
+use super::script::texts_of;
 use super::support::Fixture;
 use jade_protocol::ConfigurationOptionControl;
 use jade_protocol::Update;
@@ -71,6 +74,58 @@ async fn a_configuration_option_change_starts_the_agent_of_a_reopened_session() 
 		.await;
 
 	assert!(fixture.sessions.has_agent(&session.identifier));
+}
+
+#[tokio::test]
+async fn a_picked_configuration_option_is_set_again_after_a_restart() {
+	let script =
+		json!({ "start": [options("small")], "configure": ["echo", options("large")], "prompt": [done("endTurn")] });
+	let mut fixture = Fixture::new(&script);
+	let mut client = fixture.client().await;
+	let session = client.create("first").await;
+
+	client.updates_until(|update| return model_of(update).is_some()).await;
+
+	let change =
+		json!({ "session": session.identifier, "option": "model", "value": { "type": "select", "value": "large" } });
+
+	client
+		.call("session/set_config_option", &change)
+		.await
+		.expect("the option changes");
+
+	client
+		.updates_until(|update| return model_of(update).as_deref() == Some("large"))
+		.await;
+
+	drop(client);
+	fixture.restart().await;
+
+	let mut client = fixture.client().await;
+	client.subscribe(&session.identifier).await;
+
+	client.prompt(&session.identifier, "hello").await.expect("the prompt is sent");
+
+	let updates = client.updates_until(ends_turn).await;
+	let configure = json!({ "type": "configure", "option": "model", "value": { "type": "select", "value": "large" } });
+
+	assert_eq!(texts_of(&updates, "reply-0"), vec![configure.to_string()]);
+	assert_eq!(updates.iter().rev().find_map(model_of), Some("large".to_owned()));
+}
+
+#[tokio::test]
+async fn a_new_session_sends_no_configuration_option() {
+	let script = json!({ "start": [options("small")], "configure": ["echo"], "prompt": [done("endTurn")] });
+	let fixture = Fixture::new(&script);
+	let mut client = fixture.client().await;
+	let session = client.create("first").await;
+
+	client.prompt(&session.identifier, "hello").await.expect("the prompt is sent");
+
+	let updates = client.updates_until(ends_turn).await;
+
+	assert_eq!(updates.iter().rev().find_map(model_of), Some("small".to_owned()));
+	assert_eq!(texts_of(&updates, "reply-0"), Vec::<String>::new());
 }
 
 #[tokio::test]

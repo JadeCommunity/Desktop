@@ -184,8 +184,24 @@ impl Run {
 
 	/// Carries out `actions`, which the driver returned when the session
 	/// started, then handles the events of the agent until its process ends.
+	///
+	/// Between the two, the driver gets the value that the session showed last
+	/// for each of its configuration options, so that the agent of a session
+	/// that resumes runs with what the person picked (T-0067). The requests
+	/// that wait in the queue come after them.
 	pub(super) async fn run(mut self, actions: Vec<DriverAction>) {
+		// Read before the start actions, which may emit the agent's defaults.
+		let configuration = self.record.configuration_values();
+
 		self.carry_out(actions);
+
+		for (option, value) in configuration {
+			if self.ending.is_some() {
+				break;
+			}
+
+			self.command(&DriverCommand::ChangeConfiguration { option, value }).await;
+		}
 
 		let start_deadline = Instant::now() + self.options.start_limit;
 
