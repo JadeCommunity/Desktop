@@ -21,6 +21,7 @@ mod search_field;
 mod sidebar;
 mod sidebar_group;
 mod spinner;
+mod split_view;
 
 pub use button::Button;
 pub use checkbox::Checkbox;
@@ -37,7 +38,10 @@ pub use menu::Menu;
 pub use menu::MenuEntry;
 pub use option_select::OptionSelect;
 pub use prompt_field::PromptField;
+pub use rune_kit::shell::PaneState;
 pub use search_field::SearchField;
 pub use sidebar::Sidebar;
 pub use sidebar_group::SidebarGroup;
 pub use spinner::Spinner;
+pub use split_view::SplitView;
+pub use split_view::TopRow;

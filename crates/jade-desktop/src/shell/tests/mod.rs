@@ -22,6 +22,7 @@ use crate::theme::Theme;
 
 mod accessibility;
 mod composer;
+mod layout;
 mod new_session;
 mod options;
 mod permission;
@@ -736,6 +737,7 @@ const COMPONENT_SOURCES: &[(&str, &str)] = &[
 	("components/sidebar.rs", include_str!("../../components/sidebar.rs")),
 	("components/sidebar_group.rs", include_str!("../../components/sidebar_group.rs")),
 	("components/spinner.rs", include_str!("../../components/spinner.rs")),
+	("components/split_view.rs", include_str!("../../components/split_view.rs")),
 ];
 
 #[test]
@@ -767,6 +769,7 @@ const VIEW_SOURCES: &[(&str, &str)] = &[
 	("view/connection_status.rs", include_str!("../view/connection_status.rs")),
 	("view/sidebar.rs", include_str!("../view/sidebar.rs")),
 	("view/session_row.rs", include_str!("../view/session_row.rs")),
+	("view/project_mark.rs", include_str!("../view/project_mark.rs")),
 	("view/main_area.rs", include_str!("../view/main_area.rs")),
 	("view/new_session.rs", include_str!("../view/new_session.rs")),
 	("view/session.rs", include_str!("../view/session.rs")),

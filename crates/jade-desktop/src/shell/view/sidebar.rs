@@ -33,18 +33,20 @@ pub fn sidebar(state: &ShellState, theme: &Theme, traffic_lights: f32) -> El {
 		.truncate()
 		.px(theme.spacing.small);
 
-	// The traffic lights sit in the middle of this row. The inset of the sidebar and the padding of the profile keep
-	// its name as far from them as the search icon is from the edge of the sidebar.
+	// The traffic lights sit in the middle of this row, which lines up with the top row of the main panel, below the
+	// frame around it. The inset of the sidebar and the padding of the profile keep its name as far from them as the
+	// search icon is from the edge of the sidebar.
 	let first_row = row()
 		.key("sidebar-top")
 		.w_full()
-		.h(theme.sizes.header_height)
+		.h(theme.sizes.frame_inset + theme.sizes.header_height)
+		.pt(theme.sizes.frame_inset)
 		.items_center()
 		.pl(traffic_lights)
 		.child(profile);
 
 	let mut list = Sidebar::new("Sessions")
-		.header(first_row)
+		.first_row(first_row)
 		.header(tools(state, theme))
 		.footer(connection_status(&state.connection, theme));
 
@@ -79,12 +81,7 @@ pub fn sidebar(state: &ShellState, theme: &Theme, traffic_lights: f32) -> El {
 		list = list.item(empty(theme, "no-match", "No session matches"));
 	}
 
-	return col()
-		.key("sidebar-region")
-		.w(theme.sizes.sidebar_width)
-		.h_full()
-		.fill(colors.background_sidebar)
-		.child(list.build());
+	return list.build();
 }
 
 /// The search field, which filters the rows, and beside it the button that starts a session.

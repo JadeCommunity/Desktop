@@ -32,13 +32,14 @@ pub fn application() -> App<ShellState> {
 
 /// The frame of the window: the content under a transparent title bar, with the traffic lights placed by Jade.
 ///
-/// On macOS the lights sit in the middle of the band that the sidebar's first row and the header of the main area
-/// share, in line with the content of the sidebar. `AppKit` would put them at the top-left corner, over the name of
-/// the profile.
+/// On macOS the lights sit in the middle of the band that the sidebar's first row and the top row of the main panel
+/// share, below the frame around the panel and in line with the content of the sidebar. `AppKit` would put them at
+/// the top-left corner, over the name of the profile. Only the regions that the views mark move the window, so that
+/// `AppKit`'s band of 28 points does not decide where a drag starts.
 #[must_use]
 pub fn window_chrome() -> Chrome {
 	let theme = Theme::dark();
-	let top = (theme.sizes.header_height - Chrome::TRAFFIC_LIGHT) / 2.0;
+	let top = theme.sizes.frame_inset + (theme.sizes.header_height - Chrome::TRAFFIC_LIGHT) / 2.0;
 
-	return Chrome { traffic_lights: Some((theme.spacing.large, top)), ..Chrome::DEFAULT };
+	return Chrome { traffic_lights: Some((theme.spacing.large, top)), drag_regions: true, ..Chrome::DEFAULT };
 }

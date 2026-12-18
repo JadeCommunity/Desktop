@@ -22,6 +22,7 @@ use crate::components::Sidebar;
 use crate::components::SidebarGroup;
 use crate::components::Spinner;
 use crate::icons::generated::REICON_EDIT;
+use crate::icons::generated::REICON_MORE_H;
 use crate::theme::Theme;
 
 const COLUMN_WIDTH: f32 = 260.0;
@@ -87,7 +88,14 @@ fn side_by_side() -> Story<Components> {
 					.child(Button::secondary("Add a folder").build())
 					.child(Button::danger("Delete").build()),
 			))
-			.child(labelled(theme, "IconButton", IconButton::new(&REICON_EDIT, "New session").build()))
+			.child(labelled(
+				theme,
+				"IconButton",
+				row()
+					.gap(theme.spacing.small)
+					.child(IconButton::new(&REICON_EDIT, "New session").build())
+					.child(IconButton::quiet(&REICON_MORE_H, "Session actions").build()),
+			))
 			.child(labelled(theme, "Spinner", Spinner::build()));
 
 		let search = SearchField::new(&state.search, "⌘K")

@@ -8,33 +8,44 @@ use rune::text;
 
 use super::new_session::new_session;
 use super::session::session;
+use super::session::top_row;
 use crate::components::Button;
+use crate::components::TopRow;
 use crate::shell::ConnectionState;
 use crate::shell::MainView;
 use crate::shell::ShellState;
 use crate::theme::Theme;
 
-/// What fills the window beside the sidebar: the session that is open, the view that starts one, or why it is empty.
+/// What fills the main panel: the session that is open, the view that starts one, or why it is empty, and what the
+/// panel's top row shows for it.
 ///
 /// While the host is away, a session or a new session that shows stays, and the sidebar says that the application
 /// reconnects. A host that cannot serve this application hides them.
-pub fn main_area(state: &ShellState, theme: &Theme, layer: &mut Vec<El>) -> El {
-	let main = col().key("main").grow(1.0).h_full();
+pub fn main_area(state: &ShellState, theme: &Theme, layer: &mut Vec<El>) -> (El, TopRow) {
+	let main = col().key("main-area").w_full();
 	let reachable = matches!(
 		state.connection,
 		ConnectionState::Connected | ConnectionState::Connecting | ConnectionState::Reconnecting
 	);
 
 	return match &state.main {
-		MainView::NewSession(new) if reachable => main
-			.center()
-			.padding(theme.spacing.extra_large)
-			.child(new_session(state, new, theme)),
-		MainView::Session(open) if reachable => main.child(session(state, open, theme, layer)),
-		MainView::Empty | MainView::NewSession(_) | MainView::Session(_) => main
-			.center()
-			.padding(theme.spacing.extra_large)
-			.child(empty_state(state, theme)),
+		MainView::NewSession(new) if reachable => (
+			main.center()
+				.padding(theme.spacing.extra_large)
+				.child(new_session(state, new, theme)),
+			TopRow::default(),
+		),
+		MainView::Session(open) if reachable => {
+			let top_row = top_row(state, open, theme, layer);
+
+			(main.child(session(state, open, theme, layer)), top_row)
+		}
+		MainView::Empty | MainView::NewSession(_) | MainView::Session(_) => (
+			main.center()
+				.padding(theme.spacing.extra_large)
+				.child(empty_state(state, theme)),
+			TopRow::default(),
+		),
 	};
 }
 

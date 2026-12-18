@@ -28,6 +28,8 @@ use super::SessionGroup;
 use super::is_running;
 use super::session_title;
 use super::system_now;
+use crate::components::PaneState;
+use crate::theme::Theme;
 
 /// How much the clock of the rows may lag behind: they read the time since the last activity in whole minutes.
 const CLOCK_STEP_MILLISECONDS: u64 = 30_000;
@@ -80,6 +82,9 @@ pub struct ShellState {
 
 	/// Who answers the file dialogs, such as the one that adds a folder as a project.
 	pub file_dialogs: FileDialogs,
+
+	/// The width of the sidebar and whether it shows.
+	pub sidebar: PaneState,
 }
 
 impl Default for ShellState {
@@ -100,8 +105,16 @@ impl Default for ShellState {
 			diffs: DiffStates::default(),
 			asks: BTreeMap::new(),
 			file_dialogs: FileDialogs::System,
+			sidebar: fixed_sidebar(),
 		};
 	}
+}
+
+/// The sidebar at the width of D-0091, which its edge does not change yet.
+fn fixed_sidebar() -> PaneState {
+	let width = Theme::dark().sizes.sidebar_width;
+
+	return PaneState::new(width).range(width, width).auto_collapse(false);
 }
 
 impl ShellState {
