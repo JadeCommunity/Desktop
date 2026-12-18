@@ -15,6 +15,7 @@ use jade_protocol::PermissionRequestIdentifier;
 use jade_protocol::PermissionRequestStatus;
 use jade_protocol::QuestionAnswer;
 use jade_protocol::QuestionIdentifier;
+use jade_protocol::QuestionInput;
 use jade_protocol::QuestionOptionIdentifier;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::TextAnswer;
@@ -417,4 +418,58 @@ fn answered_elsewhere_names_a_client_without_a_name_as_another_client() {
 	close(&mut runtime, Ask::Permission(request));
 
 	assert!(tree(&runtime).contains("Another client answered: Allow"));
+}
+
+/// The description of each option of the question, for a screen reader, by the key of the option.
+fn option_descriptions(runtime: &Runtime<ShellState>) -> Vec<(String, Option<String>)> {
+	fn walk(node: &serde_json::Value, found: &mut Vec<(String, Option<String>)>) {
+		if let Some(key) = node["key"].as_str().filter(|key| return key.contains("/option/")) {
+			found.push((key.to_owned(), node["description"].as_str().map(str::to_owned)));
+		}
+
+		for child in node["children"].as_array().into_iter().flatten() {
+			walk(child, found);
+		}
+	}
+
+	let mut found = Vec::new();
+	let tree: serde_json::Value =
+		serde_json::from_str(&tree(runtime)).expect("the accessibility tree of the window is JSON");
+
+	walk(&tree, &mut found);
+
+	return found;
+}
+
+#[test]
+fn question_option_whose_description_repeats_its_label_says_it_once() {
+	let mut state = fixtures::claude_code_question();
+	let identifier = session_of(&state);
+	let mut snapshot = fixtures::question();
+
+	for question in &mut snapshot.questions {
+		if let QuestionInput::Choice(choice) = &mut question.input {
+			choice.options[0].description = Some(choice.options[0].label.clone());
+		}
+	}
+
+	state.show_reading(
+		&identifier,
+		SessionReading { state: Some(snapshot), status: SessionStatus::Ready, closed: Vec::new() },
+	);
+
+	let (runtime, _) = window(state);
+	let descriptions: Vec<Option<String>> = option_descriptions(&runtime)
+		.into_iter()
+		.map(|(_, description)| return description)
+		.collect();
+
+	assert_eq!(descriptions, [None, Some("Choose blue as your preferred color.".to_owned())]);
+}
+
+fn session_of(state: &ShellState) -> SessionIdentifier {
+	return state
+		.open_session()
+		.map(|open| return open.identifier.clone())
+		.expect("a session is open");
 }

@@ -8,6 +8,7 @@ use jade_protocol::PermissionRequest;
 use jade_protocol::Question;
 use jade_protocol::QuestionAnswer;
 use jade_protocol::QuestionInput;
+use jade_protocol::QuestionOption;
 use jade_protocol::SessionSnapshot;
 use jade_protocol::TextInput;
 use rune::Color;
@@ -308,8 +309,8 @@ fn option_rows(question: &Question, choice: &ChoiceInput, can_send: bool, prefix
 			answer: QuestionAnswer::Choice(ChoiceAnswer { options: vec![option.identifier.clone()] }),
 		};
 
-		let description = option.description.as_ref().map(|description| {
-			return text(description.as_str())
+		let description = distinct_description(option).map(|description| {
+			return text(description)
 				.wrap()
 				.font(theme.typography.caption)
 				.color(colors.text_secondary)
@@ -335,8 +336,8 @@ fn option_rows(question: &Question, choice: &ChoiceInput, can_send: bool, prefix
 			)
 			.children(description);
 
-		if let Some(description) = &option.description {
-			row = row.description(description.as_str());
+		if let Some(description) = distinct_description(option) {
+			row = row.description(description);
 		}
 
 		if !can_send {
@@ -368,8 +369,8 @@ fn checkboxes(
 			.disabled(!can_send)
 			.on_toggle(move |state: &mut ShellState| state.toggle_pick(&identifier, &toggled));
 
-		if let Some(description) = &option.description {
-			checkbox = checkbox.description(description.as_str());
+		if let Some(description) = distinct_description(option) {
+			checkbox = checkbox.description(description);
 		}
 
 		return checkbox.build().key([prefix, "/option/", option.identifier.as_str()].concat());
@@ -407,6 +408,14 @@ fn text_field(
 		.radius(theme.radii.medium)
 		.border(theme.sizes.divider, theme.colors.border_default)
 		.child(field);
+}
+
+/// The description of an option, unless it only repeats the label, as Claude Code's descriptions sometimes do.
+fn distinct_description(option: &QuestionOption) -> Option<&str> {
+	return option
+		.description
+		.as_deref()
+		.filter(|description| return !description.trim().eq_ignore_ascii_case(option.label.trim()));
 }
 
 /// The label of an option, which steps back while an answer is on its way.
