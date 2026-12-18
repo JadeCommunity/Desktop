@@ -8,8 +8,6 @@ use jade_protocol::SessionIdentifier;
 use jade_protocol::SessionSnapshot;
 use jade_protocol::Timestamp;
 use jade_protocol::TranscriptEntry;
-use jade_protocol::Turn;
-use jade_protocol::TurnState;
 use rune::Runtime;
 
 use super::runtime_with;
@@ -27,10 +25,6 @@ fn press(runtime: &mut Runtime<ShellState>, key: &str) {
 	runtime.frame(0.0);
 }
 
-fn later(milliseconds: u64) -> Timestamp {
-	return Timestamp(fixtures::NOW.0 + milliseconds);
-}
-
 fn reading(snapshot: SessionSnapshot) -> SessionReading {
 	return SessionReading { state: Some(snapshot), status: SessionStatus::Ready };
 }
@@ -40,7 +34,7 @@ fn session_transcript_folds_the_tool_calls_of_claude_code_under_one_line_and_sho
 	let tree = tree(&runtime_with(fixtures::claude_code_edits_and_plan()));
 
 	assert!(tree.contains("Use TaskCreate to record two tasks"), "the prompt does not show");
-	assert!(tree.contains("Worked, 6 tool calls"), "the fold line does not count the tool calls");
+	assert!(tree.contains("Worked for 5s, 6 tool calls"), "the fold line does not say how long the turn worked");
 	assert!(tree.contains("Done. Both tasks are recorded"), "the reply does not show");
 	assert!(!tree.contains("Add task Create notes.txt"), "a folded tool call shows");
 }
@@ -111,32 +105,36 @@ fn session_running_turn_says_it_works_and_names_its_tool_call() {
 	let runtime = runtime_with(fixtures::open_running_turn());
 	let tree = tree(&runtime);
 
-	assert!(tree.contains("Working, Print hi via echo"), "the running turn does not name its tool call");
+	assert!(
+		tree.contains("Working for 42s, Print hi via echo"),
+		"the running turn does not count up or name its tool call"
+	);
 }
 
 #[test]
-fn session_turn_that_the_window_watched_says_how_long_it_worked() {
-	let idle = fixtures::recorded(fixtures::CLAUDE_CODE_REPLY_WITH_TOOL);
-	let identifier = idle.details.identifier.clone();
-	let mut running = idle.clone();
+fn session_turn_that_ended_says_how_long_it_worked_from_the_times_of_the_host() {
+	let mut runtime = runtime_with(fixtures::open_running_turn());
+	let identifier = fixtures::running_turn().details.identifier;
+	let mut ended = fixtures::recorded(fixtures::CLAUDE_CODE_REPLY_WITH_TOOL);
 
-	running.turn = Turn { state: TurnState::Running, stop_reason: None };
+	for times in &mut ended.turn_times {
+		times.started_at = Timestamp(fixtures::NOW.0 - 72_000);
+		times.ended_at = Some(fixtures::NOW);
+	}
 
-	let mut state = fixtures::open(idle.clone());
-
-	state.show_reading(&identifier, reading(running), later(0));
-	state.now = later(42_000);
-
-	assert!(tree(&runtime_with(fixtures::open(fixtures::running_turn()))).contains("Working"));
-
-	let mut runtime = runtime_with(state);
-
-	assert!(tree(&runtime).contains("Working for 42s"), "the running turn does not count its time");
-
-	runtime.update(move |state, _| state.show_reading(&identifier, reading(idle), later(72_000)));
+	runtime.update(move |state, _| state.show_reading(&identifier, reading(ended)));
 	runtime.frame(0.0);
 
 	assert!(tree(&runtime).contains("Worked for 1m 12s, 1 tool call"));
+}
+
+#[test]
+fn session_turn_without_times_says_only_that_it_worked() {
+	let mut snapshot = fixtures::recorded(fixtures::CLAUDE_CODE_REPLY_WITH_TOOL);
+
+	snapshot.turn_times.clear();
+
+	assert!(tree(&runtime_with(fixtures::open(snapshot))).contains("Worked, 1 tool call"));
 }
 
 #[test]

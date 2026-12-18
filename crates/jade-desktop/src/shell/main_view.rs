@@ -12,7 +12,6 @@ use jade_protocol::SessionIdentifier;
 
 use super::Agent;
 use super::Refusal;
-use super::TurnClock;
 
 /// What fills the window beside the sidebar.
 #[derive(Debug, Default)]
@@ -109,15 +108,12 @@ pub struct OpenSession {
 
 	/// The configuration option whose list of values is open.
 	pub choosing: Option<ConfigurationOptionIdentifier>,
-
-	/// How long the turns that the window watched worked.
-	pub clock: TurnClock,
 }
 
 impl OpenSession {
 	/// A session whose state has not come yet.
 	#[must_use]
-	pub fn new(identifier: SessionIdentifier) -> Self {
+	pub const fn new(identifier: SessionIdentifier) -> Self {
 		return Self {
 			identifier,
 			reading: SessionReading { state: None, status: SessionStatus::Loading },
@@ -125,7 +121,6 @@ impl OpenSession {
 			unfolded: BTreeSet::new(),
 			plan_unfolded: false,
 			choosing: None,
-			clock: TurnClock::default(),
 		};
 	}
 }

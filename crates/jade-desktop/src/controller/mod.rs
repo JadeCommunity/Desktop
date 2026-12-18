@@ -65,7 +65,7 @@ pub async fn control(client: Client, mut intents: mpsc::UnboundedReceiver<Intent
 					let session = session.clone();
 
 					followed = Some(tasks.spawn(forward(live.watch(), shell.clone(), move |state, reading| {
-						state.show_reading(&session, reading, system_now());
+						state.show_reading(&session, reading);
 					})));
 				}
 

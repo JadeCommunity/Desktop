@@ -5,6 +5,7 @@ use jade_protocol::Timestamp;
 use jade_protocol::ToolCall;
 use jade_protocol::ToolCallStatus;
 use jade_protocol::TranscriptMessage;
+use jade_protocol::TurnTimes;
 use rune::El;
 use rune::Icon;
 use rune::Tx;
@@ -29,6 +30,7 @@ use crate::shell::TurnView;
 use crate::shell::duration_words;
 use crate::shell::is_running;
 use crate::shell::prompt_text;
+use crate::shell::times_of;
 use crate::shell::turns;
 use crate::theme::Theme;
 
@@ -43,7 +45,7 @@ pub fn transcript(state: &ShellState, open: &OpenSession, snapshot: &SessionSnap
 		turns
 			.iter()
 			.enumerate()
-			.map(|(index, turn)| return turn_view(state, open, turn, running && index == last, theme)),
+			.map(|(index, turn)| return turn_view(state, open, snapshot, turn, running && index == last, theme)),
 	);
 
 	if let Some(words) = snapshot.turn.stop_reason.as_ref().and_then(stop_words)
@@ -61,7 +63,14 @@ pub fn transcript(state: &ShellState, open: &OpenSession, snapshot: &SessionSnap
 }
 
 /// One turn. `live` says that the agent still works on it.
-fn turn_view(state: &ShellState, open: &OpenSession, turn: &TurnView<'_>, live: bool, theme: &Theme) -> El {
+fn turn_view(
+	state: &ShellState,
+	open: &OpenSession,
+	snapshot: &SessionSnapshot,
+	turn: &TurnView<'_>,
+	live: bool,
+	theme: &Theme,
+) -> El {
 	let key = turn_key(turn.key());
 	let mut column = col().key(key.as_str()).w_full().gap(theme.spacing.medium);
 
@@ -74,7 +83,8 @@ fn turn_view(state: &ShellState, open: &OpenSession, turn: &TurnView<'_>, live: 
 	if !turn.work.is_empty() || live {
 		let unfolded = open.unfolded.contains(&turn.key().cloned());
 
-		column = column.child(fold_line(open, turn, live, unfolded, state.now, theme));
+		column =
+			column.child(fold_line(times_of(&snapshot.turn_times, turn.key()), turn, live, unfolded, state.now, theme));
 
 		if unfolded {
 			column = column.child(
@@ -129,9 +139,16 @@ fn prompt_bubble(prompt: &TranscriptMessage, theme: &Theme) -> El {
 
 /// The line that folds the work of a turn: how long it worked and how many tool calls it made, or, while it runs, how
 /// long it has worked and the tool call it is on.
-fn fold_line(open: &OpenSession, turn: &TurnView<'_>, live: bool, unfolded: bool, now: Timestamp, theme: &Theme) -> El {
+fn fold_line(
+	times: Option<&TurnTimes>,
+	turn: &TurnView<'_>,
+	live: bool,
+	unfolded: bool,
+	now: Timestamp,
+	theme: &Theme,
+) -> El {
 	let colors = &theme.colors;
-	let (words, detail, mark) = fold_parts(open, turn, live, unfolded, now, theme);
+	let (words, detail, mark) = fold_parts(times, turn, live, unfolded, now, theme);
 
 	let label = detail
 		.as_ref()
@@ -165,20 +182,20 @@ fn fold_line(open: &OpenSession, turn: &TurnView<'_>, live: bool, unfolded: bool
 }
 
 /// What the fold line of a turn says, what it adds in quiet type, and its mark: the spinner while the turn runs, and
-/// otherwise the chevron.
+/// otherwise the chevron. The time comes from the host (T-0060), and a turn without times says only that it worked.
 fn fold_parts(
-	open: &OpenSession,
+	times: Option<&TurnTimes>,
 	turn: &TurnView<'_>,
 	live: bool,
 	unfolded: bool,
 	now: Timestamp,
 	theme: &Theme,
 ) -> (String, Option<String>, El) {
-	let prompt = turn.key();
 	let side = theme.sizes.row_icon;
 
 	if live {
-		let words = open.clock.running_for(prompt, now).map_or_else(
+		let running_for = times.map(|times| return now.0.saturating_sub(times.started_at.0));
+		let words = running_for.map_or_else(
 			|| return "Working".to_owned(),
 			|time| return ["Working for ", &duration_words(time)].concat(),
 		);
@@ -188,9 +205,13 @@ fn fold_parts(
 		return (words, detail, el().size(side, side).center().child(Spinner::build()));
 	}
 
-	let words = open
-		.clock
-		.worked(prompt)
+	let worked = times.and_then(|times| {
+		return times
+			.ended_at
+			.map(|ended_at| return ended_at.0.saturating_sub(times.started_at.0));
+	});
+
+	let words = worked
 		.map_or_else(|| return "Worked".to_owned(), |time| return ["Worked for ", &duration_words(time)].concat());
 
 	return (words, tool_call_count(turn), icon(chevron(unfolded), side).color(theme.colors.text_tertiary));

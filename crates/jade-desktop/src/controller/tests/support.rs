@@ -234,6 +234,7 @@ impl Host {
 			slash_commands: Vec::new(),
 			usage: Usage::default(),
 			turn: Turn::default(),
+			turn_times: Vec::new(),
 			permission_requests: Vec::new(),
 			questions: Vec::new(),
 		};
