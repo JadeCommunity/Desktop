@@ -2,9 +2,8 @@
 //! plugin of T-0009, and prints the updates as they stream.
 //!
 //! The test is ignored: it needs Claude Code installed and signed in, and it
-//! spends the tokens of the person who runs it. `jade serve` has no projects
-//! until T-0024, so the test serves the sessions itself, with one project in a
-//! temporary folder. Run it with:
+//! spends the tokens of the person who runs it. The test serves the sessions
+//! itself, with one project in a temporary folder, and no database of projects. Run it with:
 //!
 //! ```sh
 //! cargo gc test --package jade --test real_agent -- --ignored --nocapture
@@ -86,9 +85,14 @@ async fn exchange() {
 	let state = StateDirectory::open(directory.path().join("state")).expect("the state directory");
 	let store = SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME)).expect("the store");
 
-	let sessions =
-		Sessions::new(Arc::new(plugins), Arc::new(environment), Arc::new(projects), SessionOptions::default(), store)
-			.expect("the sessions load");
+	let sessions = Sessions::new(
+		Arc::new(plugins),
+		Arc::new(environment),
+		Arc::new(projects),
+		SessionOptions::default(),
+		Arc::new(store),
+	)
+	.expect("the sessions load");
 
 	let listener = UnixSocketListener::bind_in(&state).expect("the socket");
 	let socket = listener.path().to_path_buf();

@@ -1,6 +1,6 @@
 use super::ServeArguments;
 use super::ServeError;
-use jade_host::agent::NoProjects;
+use jade_host::agent::ProjectFolders;
 use jade_host::agent::SessionOptions;
 use jade_host::agent::Sessions;
 use jade_host::agent::add_session_methods;
@@ -9,6 +9,8 @@ use jade_host::environment::CaptureOptions;
 use jade_host::environment::HostEnvironment;
 use jade_host::plugin::PluginHost;
 use jade_host::plugin::PluginLimits;
+use jade_host::project::Projects;
+use jade_host::project::add_project_methods;
 use jade_host::session_store::DATABASE_FILE_NAME;
 use jade_host::session_store::SessionStore;
 use jade_host::socket::Router;
@@ -80,7 +82,8 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 	let state = StateDirectory::open(path)?;
 	let listener = UnixSocketListener::bind_in(&state)?;
 	let session_options = SessionOptions::from(&configuration.sessions);
-	let store = SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME))?;
+	let store = Arc::new(SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME))?);
+	let projects = Projects::new(Arc::clone(&store));
 
 	let loading = tokio::task::spawn_blocking(move || return load(&configuration));
 
@@ -97,17 +100,16 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 		environment: &loaded.environment,
 	});
 
-	// Projects come with T-0024. Until then no project exists, and creating a
-	// session fails with an error that says so.
 	let sessions = Sessions::new(
 		Arc::new(loaded.plugins),
 		Arc::new(loaded.environment),
-		Arc::new(NoProjects),
+		Arc::clone(&projects) as Arc<dyn ProjectFolders>,
 		session_options,
 		store,
 	)?;
 
-	let server = Server::new(add_session_methods(add_host_status(Router::new(), status), &sessions));
+	let router = add_session_methods(add_host_status(Router::new(), status), &sessions);
+	let server = Server::new(add_project_methods(router, &projects, &sessions));
 
 	// Dropping the listener when this function returns removes the socket file.
 	let result = tokio::select! {

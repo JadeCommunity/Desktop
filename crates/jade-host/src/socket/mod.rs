@@ -15,6 +15,8 @@
 //! that runs it.
 
 pub use self::error::SocketError;
+pub use self::register::MethodFailure;
+pub use self::register::add_method;
 pub use self::router::MethodFuture;
 pub use self::router::Router;
 pub use self::server::Server;
@@ -31,6 +33,7 @@ pub use self::unix::UnixSocketListener;
 mod connection;
 mod error;
 mod idempotency;
+mod register;
 mod router;
 mod server;
 mod topic;

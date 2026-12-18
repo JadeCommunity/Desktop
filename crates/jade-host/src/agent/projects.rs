@@ -14,13 +14,3 @@ impl ProjectFolders for BTreeMap<ProjectIdentifier, PathBuf> {
 		return self.get(project).cloned();
 	}
 }
-
-/// No project at all, for a host that does not keep projects yet (T-0024).
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NoProjects;
-
-impl ProjectFolders for NoProjects {
-	fn folder(&self, _project: &ProjectIdentifier) -> Option<PathBuf> {
-		return None;
-	}
-}

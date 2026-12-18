@@ -25,9 +25,11 @@ use std::time::Duration;
 /// The name of the session database in the folder of a profile (D-0036).
 pub const DATABASE_FILE_NAME: &str = "sessions.sqlite";
 
-/// The version of the tables below, in `PRAGMA user_version`. A later
-/// version migrates from the ones before it.
-const SCHEMA_VERSION: i64 = 2;
+/// The migrations of the database, oldest first. The version of a database,
+/// in `PRAGMA user_version`, is the number of migrations it has had, so a
+/// migration is only ever added at the end. A host that opens an older database
+/// runs the ones it lacks, and a new database runs all of them.
+const MIGRATIONS: [&str; 3] = [SESSIONS_SCHEMA, LINE_COUNTS_MIGRATION, PROJECTS_SCHEMA];
 
 /// How long a write waits for another connection to the file, such as a copy
 /// that a person opened, before it fails.
@@ -37,7 +39,7 @@ const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 /// replaces whole, the entries of the transcript, and the log of recent
 /// updates. `caches.sequence` is the newest update that the cache reflects,
 /// and the log holds the updates after it, which loading applies again.
-const SCHEMA: &str = "
+const SESSIONS_SCHEMA: &str = "
 CREATE TABLE sessions (
 	identifier TEXT PRIMARY KEY NOT NULL,
 	agent TEXT NOT NULL,
@@ -49,9 +51,7 @@ CREATE TABLE sessions (
 	state TEXT NOT NULL,
 	error TEXT,
 	created_at INTEGER NOT NULL,
-	updated_at INTEGER NOT NULL,
-	lines_added INTEGER NOT NULL DEFAULT 0,
-	lines_removed INTEGER NOT NULL DEFAULT 0
+	updated_at INTEGER NOT NULL
 ) STRICT;
 
 CREATE TABLE caches (
@@ -75,11 +75,23 @@ CREATE TABLE updates (
 ) STRICT, WITHOUT ROWID;
 ";
 
-/// What a database of version 1 needs to become version 2 (T-0056): the lines
-/// that the diffs of a session added and removed.
-const MIGRATION_FROM_VERSION_1: &str = "
+/// The lines that the diffs of a session added and removed (T-0056).
+const LINE_COUNTS_MIGRATION: &str = "
 ALTER TABLE sessions ADD COLUMN lines_added INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE sessions ADD COLUMN lines_removed INTEGER NOT NULL DEFAULT 0;
+";
+
+/// The projects (D-0045). A folder is in the table once, and `sessions.project`
+/// holds the identifier of the project of a session. SQLite cannot add a
+/// foreign key to a table that exists, so the host deletes the sessions of a
+/// project with the project (T-0024).
+const PROJECTS_SCHEMA: &str = "
+CREATE TABLE projects (
+	identifier TEXT PRIMARY KEY NOT NULL,
+	name TEXT NOT NULL,
+	folder BLOB NOT NULL UNIQUE,
+	created_at INTEGER NOT NULL
+) STRICT;
 ";
 
 /// A session of the index as the store keeps it, with what the host needs to
@@ -417,6 +429,12 @@ impl SessionStore {
 		return Ok(());
 	}
 
+	pub(super) fn lock(&self) -> MutexGuard<'_, Connection> {
+		// A panic inside a transaction drops it, which rolls it back, so the
+		// connection is usable.
+		return self.connection.lock().unwrap_or_else(PoisonError::into_inner);
+	}
+
 	fn prepare(connection: Connection) -> Result<Self, StoreError> {
 		connection.busy_timeout(BUSY_TIMEOUT)?;
 
@@ -428,28 +446,19 @@ impl SessionStore {
 			.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;")?;
 
 		let version: i64 = connection.pragma_query_value(None, "user_version", |row| return row.get(0))?;
+		let supported = i64::try_from(MIGRATIONS.len()).unwrap_or(i64::MAX);
 
-		if version > SCHEMA_VERSION {
-			return Err(StoreError::NewerDatabase { found: version, supported: SCHEMA_VERSION });
+		if version > supported {
+			return Err(StoreError::NewerDatabase { found: version, supported });
 		}
 
-		let steps = match version {
-			0 => SCHEMA,
-			1 => MIGRATION_FROM_VERSION_1,
-			_ => "",
-		};
+		let done = usize::try_from(version).unwrap_or_default();
 
-		if version < SCHEMA_VERSION {
-			connection.execute_batch(&format!("BEGIN; {steps} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;"))?;
+		for (index, migration) in MIGRATIONS.iter().enumerate().skip(done) {
+			connection.execute_batch(&format!("BEGIN; {migration} PRAGMA user_version = {}; COMMIT;", index + 1))?;
 		}
 
 		return Ok(Self { connection: Mutex::new(connection), retention: DEFAULT_RETENTION });
-	}
-
-	fn lock(&self) -> MutexGuard<'_, Connection> {
-		// A panic inside a transaction drops it, which rolls it back, so the
-		// connection is usable.
-		return self.connection.lock().unwrap_or_else(PoisonError::into_inner);
 	}
 }
 

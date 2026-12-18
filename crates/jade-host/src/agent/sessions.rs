@@ -21,6 +21,7 @@ use crate::socket::Topic;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentSessionIdentifier;
 use jade_protocol::AgentState;
+use jade_protocol::ProjectIdentifier;
 use jade_protocol::PromptContent;
 use jade_protocol::Session;
 use jade_protocol::SessionCancelError;
@@ -108,7 +109,7 @@ impl Sessions {
 		environment: Arc<HostEnvironment>,
 		projects: Arc<dyn ProjectFolders>,
 		options: SessionOptions,
-		store: SessionStore,
+		store: Arc<SessionStore>,
 	) -> Result<Self, StoreError> {
 		let mut stored = store.sessions()?;
 
@@ -122,7 +123,7 @@ impl Sessions {
 		}
 
 		let index = SessionIndex::new(stored.iter().map(|session| return session.details.clone()).collect());
-		let storage = Storage { store: Arc::new(store), index };
+		let storage = Storage { store, index };
 
 		let records = stored
 			.into_iter()
@@ -333,6 +334,40 @@ impl Sessions {
 		return Ok(SessionDeleteResult { outcome: SessionDeleteOutcome::Settled });
 	}
 
+	/// Removes the sessions of a project, because the project is removed
+	/// (D-0045). It ends their agents and returns once the processes ended,
+	/// deletes the sessions and their transcripts from the host's cache and
+	/// from the index, and returns how many it removed. The histories that
+	/// the agents keep stay as they are.
+	///
+	/// # Errors
+	///
+	/// Fails when the database cannot be written.
+	pub async fn remove_project_sessions(&self, project: &ProjectIdentifier) -> Result<usize, StoreError> {
+		let records = self.inner.take_records_of(project);
+
+		for record in &records {
+			// A start in progress finishes first, so no agent starts after this.
+			let starting = record.starting.lock().await;
+
+			if let Some(mut run) = self.inner.run(record.identifier()) {
+				let _ = run.send(Request::Close);
+				run.wait().await;
+			}
+
+			self.inner.lock_runs().remove(record.identifier());
+			drop(starting);
+		}
+
+		let count = self.inner.storage.store.delete_project_sessions(project)?;
+
+		for record in &records {
+			self.inner.storage.index.remove(record.identifier());
+		}
+
+		return Ok(count);
+	}
+
 	/// The sessions of the index, with the sequence number of the topic
 	/// `index` that they reflect.
 	#[must_use]
@@ -521,6 +556,26 @@ impl Inner {
 		}
 	}
 
+	/// Takes the records of the sessions of a project out of the host, so no
+	/// request finds them.
+	fn take_records_of(&self, project: &ProjectIdentifier) -> Vec<Arc<SessionRecord>> {
+		let mut known = self.lock_records();
+
+		let identifiers: Vec<SessionIdentifier> = known
+			.iter()
+			.filter(|(_, record)| return record.details().project == *project)
+			.map(|(identifier, _)| return identifier.clone())
+			.collect();
+
+		let taken = identifiers
+			.iter()
+			.filter_map(|identifier| return known.remove(identifier))
+			.collect();
+		drop(known);
+
+		return taken;
+	}
+
 	fn record(&self, session: &SessionIdentifier) -> Option<Arc<SessionRecord>> {
 		return self.lock_records().get(session).cloned();
 	}
@@ -586,6 +641,6 @@ fn not_ready(agent: &AgentIdentifier, state: AgentState, hint: Option<String>) -
 	return AgentNotReady { agent: agent.clone(), state, hint };
 }
 
-fn missing_folder(project: &jade_protocol::ProjectIdentifier, folder: &Path) -> ProjectFolderMissing {
+fn missing_folder(project: &ProjectIdentifier, folder: &Path) -> ProjectFolderMissing {
 	return ProjectFolderMissing { project: project.clone(), folder: folder.display().to_string() };
 }
