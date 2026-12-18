@@ -59,7 +59,8 @@ The Jade desktop application, written in Rust. It is one of the repositories of 
 - Run project tools through devenv: `devenv shell -- <command>`, or `devenv tasks run <task>` for reusable commands.
 - Reusable commands are devenv tasks (decision D-0008 in the Jade planning database). Do not add another task runner or package manager.
 - Generated files (`.editorconfig`, `.rustfmt.toml`, `.pi/mcp.json`, `.pi/extensions/`, `.agents/skills/`) come from the profile that `devenv.yaml` imports from the Nix repository (`github:JadeCommunity/Nix`). Change the profile there, not the generated files. They are ignored by git.
-- Skills are installed by devenv tasks with `bunx skills add`. Their versions are pinned in `skills-lock.json`, which is committed.
+- Skills are installed by devenv tasks with `bunx skills add`. Their versions are pinned in `skills-lock.json`, which is committed. Besides humanizer and rust-best-practices, Desktop installs the unslop design skill (`.agents/skills/unslop`). Load it before designing or changing a view.
+- The `rune` command comes from the `desktop:rune-cli` task, which builds it from the Rune revision of `Cargo.toml` into `.devenv/state/rune-cli` the first time a shell starts and after each bump of the pin. `rune --version` names that revision. `devenv.nix` adds a `rune` MCP server to `.pi/mcp.json` next to the generated ones.
 
 ## Tasks
 
@@ -71,10 +72,16 @@ A task script lives inside `devenv.nix`, not in a separate file. A task takes it
 - `devenv tasks run desktop:lint`: runs `cargo gc clippy` with warnings denied: for the workspace without features, so that a normal build has no warning, for the workspace with all features, so that the code behind a feature is linted, and for each folder of `test-plugins`.
 - `devenv tasks run desktop:test`: runs `cargo gc test` for the workspace with all features, so that the tests of the code behind a feature run. The plugin host tests build `test-plugins/behavior`, `test-plugins/driver` and `test-plugins/scripted` for `wasm32-wasip2` into `target/test-plugins`, so they need that target and a few minutes on the first run. The tests of the driver runtime also build the scripted agent of `test-plugins/scripted-agent` for the host. `cargo gc test --package jade --test real_agent -- --ignored` sends a prompt to the real Claude Code through the host, and needs it installed and signed in.
 - `devenv tasks run desktop:playground`: opens Rune's Playground on the stories of the theme. The stories are behind the `playground` feature of `jade-desktop`, which is off by default, and this task turns it on. `--input playground="Controls/Switch"` opens one story, and `--input snap=target/switch.png --input size=800x400` renders it to a PNG without a window.
+- `devenv tasks run desktop:snap --input path=/tmp/jade-snap.png`: builds and starts `jade-desktop` with the inspect socket, waits until the window is idle, saves a PNG of it to the path, and ends the window. `--input playground="Controls/Switch"` does the same for that story of the Playground. The first run builds the application, which takes minutes. It needs a display, so it does not run in CI.
 - `devenv tasks run desktop:plugins`: builds, for `wasm32-wasip2`, the components of the default plugins that `crates/jade/default-plugins.toml` lists. The build of `jade` embeds them in the binary and stops with a message that names this task when one is missing. `desktop:lint`, `desktop:test`, `desktop:run` and `desktop:rune-bump` run it first. `--input profile=release` builds them for a release build of `jade`. To add a default plugin, add an entry to that file.
 - `devenv tasks run desktop:schema`: writes the JSON Schema of the host protocol, generated from the types of `jade-protocol`, to `crates/jade-protocol/schema/host-protocol.schema.json`. A test of `jade-protocol` fails while the file differs from the types, so run it after changing a type and commit the file.
 - `devenv tasks run desktop:run`: builds `jade-desktop` and `jade` into `target/debug`, then runs `jade-desktop`.
 - `devenv tasks run desktop:rune-bump --input revision=<commit>`: moves the Rune pin in `Cargo.toml` to a commit of Rune's `dev` branch (the head of `dev` without the input), updates `Cargo.lock`, builds, and runs the headless checks if the workspace has them. It refuses a revision that needs a newer Rust than the toolchain.
+
+## Screenshots
+
+- To see a view in a given state, use the Playground. A story builds its state from fixtures and renders it, and `desktop:playground --input snap=<file.png>` does that headless, without a window, so it also runs in CI. Add a story when a view needs a state that is hard to reach in the application.
+- To see the running application as it is, use `rune inspect`. `desktop:snap` takes one screenshot of the application or of a story. To read or drive a window over several steps, start it yourself with `RUNE_INSPECT_SOCKET=/tmp/jade-desktop-inspect-<name of the worktree>.sock target/debug/jade-desktop`, and use the tools of the `rune` MCP server (`rune_snap`, `rune_tree`, `rune_wait`, `rune_input`, `rune_a11y_audit`), which are bound to that socket. The same commands are available as `rune inspect --socket <path> snap out.png`. Close the window when you are done.
 
 ## Worktrees
 
