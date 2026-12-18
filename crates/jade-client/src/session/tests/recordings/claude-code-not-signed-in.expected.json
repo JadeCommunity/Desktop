@@ -6,8 +6,11 @@
 		"project": "project-1",
 		"state": "active",
 		"waitingForPerson": false,
+		"error": {
+			"message": "Claude Code is not signed in. Sign in on the host with `claude auth login`, then refresh the agents."
+		},
 		"createdAt": 1781000000000,
-		"updatedAt": 1781000002000,
+		"updatedAt": 1781000003000,
 		"linesAdded": 0,
 		"linesRemoved": 0
 	},
@@ -20,17 +23,6 @@
 				{
 					"type": "text",
 					"text": "Say hello."
-				}
-			]
-		},
-		{
-			"type": "message",
-			"identifier": "00000000-0000-4000-8000-000000000004",
-			"role": "assistant",
-			"content": [
-				{
-					"type": "text",
-					"text": "Claude Code is not signed in. Sign in on the host with `claude auth login`, then start the session again."
 				}
 			]
 		}

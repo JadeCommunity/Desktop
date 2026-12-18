@@ -21,6 +21,10 @@ pub enum Action {
 	/// End the turn, with the reason Pi gave, if any.
 	EndTurn(Option<StopReason>),
 
+	/// Pi needs the person to sign in. The text is the hint for the person.
+	/// The host ends the turn and the process.
+	SignInRequired(String),
+
 	/// Stop Pi's process.
 	Stop,
 }

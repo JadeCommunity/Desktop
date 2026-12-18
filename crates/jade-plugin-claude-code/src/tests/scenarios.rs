@@ -302,21 +302,15 @@ fn cancel_writes_the_interrupt_ends_the_turn_as_cancelled_and_drops_the_rest_of_
 }
 
 #[test]
-fn a_session_that_is_not_signed_in_says_so_ends_the_turn_and_stops() {
+fn a_session_that_is_not_signed_in_tells_the_host_and_leaves_the_end_of_the_turn_to_it() {
 	let steps = play("not-signed-in");
 	let signed_out = line_step(&steps, "assistant");
 
-	let [Action::Emit(Update::SessionMessage(message)), Action::EndTurn(Some(StopReason::Refused)), Action::Stop] =
-		signed_out.actions.as_slice()
-	else {
-		panic!("the hint, the end of the turn and the stop: {:?}", signed_out.actions);
+	let [Action::SignInRequired(hint)] = signed_out.actions.as_slice() else {
+		panic!("only the sign-in, with no message, no end of the turn and no stop: {:?}", signed_out.actions);
 	};
 
-	let Some(content) = &message.content else {
-		panic!("the message has content");
-	};
-
-	assert!(matches!(content.as_slice(), [ContentBlock::Text(hint)] if hint.text.contains("claude auth login")));
+	assert!(hint.contains("claude auth login"), "{hint}");
 	assert!(line_step(&steps, "result").actions.is_empty(), "nothing ends the turn twice");
 }
 

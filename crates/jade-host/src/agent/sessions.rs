@@ -8,6 +8,7 @@ use super::record::Storage;
 use super::run::Request;
 use super::run::Run;
 use super::run::RunHandle;
+use crate::agent_status::AgentStatuses;
 use crate::environment::HostEnvironment;
 use crate::plugin::AgentDeclaration;
 use crate::plugin::Availability;
@@ -78,6 +79,7 @@ pub struct Sessions {
 pub(super) struct Inner {
 	plugins: Arc<PluginHost>,
 	environment: Arc<HostEnvironment>,
+	statuses: AgentStatuses,
 	projects: Arc<dyn ProjectFolders>,
 	options: SessionOptions,
 	storage: Storage,
@@ -97,6 +99,8 @@ struct FoundAgent<'a> {
 impl Sessions {
 	/// The sessions of `store`, whose agents come from `plugins` and run
 	/// with `environment` (D-0043), in the folders that `projects` gives.
+	/// `statuses` tells whether an agent can start a session, and learns from a
+	/// session that an agent needs a sign-in (T-0013).
 	///
 	/// No agent runs yet, so a session that worked when the host stopped is
 	/// active.
@@ -107,6 +111,7 @@ impl Sessions {
 	pub fn new(
 		plugins: Arc<PluginHost>,
 		environment: Arc<HostEnvironment>,
+		statuses: AgentStatuses,
 		projects: Arc<dyn ProjectFolders>,
 		options: SessionOptions,
 		store: Arc<SessionStore>,
@@ -137,6 +142,7 @@ impl Sessions {
 		let inner = Inner {
 			plugins,
 			environment,
+			statuses,
 			projects,
 			options,
 			storage,
@@ -158,8 +164,8 @@ impl Sessions {
 	/// # Errors
 	///
 	/// Fails when no project has the identifier, when its folder is gone, when
-	/// no loaded plugin drives the agent, and when the agent's program is not
-	/// on the host's PATH.
+	/// no loaded plugin drives the agent, when the agent's program is not on the
+	/// host's PATH, and when its plugin does not support the installed version.
 	pub async fn create(&self, parameters: &SessionCreateParameters) -> Result<Session, SessionCreateError> {
 		let folder = self
 			.inner
@@ -176,7 +182,7 @@ impl Sessions {
 			.find_agent(&parameters.agent)
 			.ok_or_else(|| return AgentNotFound { agent: parameters.agent.clone() })?;
 
-		self.inner.check_ready(&agent, &parameters.agent)?;
+		self.inner.check_ready(&agent, &parameters.agent).await?;
 
 		let created_at = now();
 		let details = Session {
@@ -444,7 +450,7 @@ impl Sessions {
 			.find_agent(&details.agent)
 			.ok_or_else(|| return not_ready(&details.agent, AgentState::Missing, None))?;
 
-		self.inner.check_ready(&agent, &details.agent)?;
+		self.inner.check_ready(&agent, &details.agent).await?;
 
 		self.start(&record, details.agent_session).await;
 		drop(guard);
@@ -556,6 +562,12 @@ impl Inner {
 		}
 	}
 
+	/// An agent answered a session with a sign-in error: the list of agents
+	/// shows that it needs one.
+	pub(super) fn sign_in_required(&self, agent: &AgentIdentifier, hint: &str) {
+		self.statuses.sign_in_required(agent, hint);
+	}
+
 	/// Takes the records of the sessions of a project out of the host, so no
 	/// request finds them.
 	fn take_records_of(&self, project: &ProjectIdentifier) -> Vec<Arc<SessionRecord>> {
@@ -596,8 +608,9 @@ impl Inner {
 		return Some(FoundAgent { plugin, declaration });
 	}
 
-	/// Checks that the agent's program is on the host's PATH (D-0043).
-	fn check_ready(&self, found: &FoundAgent<'_>, agent: &AgentIdentifier) -> Result<(), AgentNotReady> {
+	/// Checks that the agent's program is on the host's PATH (D-0043) and that
+	/// its plugin supports the installed version (D-0080).
+	async fn check_ready(&self, found: &FoundAgent<'_>, agent: &AgentIdentifier) -> Result<(), AgentNotReady> {
 		let launch = found
 			.plugin
 			.launch(agent.as_str())
@@ -607,7 +620,7 @@ impl Inner {
 			return Err(not_ready(agent, AgentState::Missing, found.declaration.install_hint.clone()));
 		}
 
-		return Ok(());
+		return self.statuses.check_supported(agent).await;
 	}
 
 	fn plugin_failures(&self, plugin: &str) -> u64 {

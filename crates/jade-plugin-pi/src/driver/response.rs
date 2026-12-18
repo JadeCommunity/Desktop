@@ -18,7 +18,7 @@ use serde_json::Value;
 
 /// What the person sees when Pi has no model provider. Pi's own text names
 /// `/login` and its documentation, which the person cannot open from here.
-const SIGN_IN_HINT: &str = "Pi has no model provider set up. Sign in on the host: run `pi` and use /login, or add a provider to models.json in Pi's configuration folder.";
+const SIGN_IN_HINT: &str = "Pi has no model provider set up. Sign in on the host: run `pi` and use /login, or add a provider to models.json in Pi's configuration folder, then refresh the agents.";
 
 /// How Pi starts its answer to a prompt when no model provider is set up.
 const NO_PROVIDER_ERROR: &str = "No API key found";
@@ -103,8 +103,9 @@ impl Session {
 	}
 
 	/// Shows the error text of Pi. A prompt that Pi did not accept starts no
-	/// run, so its turn ends too. When Pi has no model provider the person also
-	/// gets a hint, and the process stops, because it can do nothing.
+	/// run, so its turn ends too. When Pi has no model provider, the driver
+	/// tells the host that Pi needs a sign-in, and the host ends the turn and
+	/// the process, because Pi can do nothing before then.
 	fn on_failure(&mut self, response: &Response) -> Vec<Action> {
 		let error = response
 			.error
@@ -114,21 +115,18 @@ impl Session {
 		let prompt = response.command == "prompt";
 		let needs_sign_in = prompt && error.contains(NO_PROVIDER_ERROR);
 
-		let mut text = error;
-
-		if needs_sign_in {
-			text = format!("{text}\n\n{SIGN_IN_HINT}");
-		}
-
-		let mut actions = vec![self.notice(&text)];
+		let mut actions = vec![self.notice(&error)];
 
 		if prompt && self.running {
 			self.running = false;
-			actions.push(Action::EndTurn(Some(StopReason::Refused)));
+
+			if !needs_sign_in {
+				actions.push(Action::EndTurn(Some(StopReason::Refused)));
+			}
 		}
 
 		if needs_sign_in {
-			actions.push(Action::Stop);
+			actions.push(Action::SignInRequired(SIGN_IN_HINT.to_owned()));
 		}
 
 		return actions;
@@ -158,6 +156,9 @@ fn on_commands(session: &jade_protocol::SessionIdentifier, commands: Option<Avai
 }
 
 /// The data of a response, when it has the shape that the driver expects.
-fn decode<T: DeserializeOwned>(data: Option<Value>) -> Option<T> {
+fn decode<T>(data: Option<Value>) -> Option<T>
+where
+	T: DeserializeOwned,
+{
 	return data.and_then(|data| return serde_json::from_value(data).ok());
 }

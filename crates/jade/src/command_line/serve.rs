@@ -4,6 +4,8 @@ use jade_host::agent::ProjectFolders;
 use jade_host::agent::SessionOptions;
 use jade_host::agent::Sessions;
 use jade_host::agent::add_session_methods;
+use jade_host::agent_status::AgentStatuses;
+use jade_host::agent_status::add_agent_methods;
 use jade_host::configuration::Configuration;
 use jade_host::environment::CaptureOptions;
 use jade_host::environment::HostEnvironment;
@@ -100,15 +102,26 @@ pub(super) async fn serve(arguments: &ServeArguments) -> Result<(), ServeError> 
 		environment: &loaded.environment,
 	});
 
+	let plugins = Arc::new(loaded.plugins);
+	let environment = Arc::new(loaded.environment);
+
+	// Detecting runs each plugin's code, so a client that connects meanwhile
+	// waits in the socket's queue, as it does while the plugins load.
+	let statuses = tokio::select! {
+		() = shutdown.wait() => return Ok(()),
+		statuses = AgentStatuses::detect(Arc::clone(&plugins), Arc::clone(&environment)) => statuses,
+	};
+
 	let sessions = Sessions::new(
-		Arc::new(loaded.plugins),
-		Arc::new(loaded.environment),
+		plugins,
+		environment,
+		statuses.clone(),
 		Arc::clone(&projects) as Arc<dyn ProjectFolders>,
 		session_options,
 		store,
 	)?;
 
-	let router = add_session_methods(add_host_status(Router::new(), status), &sessions);
+	let router = add_session_methods(add_agent_methods(add_host_status(Router::new(), status), &statuses), &sessions);
 	let server = Server::new(add_project_methods(router, &projects, &sessions));
 
 	// Dropping the listener when this function returns removes the socket file.

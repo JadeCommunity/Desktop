@@ -77,7 +77,19 @@ pub async fn within<T>(future: impl Future<Output = T>) -> T {
 
 /// An environment with the `PATH` of the test process, without running a shell.
 pub fn environment() -> HostEnvironment {
-	let service = BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]);
+	return environment_with_path(std::env::var("PATH").unwrap_or_default());
+}
+
+/// An environment whose `PATH` starts with `folder`, followed by the `PATH` of
+/// the test process, without running a shell.
+pub fn environment_with_folder(folder: &Path) -> HostEnvironment {
+	let path = std::env::var("PATH").unwrap_or_default();
+
+	return environment_with_path(format!("{}:{path}", folder.display()));
+}
+
+fn environment_with_path(path: String) -> HostEnvironment {
+	let service = BTreeMap::from([("PATH".to_owned(), path)]);
 	let options = CaptureOptions { shell: Some(PathBuf::from("/nonexistent/shell")), ..CaptureOptions::default() };
 
 	return HostEnvironment::capture_with(&options, &EnvironmentChanges::default(), service);

@@ -12,6 +12,7 @@ use jade_host::plugin::Plugin;
 use jade_host::plugin::PluginHost;
 use jade_host::plugin::PluginLimits;
 use jade_host::plugin::SessionStart;
+use jade_host::plugin::SignIn;
 use jade_host::plugin::VersionSupport;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentSessionIdentifier;
@@ -56,12 +57,21 @@ fn host(path: &Path) -> (PluginHost, HostEnvironment) {
 	return (host, environment);
 }
 
-/// A folder on the PATH with a `claude` that prints `version` for `--version`.
+/// A folder on the PATH with a `claude` that prints `version` for `--version`,
+/// and is signed in: `claude auth status` exits with 0.
 fn folder_with_claude(version: &str) -> TempDir {
+	return folder_with_claude_exiting(version, 0);
+}
+
+/// A folder on the PATH with a `claude` that prints `version` for `--version`,
+/// and exits with `sign_in_code` for `claude auth status`.
+fn folder_with_claude_exiting(version: &str, sign_in_code: i32) -> TempDir {
 	let folder = tempfile::tempdir().expect("a temporary folder");
 	let program = folder.path().join("claude");
 
-	fs::write(&program, format!("#!/bin/sh\necho '{version}'\n")).expect("the program");
+	let script = format!("#!/bin/sh\nif [ \"$1\" = auth ]; then exit {sign_in_code}; fi\necho '{version}'\n");
+
+	fs::write(&program, script).expect("the program");
 	fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("the program is executable");
 
 	return folder;
@@ -88,7 +98,31 @@ async fn claude_code_shows_as_installed_with_its_version() {
 	assert!(matches!(launch.availability(&environment), Availability::Found(path) if path.ends_with("claude")));
 	assert_eq!(status.version.as_deref(), Some("2.1.332"));
 	assert_eq!(status.support, VersionSupport::Supported);
-	assert_eq!(status.signed_in, None, "T-0013 reads the sign-in state");
+	assert_eq!(status.sign_in, SignIn::SignedIn);
+}
+
+#[tokio::test]
+async fn claude_code_that_is_signed_out_needs_a_sign_in_with_the_command_that_does_it() {
+	let folder = folder_with_claude_exiting("2.1.332 (Claude Code)", 1);
+	let (host, _) = host(folder.path());
+
+	let status = within(host.detect(PLUGIN, AGENT)).await.expect("detection runs");
+
+	let SignIn::Required { hint } = status.sign_in else {
+		panic!("claude auth status exits with 1 when Claude Code is signed out");
+	};
+
+	assert!(hint.contains("claude auth login"), "{hint}");
+}
+
+#[tokio::test]
+async fn claude_code_whose_sign_in_command_fails_in_another_way_says_nothing_about_the_sign_in() {
+	let folder = folder_with_claude_exiting("2.1.332 (Claude Code)", 2);
+	let (host, _) = host(folder.path());
+
+	let status = within(host.detect(PLUGIN, AGENT)).await.expect("detection runs");
+
+	assert_eq!(status.sign_in, SignIn::Unknown);
 }
 
 #[tokio::test]
@@ -187,6 +221,7 @@ fn stored(action: &DriverAction) -> Value {
 		DriverAction::AskPermission(request) => json!({ "askPermission": request }),
 		DriverAction::AskQuestion(question) => json!({ "askQuestion": question }),
 		DriverAction::EndTurn(reason) => json!({ "endTurn": reason }),
+		DriverAction::SignInRequired(hint) => json!({ "signInRequired": hint }),
 		DriverAction::Stop => json!("stop"),
 	};
 }

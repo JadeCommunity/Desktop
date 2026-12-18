@@ -3,7 +3,9 @@
 
 use crate::action::Action;
 use crate::command::Command;
+use crate::detection::SignIn;
 use crate::detection::detect;
+use crate::detection::sign_in;
 use crate::session::Session;
 use bindings::exports::jade::host::agents;
 use bindings::exports::jade::host::driver;
@@ -28,11 +30,11 @@ pub mod bindings {
 	});
 }
 
-/// How long `claude --version` may take, in milliseconds.
-const VERSION_TIMEOUT_MILLISECONDS: u32 = 10_000;
+/// How long `claude --version` and `claude auth status` may take, in milliseconds.
+const DETECTION_TIMEOUT_MILLISECONDS: u32 = 10_000;
 
-/// How much `claude --version` may print, in bytes.
-const VERSION_OUTPUT_BYTES: u32 = 4096;
+/// How much `claude --version` and `claude auth status` may print, in bytes.
+const DETECTION_OUTPUT_BYTES: u32 = 4096;
 
 thread_local! {
 	/// The sessions that run. The instance keeps them between calls.
@@ -43,10 +45,7 @@ struct Plugin;
 
 impl agents::Guest for Plugin {
 	fn detect(_agent: String, _settings: Vec<Setting>) -> agents::Status {
-		let limits =
-			programs::Limits { timeout_milliseconds: VERSION_TIMEOUT_MILLISECONDS, output_bytes: VERSION_OUTPUT_BYTES };
-
-		let output = programs::run("claude", &["--version".to_owned()], limits)
+		let output = programs::run("claude", &["--version".to_owned()], detection_limits())
 			.ok()
 			.filter(|output| return output.exit_code == 0);
 
@@ -56,9 +55,29 @@ impl agents::Guest for Plugin {
 			.update_hint
 			.map_or(agents::Support::Supported, agents::Support::Unsupported);
 
-		// The sign-in state stays empty until T-0013 reads it.
-		return agents::Status { version: detection.version, signed_in: None, support };
+		// A program that did not run says nothing about the sign-in.
+		let sign_in = output.map_or(agents::SignIn::Unknown, |_| return read_sign_in());
+
+		return agents::Status { version: detection.version, sign_in, support };
 	}
+}
+
+const fn detection_limits() -> programs::Limits {
+	return programs::Limits {
+		timeout_milliseconds: DETECTION_TIMEOUT_MILLISECONDS,
+		output_bytes: DETECTION_OUTPUT_BYTES,
+	};
+}
+
+/// Asks `claude auth status` whether Claude Code is signed in.
+fn read_sign_in() -> agents::SignIn {
+	let status = programs::run("claude", &["auth".to_owned(), "status".to_owned()], detection_limits()).ok();
+
+	return match sign_in(status.map(|status| return status.exit_code)) {
+		SignIn::Unknown => agents::SignIn::Unknown,
+		SignIn::SignedIn => agents::SignIn::SignedIn,
+		SignIn::Required(hint) => agents::SignIn::Required(hint),
+	};
 }
 
 impl driver::Guest for Plugin {
@@ -113,6 +132,7 @@ fn into_action(action: Action) -> driver::Action {
 		Action::AskPermission(request) => driver::Action::AskPermission(json(&request)),
 		Action::AskQuestion(question) => driver::Action::AskQuestion(json(&question)),
 		Action::EndTurn(reason) => driver::Action::EndTurn(reason.as_ref().map(json)),
+		Action::SignInRequired(hint) => driver::Action::SignInRequired(hint),
 		Action::Stop => driver::Action::Stop,
 	};
 }

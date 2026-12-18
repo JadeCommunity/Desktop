@@ -55,7 +55,11 @@ impl agents::Guest for Plugin {
 			.filter(|output| return output.exit_code == 0);
 
 		let Some(output) = output else {
-			return agents::Status { version: None, signed_in: None, support: agents::Support::Supported };
+			return agents::Status {
+				version: None,
+				sign_in: agents::SignIn::Unknown,
+				support: agents::Support::Supported,
+			};
 		};
 
 		let detection = detection::detect(&output.standard_output);
@@ -65,8 +69,9 @@ impl agents::Guest for Plugin {
 			Support::Unsupported(hint) => agents::Support::Unsupported(hint),
 		};
 
-		// Whether Pi is signed in is T-0013's, so it stays empty here.
-		return agents::Status { version: detection.version, signed_in: None, support };
+		// Pi has no command that says whether a provider is set up, so a session
+		// that Pi rejects for that reason says it (see `Action::SignInRequired`).
+		return agents::Status { version: detection.version, sign_in: agents::SignIn::Unknown, support };
 	}
 }
 
@@ -125,6 +130,7 @@ fn convert(action: Action) -> driver::Action {
 		Action::Write(bytes) => driver::Action::Write(bytes),
 		Action::AskQuestion(question) => driver::Action::AskQuestion(json(&question)),
 		Action::EndTurn(reason) => driver::Action::EndTurn(reason.as_ref().map(json)),
+		Action::SignInRequired(hint) => driver::Action::SignInRequired(hint),
 		Action::Stop => driver::Action::Stop,
 	};
 }

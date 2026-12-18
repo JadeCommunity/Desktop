@@ -217,16 +217,19 @@ fn model_and_thinking_level_become_configuration_options() {
 }
 
 #[test]
-fn not_signed_in_shows_a_hint_ends_the_turn_and_stops_the_process() {
+fn not_signed_in_shows_the_error_of_pi_and_tells_the_host_that_it_needs_a_sign_in() {
 	let replay = replay("not-signed-in");
 
 	let notices = notices(&replay);
 
 	assert_eq!(notices.len(), 1);
 	assert!(notices[0].contains("No API key found"), "the error text of Pi is there: {}", notices[0]);
-	assert!(notices[0].contains("/login"), "the hint is there: {}", notices[0]);
 
 	let last = replay.steps.last().expect("a step");
 
-	assert!(matches!(last.actions(), [Action::Emit(_), Action::EndTurn(Some(StopReason::Refused)), Action::Stop]));
+	let [Action::Emit(_), Action::SignInRequired(hint)] = last.actions() else {
+		panic!("the error of Pi and the sign-in, with no end of the turn and no stop: {:?}", last.actions());
+	};
+
+	assert!(hint.contains("/login"), "the hint says how to sign in: {hint}");
 }

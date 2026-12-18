@@ -43,7 +43,7 @@ impl Session {
 		}
 
 		if frame.error.as_deref() == Some("authentication_failed") {
-			return self.sign_in_required(frame.message.id.as_deref());
+			return self.sign_in_required();
 		}
 
 		// A message that Claude Code made up, as the one about a missing sign-in, has no usage.

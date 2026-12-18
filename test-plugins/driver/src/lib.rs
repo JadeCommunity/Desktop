@@ -17,6 +17,7 @@
 //! - `echo <words>` writes the words and a line feed.
 //! - `ask` asks for permission, and `question` asks a question.
 //! - `end` ends the turn, and `end-silent` ends it with no reason.
+//! - `sign-in <hint>` says that the agent needs a sign-in, with the hint.
 //! - `stop` stops the process.
 //! - `raw <json>` emits the JSON as it is.
 //! - `trap` panics.
@@ -79,7 +80,7 @@ struct Plugin;
 
 impl agents::Guest for Plugin {
 	fn detect(_agent: String, _settings: Vec<Setting>) -> agents::Status {
-		return agents::Status { version: None, signed_in: None, support: agents::Support::Supported };
+		return agents::Status { version: None, sign_in: agents::SignIn::Unknown, support: agents::Support::Supported };
 	}
 }
 
@@ -174,6 +175,7 @@ fn translate(session: &str, instruction: &str, count: u32) -> Action {
 		"question" => Action::AskQuestion(json(&question())),
 		"end" => end_turn(Some(&StopReason::TurnEnded)),
 		"end-silent" => end_turn(None),
+		"sign-in" => Action::SignInRequired(rest.to_owned()),
 		"stop" => Action::Stop,
 		"raw" => Action::Emit(rest.to_owned()),
 		"trap" => panic!("the line asked for a trap"),

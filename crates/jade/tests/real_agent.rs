@@ -13,6 +13,7 @@ use jade::default_plugins::DEFAULT_PLUGINS;
 use jade_host::agent::SessionOptions;
 use jade_host::agent::Sessions;
 use jade_host::agent::add_session_methods;
+use jade_host::agent_status::AgentStatuses;
 use jade_host::configuration::EnvironmentChanges;
 use jade_host::environment::CaptureOptions;
 use jade_host::environment::HostEnvironment;
@@ -85,14 +86,13 @@ async fn exchange() {
 	let state = StateDirectory::open(directory.path().join("state")).expect("the state directory");
 	let store = SessionStore::open(&state.profile(DEFAULT_PROFILE).join(DATABASE_FILE_NAME)).expect("the store");
 
-	let sessions = Sessions::new(
-		Arc::new(plugins),
-		Arc::new(environment),
-		Arc::new(projects),
-		SessionOptions::default(),
-		Arc::new(store),
-	)
-	.expect("the sessions load");
+	let plugins = Arc::new(plugins);
+	let environment = Arc::new(environment);
+	let statuses = AgentStatuses::detect(Arc::clone(&plugins), Arc::clone(&environment)).await;
+
+	let sessions =
+		Sessions::new(plugins, environment, statuses, Arc::new(projects), SessionOptions::default(), Arc::new(store))
+			.expect("the sessions load");
 
 	let listener = UnixSocketListener::bind_in(&state).expect("the socket");
 	let socket = listener.path().to_path_buf();

@@ -269,6 +269,7 @@ pub fn describe(action: &Action) -> Value {
 		Action::Write(bytes) => json!({ "write": written(bytes) }),
 		Action::AskQuestion(question) => json!({ "askQuestion": question }),
 		Action::EndTurn(reason) => json!({ "endTurn": reason }),
+		Action::SignInRequired(hint) => json!({ "signInRequired": hint }),
 		Action::Stop => json!("stop"),
 	};
 }

@@ -7,6 +7,34 @@ use semver::Version;
 /// only with a recording of an older version.
 pub const OLDEST_SUPPORTED_VERSION: Version = Version::new(2, 1, 332);
 
+/// What the person reads when Claude Code is not signed in.
+pub const SIGN_IN_HINT: &str =
+	"Claude Code is not signed in. Sign in on the host with `claude auth login`, then refresh the agents.";
+
+/// Whether Claude Code is signed in, from the exit code of `claude auth
+/// status`, which is 0 when it is and 1 when it is not. Any other result, such
+/// as a program that did not run, says nothing.
+pub fn sign_in(exit_code: Option<i32>) -> SignIn {
+	return match exit_code {
+		Some(0) => SignIn::SignedIn,
+		Some(1) => SignIn::Required(SIGN_IN_HINT.to_owned()),
+		_ => SignIn::Unknown,
+	};
+}
+
+/// What `claude auth status` says about the sign-in of Claude Code.
+#[derive(Debug, PartialEq, Eq)]
+pub enum SignIn {
+	/// The command did not give an answer.
+	Unknown,
+
+	/// Claude Code is signed in.
+	SignedIn,
+
+	/// Claude Code is not signed in. The text is the hint for the person.
+	Required(String),
+}
+
 /// What the plugin found out about the installed Claude Code.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Detection {

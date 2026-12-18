@@ -6,8 +6,11 @@
 		"project": "project-1",
 		"state": "active",
 		"waitingForPerson": false,
+		"error": {
+			"message": "Pi has no model provider set up. Sign in on the host: run `pi` and use /login, or add a provider to models.json in Pi's configuration folder, then refresh the agents."
+		},
 		"createdAt": 1781000000000,
-		"updatedAt": 1781000002000,
+		"updatedAt": 1781000003000,
 		"linesAdded": 0,
 		"linesRemoved": 0
 	},
@@ -30,7 +33,7 @@
 			"content": [
 				{
 					"type": "text",
-					"text": "No API key found for the selected model.\n\nUse /login to log into a provider via OAuth or API key. See:\n  /usr/local/lib/node_modules/@earendil-works/pi-coding-agent/docs/providers.md\n  /usr/local/lib/node_modules/@earendil-works/pi-coding-agent/docs/models.md\n\nPi has no model provider set up. Sign in on the host: run `pi` and use /login, or add a provider to models.json in Pi's configuration folder."
+					"text": "No API key found for the selected model.\n\nUse /login to log into a provider via OAuth or API key. See:\n  /usr/local/lib/node_modules/@earendil-works/pi-coding-agent/docs/providers.md\n  /usr/local/lib/node_modules/@earendil-works/pi-coding-agent/docs/models.md"
 				}
 			]
 		}

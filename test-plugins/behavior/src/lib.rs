@@ -17,6 +17,7 @@
 //!   `programs` interface finds for it.
 
 use bindings::exports::jade::host::agents::Guest;
+use bindings::exports::jade::host::agents::SignIn;
 use bindings::exports::jade::host::agents::Status;
 use bindings::exports::jade::host::agents::Support;
 use bindings::jade::host::programs;
@@ -49,8 +50,24 @@ impl Guest for Plugin {
 		if agent == "old" {
 			return Status {
 				version: Some("0.1.0".to_owned()),
-				signed_in: None,
+				sign_in: SignIn::Unknown,
 				support: Support::Unsupported("Update the agent to 1.0.0 or later.".to_owned()),
+			};
+		}
+
+		if agent == "signed-out" {
+			return Status {
+				version: Some("1.0.0".to_owned()),
+				sign_in: SignIn::Required("Sign in with `test-agent login`.".to_owned()),
+				support: Support::Supported,
+			};
+		}
+
+		if agent == "signed-in" {
+			return Status {
+				version: Some("1.0.0".to_owned()),
+				sign_in: SignIn::SignedIn,
+				support: Support::Supported,
 			};
 		}
 
@@ -79,7 +96,7 @@ impl Guest for Plugin {
 			program => programs::find(program),
 		};
 
-		return Status { version, signed_in: None, support: Support::Supported };
+		return Status { version, sign_in: SignIn::Unknown, support: Support::Supported };
 	}
 }
 

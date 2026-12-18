@@ -28,6 +28,10 @@ pub enum Action {
 	/// The end of the turn, with the reason when there is one.
 	EndTurn(Option<StopReason>),
 
+	/// Claude Code needs the person to sign in. The text is the hint for the
+	/// person. The host ends the turn and the process.
+	SignInRequired(String),
+
 	/// Stops Claude Code's process.
 	Stop,
 }
