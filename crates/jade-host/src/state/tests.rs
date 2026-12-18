@@ -2,16 +2,23 @@ use super::BACKUP_COUNT;
 use super::CURRENT_VERSION;
 use super::DIRECTORY_MODE;
 use super::HostLock;
+use super::LOCK_FILE_NAME;
 use super::Migration;
 use super::RotatingLog;
 use super::StateDirectory;
 use super::StateError;
 use std::error::Error;
 use std::fs;
+use std::fs::File;
 use std::io;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
+use std::thread;
+use std::time::Duration;
 
 type TestResult = Result<(), Box<dyn Error>>;
 
@@ -286,6 +293,80 @@ fn lock_is_held_by_one_host_at_a_time() -> TestResult {
 	drop(first);
 
 	HostLock::acquire(&directory)?;
+
+	return Ok(());
+}
+
+/// Takes the shared lock that `HostLock::is_held` takes for an instant, and
+/// keeps it until the file is dropped.
+fn hold_like_a_status_check(directory: &Path) -> io::Result<File> {
+	let file = File::open(directory.join(LOCK_FILE_NAME))?;
+
+	file.lock_shared()?;
+
+	return Ok(file);
+}
+
+#[test]
+fn lock_waits_for_a_status_check_that_holds_it() -> TestResult {
+	const CHECK_DURATION: Duration = Duration::from_millis(200);
+
+	let root = tempfile::tempdir()?;
+	let directory = root.path().join("state");
+
+	drop(HostLock::acquire(&directory)?);
+
+	let check = hold_like_a_status_check(&directory)?;
+
+	let end_of_check = thread::spawn(move || {
+		thread::sleep(CHECK_DURATION);
+		drop(check);
+	});
+
+	let lock = HostLock::acquire(&directory);
+
+	end_of_check.join().map_err(|_| return "the status check panicked")?;
+
+	assert!(lock.is_ok(), "the host gave up while a status check held the lock: {lock:?}");
+
+	return Ok(());
+}
+
+#[test]
+fn lock_is_taken_while_status_checks_run() -> TestResult {
+	const STARTS: usize = 1000;
+
+	let root = tempfile::tempdir()?;
+	let directory = root.path().join("state");
+
+	drop(HostLock::acquire(&directory)?);
+
+	let checking = Arc::new(AtomicBool::new(true));
+
+	let checks = {
+		let directory = directory.clone();
+		let checking = Arc::clone(&checking);
+
+		thread::spawn(move || -> Result<(), StateError> {
+			while checking.load(Ordering::Relaxed) {
+				HostLock::is_held(&directory)?;
+			}
+
+			return Ok(());
+		})
+	};
+
+	let failures: Vec<StateError> = (0..STARTS).filter_map(|_| return HostLock::acquire(&directory).err()).collect();
+
+	checking.store(false, Ordering::Relaxed);
+	checks.join().map_err(|_| return "the status checks panicked")??;
+
+	assert!(
+		failures.is_empty(),
+		"{} of {STARTS} starts gave up while status checks ran, the first with: {:?}",
+		failures.len(),
+		failures.first()
+	);
 
 	return Ok(());
 }
