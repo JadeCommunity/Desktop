@@ -31,6 +31,8 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 		.story(story("Session/Pi edit and write", fixtures::pi_edit_and_write))
 		.story(story("Session/Running turn", fixtures::open_running_turn))
 		.story(story("Session/Prompt not sent", fixtures::prompt_not_sent))
+		.story(story("Session/Configuration options", fixtures::pi_configuration))
+		.story(story("Session/Slash commands", fixtures::completing_a_command))
 		.story(story("Shell/Waiting for the person", fixtures::waiting_for_person))
 		.story(story("Shell/Connecting", fixtures::connecting))
 		.story(story("Shell/Reconnecting", fixtures::reconnecting))

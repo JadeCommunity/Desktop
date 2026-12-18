@@ -1,4 +1,5 @@
 use rune::El;
+use rune::KeyEvent;
 use rune::TextEdit;
 use rune::Tx;
 use rune_kit::TextArea;
@@ -55,6 +56,32 @@ impl<'edit> PromptField<'edit> {
 		Submit: Fn(&mut S, &mut Tx) + 'static,
 	{
 		self.binds.push(Box::new(move |field: TextArea| return field.on_submit(submit)));
+
+		return self;
+	}
+
+	/// Called after each change of the text.
+	#[must_use]
+	pub fn on_change<S, Change>(mut self, change: Change) -> Self
+	where
+		S: 'static,
+		Change: Fn(&mut S, &mut Tx) + 'static,
+	{
+		self.binds.push(Box::new(move |field: TextArea| return field.on_change(change)));
+
+		return self;
+	}
+
+	/// Sees each key before the field does, and keeps it from the field by returning `true`, as a list of completions
+	/// over the field takes the arrow keys and Return.
+	#[must_use]
+	pub fn on_key_preview<S, Preview>(mut self, preview: Preview) -> Self
+	where
+		S: 'static,
+		Preview: Fn(&mut S, &KeyEvent, &mut Tx) -> bool + 'static,
+	{
+		self.binds
+			.push(Box::new(move |field: TextArea| return field.on_key_preview(preview)));
 
 		return self;
 	}

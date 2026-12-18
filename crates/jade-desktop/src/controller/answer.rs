@@ -10,6 +10,8 @@ use jade_protocol::method::SessionOpen;
 use jade_protocol::method::SessionParameters;
 use jade_protocol::method::SessionPrompt;
 use jade_protocol::method::SessionPromptParameters;
+use jade_protocol::method::SessionSetConfigurationOption;
+use jade_protocol::method::SessionSetConfigurationOptionParameters;
 use rune::AppHandle;
 
 use super::refusal::refusal;
@@ -52,6 +54,12 @@ pub async fn answer(client: Client, shell: AppHandle<ShellState>, intent: Intent
 				.await;
 
 			Reply::Cancelled { session, result: result.map_err(refusal) }
+		}
+		Intent::SetOption { session, option, value } => {
+			let parameters = SessionSetConfigurationOptionParameters { session: session.clone(), option, value };
+			let result = client.request::<SessionSetConfigurationOption>(&parameters).await;
+
+			Reply::OptionSet { session, result: result.map_err(refusal) }
 		}
 	};
 

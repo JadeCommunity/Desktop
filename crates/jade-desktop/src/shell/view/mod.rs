@@ -7,6 +7,7 @@ use rune::el;
 use rune::row;
 
 use super::ShellState;
+use crate::components::with_overlays;
 use crate::theme::dark;
 
 mod composer;
@@ -19,12 +20,13 @@ mod session_row;
 mod sidebar;
 mod transcript;
 
-/// The window: the sidebar and the main area.
+/// The window: the sidebar and the main area, and over them the overlays that the views open.
 #[must_use]
 pub fn view(state: &ShellState, _context: &mut Cx<ShellState>) -> El {
 	let theme = &dark().theme;
+	let mut layer = Vec::new();
 
-	return row()
+	let shell = row()
 		.key("shell")
 		.w_full()
 		.h_full()
@@ -36,5 +38,7 @@ pub fn view(state: &ShellState, _context: &mut Cx<ShellState>) -> El {
 				.h_full()
 				.fill(theme.colors.border_subtle),
 		)
-		.child(main_area::main_area(state, theme));
+		.child(main_area::main_area(state, theme, &mut layer));
+
+	return with_overlays(shell, layer);
 }

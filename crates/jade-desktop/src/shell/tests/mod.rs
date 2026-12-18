@@ -21,6 +21,7 @@ use crate::theme::Theme;
 
 mod composer;
 mod new_session;
+mod options;
 mod transcript;
 
 const SIZE: (f32, f32) = (1120.0, 760.0);
@@ -677,6 +678,9 @@ fn shell_components_use_no_colour_literal() {
 const COMPONENT_SOURCES: &[(&str, &str)] = &[
 	("components/button.rs", include_str!("../../components/button.rs")),
 	("components/choice_group.rs", include_str!("../../components/choice_group.rs")),
+	("components/completion_list.rs", include_str!("../../components/completion_list.rs")),
+	("components/layers.rs", include_str!("../../components/layers.rs")),
+	("components/option_select.rs", include_str!("../../components/option_select.rs")),
 	("components/diff_card.rs", include_str!("../../components/diff_card.rs")),
 	("components/markdown.rs", include_str!("../../components/markdown.rs")),
 	("components/prompt_field.rs", include_str!("../../components/prompt_field.rs")),

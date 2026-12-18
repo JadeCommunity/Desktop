@@ -17,6 +17,7 @@ use jade_protocol::Session;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::SessionSnapshot;
 use jade_protocol::SessionState;
+use jade_protocol::SlashCommand;
 use jade_protocol::Timestamp;
 use jade_protocol::ToolCallStatus;
 use jade_protocol::TranscriptEntry;
@@ -433,6 +434,45 @@ pub fn open_running_turn() -> ShellState {
 	return open(running_turn());
 }
 
+/// Pi's session of [`PI_CONFIGURATION`], whose agent offers models and thinking levels, open.
+#[must_use]
+pub fn pi_configuration() -> ShellState {
+	return open(recorded(PI_CONFIGURATION));
+}
+
+/// Claude Code's session of [`CLAUDE_CODE_EDITS_AND_PLAN`], with three slash commands, open.
+#[must_use]
+pub fn with_slash_commands() -> ShellState {
+	let mut snapshot = recorded(CLAUDE_CODE_EDITS_AND_PLAN);
+	let command = |name: &str, description: &str, input_hint: Option<&str>| {
+		return SlashCommand {
+			name: name.to_owned(),
+			description: description.to_owned(),
+			input_hint: input_hint.map(str::to_owned),
+		};
+	};
+
+	snapshot.slash_commands = vec![
+		command("review", "Review the changes of the branch", None),
+		command("compact", "Summarize the conversation to free context", Some("what to keep")),
+		command("clear", "Start the conversation again", None),
+	];
+
+	return open(snapshot);
+}
+
+/// The session of [`with_slash_commands`], with a slash and a letter typed, which open the list of commands.
+#[must_use]
+pub fn completing_a_command() -> ShellState {
+	let mut state = with_slash_commands();
+
+	if let Some(identifier) = state.open_session().map(|open| return open.identifier.clone()) {
+		state.composer_mut(&identifier).draft = TextEdit::new("/c");
+	}
+
+	return state;
+}
+
 /// Claude Code's session of [`CLAUDE_CODE_EDITS_AND_PLAN`], with a prompt that the host lost when it restarted.
 #[must_use]
 pub fn prompt_not_sent() -> ShellState {
@@ -440,8 +480,11 @@ pub fn prompt_not_sent() -> ShellState {
 	let refusal = Refusal::new("The host restarted before it answered, so this was not sent again");
 
 	if let Some(identifier) = state.open_session().map(|open| return open.identifier.clone()) {
-		*state.composer_mut(&identifier) =
-			Composer { draft: TextEdit::new("Add a third task"), delivery: Delivery::NotSent(refusal) };
+		*state.composer_mut(&identifier) = Composer {
+			draft: TextEdit::new("Add a third task"),
+			delivery: Delivery::NotSent(refusal),
+			..Composer::default()
+		};
 	}
 
 	return state;

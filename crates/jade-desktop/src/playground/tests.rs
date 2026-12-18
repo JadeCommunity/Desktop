@@ -36,7 +36,7 @@ const COMPONENT_STORIES: [&str; 13] = [
 
 const JADE_COMPONENT_STORIES: [&str; 1] = ["Components/Side by side"];
 
-const SHELL_STORIES: [&str; 17] = [
+const SHELL_STORIES: [&str; 19] = [
 	"Shell/First open",
 	"Shell/Groups by state",
 	"Shell/A turn starts and ends",
@@ -49,6 +49,8 @@ const SHELL_STORIES: [&str; 17] = [
 	"Session/Pi edit and write",
 	"Session/Running turn",
 	"Session/Prompt not sent",
+	"Session/Configuration options",
+	"Session/Slash commands",
 	"Shell/Waiting for the person",
 	"Shell/Connecting",
 	"Shell/Reconnecting",
@@ -139,6 +141,8 @@ fn playground_shell_stories_show_what_their_scenario_says() {
 		("Session/Pi edit and write", "greeting.txt"),
 		("Session/Running turn", "Print hi via echo"),
 		("Session/Prompt not sent", "Not sent: The host restarted"),
+		("Session/Configuration options", "Claude Sonnet 5.5"),
+		("Session/Slash commands", "/compact"),
 		("Shell/Waiting for the person", "Delete the build directory"),
 		("Shell/Connecting", "Connecting to the host"),
 		("Shell/Reconnecting", "Reconnecting to the host"),

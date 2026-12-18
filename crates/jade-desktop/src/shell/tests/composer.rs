@@ -91,7 +91,7 @@ fn end_turn(runtime: &mut Runtime<ShellState>) {
 
 #[test]
 fn composer_holds_a_draft_back_while_a_turn_runs() {
-	let mut composer = Composer { draft: TextEdit::new("Next"), delivery: Delivery::Editing };
+	let mut composer = Composer { draft: TextEdit::new("Next"), delivery: Delivery::Editing, ..Composer::default() };
 
 	assert_eq!(composer.send(true), None);
 	assert_eq!(composer.delivery, Delivery::Editing);
@@ -100,8 +100,8 @@ fn composer_holds_a_draft_back_while_a_turn_runs() {
 
 #[test]
 fn composer_sends_nothing_when_the_draft_is_empty_or_on_its_way() {
-	let mut empty = Composer { draft: TextEdit::new("  \n "), delivery: Delivery::Editing };
-	let mut sending = Composer { draft: TextEdit::new("Next"), delivery: Delivery::Sending };
+	let mut empty = Composer { draft: TextEdit::new("  \n "), delivery: Delivery::Editing, ..Composer::default() };
+	let mut sending = Composer { draft: TextEdit::new("Next"), delivery: Delivery::Sending, ..Composer::default() };
 
 	assert_eq!(empty.send(false), None);
 	assert_eq!(sending.send(false), None);
@@ -109,7 +109,11 @@ fn composer_sends_nothing_when_the_draft_is_empty_or_on_its_way() {
 
 #[test]
 fn composer_sends_a_prompt_that_was_not_sent_when_the_person_sends_it_again() {
-	let mut composer = Composer { draft: TextEdit::new("Next"), delivery: Delivery::NotSent(Refusal::new(RESTARTED)) };
+	let mut composer = Composer {
+		draft: TextEdit::new("Next"),
+		delivery: Delivery::NotSent(Refusal::new(RESTARTED)),
+		..Composer::default()
+	};
 
 	assert_eq!(composer.send(false).as_deref(), Some("Next"));
 	assert_eq!(composer.delivery, Delivery::Sending);

@@ -19,6 +19,9 @@ pub struct Sizes {
 	/// The widest the bubble of a prompt gets.
 	pub prompt_width: f32,
 
+	/// The width of the list of slash commands over the composer.
+	pub completion_width: f32,
+
 	/// The height of a field or a button in the sidebar, and the side of a square icon button.
 	pub control_height: f32,
 
@@ -48,6 +51,7 @@ impl Sizes {
 			header_height: 48.0,
 			transcript_width: 720.0,
 			prompt_width: 520.0,
+			completion_width: 360.0,
 			control_height: 28.0,
 			session_row_height: 68.0,
 			row_icon: 16.0,
