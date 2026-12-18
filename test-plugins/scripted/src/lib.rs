@@ -39,12 +39,14 @@
 //! the message `exit`, which says how the agent ended.
 //!
 //! Detection answers by the identifier of the agent: `old` has a version that
-//! the plugin does not support, `signed-out` needs a sign-in, and any other
-//! agent is at version 1.0.0, signed in and supported.
+//! the plugin does not support, `signed-out` needs a sign-in, `slow-detection`
+//! waits for an hour, and any other agent is at version 1.0.0, signed in and
+//! supported.
 //!
 //! A listing of the models writes `{"type":"models"}` to the agent, and the
 //! agent's line `{"type":"models","models":…}` gives the models, a list of
-//! `AgentModel`.
+//! `AgentModel`. For the agent `slow-listing`, `list-models` waits for an
+//! hour.
 
 use bindings::exports::jade::host::agents;
 use bindings::exports::jade::host::driver::Action;
@@ -92,6 +94,8 @@ use serde::Deserialize;
 use serde_json::json;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::thread;
+use std::time::Duration;
 
 /// Bindings generated from `wit/host.wit`, for the `driver-entry` world.
 // wit-bindgen generates `unsafe` glue that the component model needs, and a
@@ -156,6 +160,11 @@ impl agents::Guest for Plugin {
 				sign_in: agents::SignIn::Required("Sign in with `scripted login`.".to_owned()),
 				support: agents::Support::Supported,
 			},
+			"slow-detection" => {
+				thread::sleep(Duration::from_hours(1));
+
+				agents::Status { version: None, sign_in: agents::SignIn::Unknown, support: agents::Support::Supported }
+			}
 			_ => agents::Status {
 				version: Some("1.0.0".to_owned()),
 				sign_in: agents::SignIn::SignedIn,
@@ -250,7 +259,11 @@ impl Guest for Plugin {
 		return vec![exit];
 	}
 
-	fn list_models(_agent: String, _settings: Vec<Setting>) -> Listing {
+	fn list_models(agent: String, _settings: Vec<Setting>) -> Listing {
+		if agent == "slow-listing" {
+			thread::sleep(Duration::from_hours(1));
+		}
+
 		let input = format!("{}\n", json!({ "type": "models" })).into_bytes();
 
 		return Listing { arguments: Vec::new(), environment: Vec::new(), input };
