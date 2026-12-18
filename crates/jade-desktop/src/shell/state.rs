@@ -182,9 +182,9 @@ impl ShellState {
 		self.outbox.send(Intent::Open(identifier));
 	}
 
-	/// Takes the state of the open session, as `jade-client` keeps it now, which the window saw at `at`. A reading of a
-	/// session that is no longer open is dropped.
-	pub fn show_reading(&mut self, identifier: &SessionIdentifier, reading: SessionReading, at: Timestamp) {
+	/// Takes the state of the open session, as `jade-client` keeps it now. A reading of a session that is no longer
+	/// open is dropped.
+	pub fn show_reading(&mut self, identifier: &SessionIdentifier, reading: SessionReading) {
 		let MainView::Session(open) = &mut self.main else {
 			return;
 		};
@@ -194,7 +194,6 @@ impl ShellState {
 		}
 
 		if let Some(state) = &reading.state {
-			open.clock.observe(open.reading.state.as_ref(), state, at);
 			self.diffs.follow(&state.transcript);
 		}
 

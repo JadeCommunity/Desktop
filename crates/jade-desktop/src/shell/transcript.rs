@@ -11,6 +11,9 @@ use jade_protocol::MessageRole;
 use jade_protocol::ToolCall;
 use jade_protocol::TranscriptEntry;
 use jade_protocol::TranscriptMessage;
+use jade_protocol::Turn;
+use jade_protocol::TurnState;
+use jade_protocol::TurnTimes;
 
 /// One thing the agent did in a turn, in the order of the transcript.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -153,6 +156,21 @@ fn steps(message: &TranscriptMessage) -> Vec<Step<'_>> {
 			};
 		})
 		.collect();
+}
+
+/// Whether a turn runs: the agent works, or waits for the person to answer it.
+#[must_use]
+pub const fn is_running(turn: &Turn) -> bool {
+	return matches!(turn.state, TurnState::Running | TurnState::WaitingForAnswer);
+}
+
+/// When the turn that answers `prompt` ran, as the host stamped it (T-0060). A turn that ran before the host kept
+/// times has none.
+#[must_use]
+pub fn times_of<'times>(times: &'times [TurnTimes], prompt: Option<&MessageIdentifier>) -> Option<&'times TurnTimes> {
+	let prompt = prompt?;
+
+	return times.iter().rev().find(|times| return times.prompt == *prompt);
 }
 
 /// The text of a prompt, from its text blocks.

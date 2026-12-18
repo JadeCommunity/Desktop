@@ -107,11 +107,7 @@ fn session_configuration_option_sends_the_model_that_the_person_picks_and_shows_
 	}
 
 	runtime.update(move |state, _| {
-		state.show_reading(
-			&session,
-			SessionReading { state: Some(changed), status: SessionStatus::Ready },
-			fixtures::NOW,
-		);
+		state.show_reading(&session, SessionReading { state: Some(changed), status: SessionStatus::Ready });
 	});
 
 	runtime.frame(0.0);

@@ -79,11 +79,7 @@ fn end_turn(runtime: &mut Runtime<ShellState>) {
 	idle.turn = Turn { state: TurnState::Idle, stop_reason: None };
 
 	runtime.update(move |state, _| {
-		state.show_reading(
-			&identifier,
-			SessionReading { state: Some(idle), status: SessionStatus::Ready },
-			fixtures::NOW,
-		);
+		state.show_reading(&identifier, SessionReading { state: Some(idle), status: SessionStatus::Ready });
 	});
 
 	runtime.frame(0.0);

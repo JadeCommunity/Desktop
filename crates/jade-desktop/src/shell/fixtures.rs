@@ -392,7 +392,7 @@ pub fn open(snapshot: SessionSnapshot) -> ShellState {
 		ShellState { sessions: vec![snapshot.details.clone()], projects: vec![project], ..with_project(Vec::new()) };
 
 	state.open(identifier.clone());
-	state.show_reading(&identifier, SessionReading { state: Some(snapshot), status: SessionStatus::Ready }, NOW);
+	state.show_reading(&identifier, SessionReading { state: Some(snapshot), status: SessionStatus::Ready });
 
 	return state;
 }
@@ -423,6 +423,13 @@ pub fn running_turn() -> SessionSnapshot {
 	}
 
 	snapshot.turn = jade_protocol::Turn { state: TurnState::Running, stop_reason: None };
+
+	// The turn started 42 seconds before the moment of the fixtures, and has not ended.
+	for times in &mut snapshot.turn_times {
+		times.started_at = Timestamp(NOW.0 - 42_000);
+		times.ended_at = None;
+	}
+
 	snapshot.details.state = SessionState::Working;
 
 	return snapshot;
