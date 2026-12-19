@@ -21,6 +21,7 @@ use super::DiffStates;
 use super::FileDialogs;
 use super::Intent;
 use super::MainView;
+use super::ModelPick;
 use super::NewSessionPhase;
 use super::OpenSession;
 use super::Outbox;
@@ -97,6 +98,9 @@ pub struct ShellState {
 
 	/// The settings window, while it is open.
 	pub settings_window: Option<SettingsWindow>,
+
+	/// The model that the person used last, which a new session starts on (D-0101). The preference file keeps it.
+	pub model_used_last: Option<ModelPick>,
 }
 
 impl Default for ShellState {
@@ -121,6 +125,7 @@ impl Default for ShellState {
 			preferences: PreferenceFile::default(),
 			settings: Vec::new(),
 			settings_window: None,
+			model_used_last: None,
 		};
 	}
 }
@@ -295,14 +300,14 @@ impl ShellState {
 		}
 	}
 
-	/// Writes the width of the sidebar and whether it shows to the preference file when they changed. While the person
-	/// drags the edge of the sidebar it waits, so that a drag writes once, when it ends.
+	/// Writes the width of the sidebar, whether it shows and the model used last to the preference file when they
+	/// changed. While the person drags the edge of the sidebar it waits, so that a drag writes once, when it ends.
 	pub fn keep_preferences(&mut self) {
 		if self.sidebar.is_resizing() {
 			return;
 		}
 
-		self.preferences.keep(Preferences::of(&self.sidebar));
+		self.preferences.keep(&self.sidebar, self.model_used_last.as_ref());
 	}
 
 	/// Moves the clock of the window to `now`, and returns whether the view must draw again.

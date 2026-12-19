@@ -3,8 +3,13 @@
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentModel;
 use jade_protocol::AgentState;
+use jade_protocol::ConfigurationOption;
+use jade_protocol::ConfigurationOptionCategory;
 use jade_protocol::ConfigurationOptionChoice;
+use jade_protocol::ConfigurationOptionControl;
 use jade_protocol::ModelChoice;
+use serde::Deserialize;
+use serde::Serialize;
 
 use super::Agent;
 
@@ -14,17 +19,57 @@ pub const DEFAULT_MODEL: &str = "Default model";
 /// The name of the first stop of the effort slider, which leaves the effort to the agent.
 pub const DEFAULT_EFFORT: &str = "Default";
 
-/// A model that the person picked for a new session.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A model that the person picked for a new session, or used last, which the preference file keeps.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ModelPick {
 	pub agent: AgentIdentifier,
 
 	/// The `value` of one of the agent's models, or `None` for the model that the agent starts on by itself, which is
 	/// the one choice an agent offers before the host has listed its models.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub model: Option<String>,
 
 	/// The `value` of one of the model's efforts, or `None` to leave the effort to the agent.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub effort: Option<String>,
+}
+
+impl ModelPick {
+	/// The model and the effort of a session of `agent` whose `options` change as `changed` takes `value`, when
+	/// `changed` is its model or its effort. The values of these options are those of the agent's list of models
+	/// (T-0078).
+	#[must_use]
+	pub fn after_change(
+		agent: &AgentIdentifier,
+		options: &[ConfigurationOption],
+		changed: &ConfigurationOption,
+		value: &str,
+	) -> Option<Self> {
+		let current = |category: ConfigurationOptionCategory| {
+			return options
+				.iter()
+				.find(|option| return option.category == category)
+				.and_then(|option| {
+					return match &option.control {
+						ConfigurationOptionControl::Select(select) => Some(select.current_value.clone()),
+						ConfigurationOptionControl::Boolean(_) | ConfigurationOptionControl::Unknown(_) => None,
+					};
+				});
+		};
+
+		let (model, effort) = match changed.category {
+			ConfigurationOptionCategory::Model => {
+				(Some(value.to_owned()), current(ConfigurationOptionCategory::ThinkingLevel))
+			}
+			ConfigurationOptionCategory::ThinkingLevel => {
+				(current(ConfigurationOptionCategory::Model), Some(value.to_owned()))
+			}
+			_ => return None,
+		};
+
+		return Some(Self { agent: agent.clone(), model, effort });
+	}
 }
 
 /// A pick read against the list of agents: the model that a new session starts on now.

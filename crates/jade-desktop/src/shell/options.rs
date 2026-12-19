@@ -9,6 +9,7 @@ use jade_protocol::SelectValue;
 
 use super::Intent;
 use super::MainView;
+use super::ModelPick;
 use super::Refusal;
 use super::SessionOverlay;
 use super::ShellState;
@@ -81,7 +82,7 @@ impl ShellState {
 	}
 
 	/// Asks the host to give an option of the open session the value named `name`. The new value shows once the agent
-	/// takes it, as the options of the session come back changed.
+	/// takes it, as the options of the session come back changed. A new model or effort becomes the model used last.
 	pub fn choose_option(&mut self, option: &ConfigurationOptionIdentifier, name: &str) {
 		let MainView::Session(open) = &mut self.main else {
 			return;
@@ -89,12 +90,15 @@ impl ShellState {
 
 		open.overlay = SessionOverlay::None;
 
-		let Some(found) = open.reading.state.as_ref().and_then(|state| {
-			return state
-				.configuration_options
-				.iter()
-				.find(|held| return held.identifier == *option);
-		}) else {
+		let Some(state) = open.reading.state.as_ref() else {
+			return;
+		};
+
+		let Some(found) = state
+			.configuration_options
+			.iter()
+			.find(|held| return held.identifier == *option)
+		else {
 			return;
 		};
 
@@ -112,11 +116,20 @@ impl ShellState {
 			ConfigurationOptionControl::Unknown(_) => None,
 		};
 
-		if let Some(value) = value {
-			let intent = Intent::SetOption { session: open.identifier.clone(), option: option.clone(), value };
+		let Some(value) = value else {
+			return;
+		};
 
-			self.outbox.send(intent);
+		if let ConfigurationOptionValue::Select(select) = &value
+			&& let Some(pick) =
+				ModelPick::after_change(&state.details.agent, &state.configuration_options, found, &select.value)
+		{
+			self.model_used_last = Some(pick);
 		}
+
+		let intent = Intent::SetOption { session: open.identifier.clone(), option: option.clone(), value };
+
+		self.outbox.send(intent);
 	}
 
 	/// The host did not change an option of `session`: the open session says why.
