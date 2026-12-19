@@ -16,8 +16,8 @@ use super::Agent;
 /// What the picker calls the model that an agent starts on by itself, before the host has listed its models.
 pub const DEFAULT_MODEL: &str = "Default model";
 
-/// The name of the first stop of the effort slider, which leaves the effort to the agent.
-pub const DEFAULT_EFFORT: &str = "Default";
+/// The word that starts the name of the first stop of the effort slider, which leaves the effort to the agent.
+const DEFAULT_EFFORT: &str = "Default";
 
 /// A model that the person picked for a new session, or used last, which the preference file keeps.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -140,6 +140,22 @@ impl<'agents> StartingModel<'agents> {
 			.iter()
 			.position(|offered| return offered.value == effort.value)
 			.map_or(0, |index| return index + 1);
+	}
+
+	/// The name of the first stop of the slider, which leaves the effort to the agent: "Default", with the name of the
+	/// effort that the agent gives the model by itself when the agent says which, as in "Default · High" (T-0088).
+	#[must_use]
+	pub fn default_effort_name(&self) -> String {
+		let own = self.model.and_then(|model| {
+			let value = model.default_effort.as_deref()?;
+
+			return model.efforts.iter().find(|effort| return effort.value == value);
+		});
+
+		return own.map_or_else(
+			|| return DEFAULT_EFFORT.to_owned(),
+			|effort| return format!("{DEFAULT_EFFORT} · {}", effort.name),
+		);
 	}
 
 	/// The pick of this model with the effort at `stop` of the slider. A stop past the last is the last.

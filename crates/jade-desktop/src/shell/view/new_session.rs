@@ -22,7 +22,6 @@ use crate::components::PromptField;
 use crate::components::SelectGroup;
 use crate::icons::generated::REICON_ARROW_UP;
 use crate::shell::Agent;
-use crate::shell::DEFAULT_EFFORT;
 use crate::shell::DEFAULT_MODEL;
 use crate::shell::FileDialogs;
 use crate::shell::NewSession;
@@ -216,12 +215,14 @@ fn models_of(agent: &Agent, starting: Option<StartingModel<'_>>) -> SelectGroup 
 	}));
 }
 
-/// The effort of the picked model, on a slider whose first stop leaves it to the agent and whose others are the
-/// model's efforts, when the model offers a choice.
+/// The effort of the picked model, when the model offers a choice, on a slider whose first stop leaves it to the agent and
+/// whose others are the model's efforts. The first stop names the effort that the agent then gives the model, when the
+/// agent says which.
 fn effort_select(new: &NewSession, starting: Option<StartingModel<'_>>, layer: &mut Vec<El>) -> Option<El> {
 	let starting = starting?;
 	let model = starting.model.filter(|model| return !model.efforts.is_empty())?;
-	let stops: Vec<&str> = iter::once(DEFAULT_EFFORT)
+	let default_stop = starting.default_effort_name();
+	let stops: Vec<&str> = iter::once(default_stop.as_str())
 		.chain(model.efforts.iter().map(|effort| return effort.name.as_str()))
 		.collect();
 

@@ -20,6 +20,7 @@ use tempfile::TempDir;
 use tokio::sync::mpsc;
 
 use super::bottom;
+use super::element;
 use super::rect;
 use super::runtime_with;
 use super::same;
@@ -128,10 +129,16 @@ fn pick_effort(runtime: &mut Runtime<ShellState>, stop: usize) {
 
 /// The name that the effort slider shows.
 fn effort_name(runtime: &Runtime<ShellState>) -> String {
-	return new_session(runtime)
-		.model(&runtime.state.agents)
-		.and_then(|starting| return starting.effort)
-		.map_or_else(|| return "Default".to_owned(), |effort| return effort.name.clone());
+	let starting = new_session(runtime).model(&runtime.state.agents).expect("a model is picked");
+
+	return starting
+		.effort
+		.map_or_else(|| return starting.default_effort_name(), |effort| return effort.name.clone());
+}
+
+/// The text of the element keyed `key`.
+fn text_of(runtime: &Runtime<ShellState>, key: &str) -> Option<String> {
+	return element(runtime, key)?.text;
 }
 
 /// A temporary folder, and the path of a preference file in it, which holds `model` as the model used last when there
@@ -264,7 +271,7 @@ fn new_session_effort_slider_opens_on_default_and_moves_a_stop_with_each_arrow_u
 	let track = rect(&runtime, "new-session/effort-track");
 	let handle = rect(&runtime, "new-session/effort-handle");
 
-	assert_eq!(effort_name(&runtime), "Default");
+	assert_eq!(effort_name(&runtime), "Default · Medium");
 	assert!(handle[0] < track[0] + track[2] / 6.0, "the handle is not on the first stop");
 
 	key(&mut runtime, Key::Right);
@@ -278,6 +285,54 @@ fn new_session_effort_slider_opens_on_default_and_moves_a_stop_with_each_arrow_u
 	key(&mut runtime, Key::Escape);
 	assert!(runtime.find("new-session/effort-track").is_none(), "Escape did not close the slider");
 	assert_eq!(starting(&runtime), Some(pick("claude-code", Some("default"), Some("low"))));
+}
+
+/// The scenario "Pi's own default". Pi was set to the high thinking level by default when its listing was recorded.
+#[test]
+fn new_session_effort_slider_names_the_level_that_the_agent_gives_by_default_and_still_sends_no_effort() {
+	let (mut runtime, mut intents) = window(fixtures::row());
+
+	press(&mut runtime, "new-session");
+	pick_model(&mut runtime, "pi", PI_OPUS);
+	press(&mut runtime, "new-session/effort-trigger");
+
+	// The popover comes in.
+	runtime.frame(2.0);
+
+	assert_eq!(text_of(&runtime, "new-session/effort-name").as_deref(), Some("Default · High"));
+
+	key(&mut runtime, Key::Escape);
+	type_in(&mut runtime, "Reply with ok");
+	press(&mut runtime, "composer/send");
+
+	let model = ModelChoice { model: PI_OPUS.to_owned(), effort: None };
+
+	assert_eq!(
+		sent(&mut intents),
+		[Intent::Create {
+			project: ProjectIdentifier::new(fixtures::PROJECT),
+			agent: fixtures::pi().identifier,
+			model: Some(model),
+		}]
+	);
+}
+
+#[test]
+fn new_session_effort_slider_names_only_default_when_the_agent_does_not_say_which() {
+	let mut state = fixtures::row();
+
+	for model in &mut state.agents[1].models {
+		model.default_effort = None;
+	}
+
+	let (mut runtime, _) = window(state);
+
+	press(&mut runtime, "new-session");
+	pick_model(&mut runtime, "pi", PI_OPUS);
+	press(&mut runtime, "new-session/effort-trigger");
+	runtime.frame(2.0);
+
+	assert_eq!(text_of(&runtime, "new-session/effort-name").as_deref(), Some("Default"));
 }
 
 #[test]

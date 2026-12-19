@@ -24,7 +24,6 @@ pub use main_view::NewSessionList;
 pub use main_view::NewSessionPhase;
 pub use main_view::OpenSession;
 pub use main_view::SessionOverlay;
-pub use model_pick::DEFAULT_EFFORT;
 pub use model_pick::DEFAULT_MODEL;
 pub use model_pick::ModelPick;
 pub use model_pick::StartingModel;
