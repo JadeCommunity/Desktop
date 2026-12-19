@@ -29,9 +29,10 @@ let
   '';
   # All features, so that the tests of the code behind a feature run. They include the tests that run without it.
   # nextest runs each test in its own process and the test binaries side by side (.config/nextest.toml). It does not run
-  # doc-tests, so Cargo runs them after it.
+  # doc-tests, so Cargo runs them after it. The library of jade-plugin-claude-code is only a cdylib, which cannot have
+  # doc-tests, and Cargo warns about it in a --workspace run even with `doctest = false` (T-0089).
   nextestRun = [ "cargo" "gc" "nextest" "run" "--workspace" "--all-features" ];
-  docTests = [ "cargo" "gc" "test" "--workspace" "--all-features" "--doc" ];
+  docTests = [ "cargo" "gc" "test" "--workspace" "--exclude" "jade-plugin-claude-code" "--all-features" "--doc" ];
 in
 {
   # The default plugins are WebAssembly components, and they build for this target (D-0032).
