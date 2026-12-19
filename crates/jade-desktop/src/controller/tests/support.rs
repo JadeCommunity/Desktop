@@ -270,6 +270,11 @@ impl Host {
 		self.held.snapshots_on_hold.store(true, Ordering::SeqCst);
 	}
 
+	/// Sends the snapshots that [`Host::hold_snapshots`] held back.
+	pub fn release_snapshots(&self) {
+		self.held.snapshots_on_hold.store(false, Ordering::SeqCst);
+	}
+
 	/// The answers that reached the host, in order.
 	pub fn answers(&self) -> Vec<Answered> {
 		return lock(&self.held.answers).clone();

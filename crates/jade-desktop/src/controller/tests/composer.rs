@@ -26,7 +26,8 @@ fn delivery(state: &ShellState) -> Option<&Delivery> {
 /// The scenario "Prompt when the host restarts" (D-0081): a prompt that a host took and never answered, before a new
 /// run of the host serves, shows as not sent with its text, and goes to no host by itself.
 ///
-/// The snapshot of the session comes after the refusal of the prompt, as it can when the new run is slow to send it.
+/// The new run holds the snapshot of the session back until the refusal of the prompt has reached the window, as a run
+/// that is slow to send it does. The session shows no composer until its snapshot comes.
 #[tokio::test]
 async fn controller_keeps_a_prompt_that_the_host_lost_in_its_restart_as_not_sent() -> TestResult {
 	let directory = TempDir::new()?;
@@ -74,7 +75,17 @@ async fn controller_keeps_a_prompt_that_the_host_lost_in_its_restart_as_not_sent
 		})
 		.await?;
 
-	let tree = window.runtime.accessibility_json().to_string();
+	host.release_snapshots();
+
+	window
+		.until("the composer saying the prompt was not sent", |runtime| {
+			return runtime
+				.accessibility_json()
+				.to_string()
+				.contains("Not sent: The host restarted");
+		})
+		.await?;
+
 	let draft = window
 		.runtime
 		.state
@@ -89,7 +100,6 @@ async fn controller_keeps_a_prompt_that_the_host_lost_in_its_restart_as_not_sent
 				.map(|composer| return composer.draft.text.clone());
 		});
 
-	assert!(tree.contains("Not sent: The host restarted"), "the composer does not say the prompt was not sent");
 	assert_eq!(draft.as_deref(), Some("List the files"));
 
 	// Long enough for a client that sent the prompt again by itself to reach the new run.
