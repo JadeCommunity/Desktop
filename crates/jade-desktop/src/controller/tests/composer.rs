@@ -25,6 +25,8 @@ fn delivery(state: &ShellState) -> Option<&Delivery> {
 
 /// The scenario "Prompt when the host restarts" (D-0081): a prompt that a host took and never answered, before a new
 /// run of the host serves, shows as not sent with its text, and goes to no host by itself.
+///
+/// The snapshot of the session comes after the refusal of the prompt, as it can when the new run is slow to send it.
 #[tokio::test]
 async fn controller_keeps_a_prompt_that_the_host_lost_in_its_restart_as_not_sent() -> TestResult {
 	let directory = TempDir::new()?;
@@ -32,6 +34,7 @@ async fn controller_keeps_a_prompt_that_the_host_lost_in_its_restart_as_not_sent
 	let installed: Agent = serde_json::from_str(RECORDED_INSTALLED)?;
 
 	host.upsert_agent(installed)?;
+	host.hold_snapshots();
 
 	let first = host.serve(directory.path())?;
 	let mut window = Window::open(connected(), directory.path());
