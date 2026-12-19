@@ -3,15 +3,17 @@ use jade_protocol::ConfigurationOptionIdentifier;
 use jade_protocol::ConfigurationOptionValue;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::SessionIdentifier;
+use jade_protocol::SettingValue;
 use tokio::sync::mpsc;
 
 use super::Answer;
+use super::SettingKey;
 
 /// What the person asked of the host, for `crate::controller` to carry out.
 ///
 /// The views never reach the host. A handler calls a method of `ShellState`, which changes the state and pushes an
 /// intent, and the outcome comes back as a `Reply`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Intent {
 	/// Follow this session in the main area, and open it on the host.
 	Open(SessionIdentifier),
@@ -39,6 +41,10 @@ pub enum Intent {
 
 	/// Answer a permission request or a question of the session (D-0028).
 	Answer { session: SessionIdentifier, answer: Answer },
+
+	/// Give a setting of a plugin a new value, which the host keeps for the profile, or put it back to its default
+	/// when `value` is `None` (D-0102).
+	SetSetting { setting: SettingKey, value: Option<SettingValue> },
 }
 
 /// Where the state of the shell sends its intents: the controller, or nothing in the stories and the tests that have

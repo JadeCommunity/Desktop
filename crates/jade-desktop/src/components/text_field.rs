@@ -95,6 +95,14 @@ impl TextField {
 		return self;
 	}
 
+	/// What the field says while it is empty, such as how to write its value.
+	#[must_use]
+	pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
+		self.editor = on_editor!(self.editor, placeholder(placeholder));
+
+		return self;
+	}
+
 	/// Whether the person can only read and copy the value.
 	#[must_use]
 	pub fn read_only(mut self, read_only: bool) -> Self {
@@ -139,14 +147,15 @@ impl TextField {
 		return self;
 	}
 
-	/// Called when the field loses the focus, also when the window does.
+	/// Called with `true` when the field takes the focus inside the window and `false` when it loses it, also when it
+	/// goes away. A window that loses the focus and takes it back does not call it.
 	#[must_use]
-	pub fn on_blur<S, Blur>(mut self, blur: Blur) -> Self
+	pub fn on_focus_change<S, Focus>(mut self, focus: Focus) -> Self
 	where
 		S: 'static,
-		Blur: Fn(&mut S, &mut Tx) + 'static,
+		Focus: Fn(&mut S, bool, &mut Tx) + 'static,
 	{
-		self.editor = on_editor!(self.editor, on_blur(blur));
+		self.editor = on_editor!(self.editor, on_focus_change(focus));
 
 		return self;
 	}
@@ -175,7 +184,10 @@ impl TextField {
 		let described = described.collect::<Vec<_>>().join("\n");
 
 		let control = match self.editor {
+			// Rune's editor exposes only its text line as its bounds, so the line is as tall as the smallest target, as
+			// in the search field, for the accessibility audit.
 			Editor::Line(input) => input
+				.text_style(kit.ty.ui_compact.lh(theme.sizes.minimum_target))
 				.label(self.label.as_str())
 				.description(described)
 				.invalid(invalid)

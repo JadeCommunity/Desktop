@@ -107,7 +107,8 @@ impl Switch {
 
 		// rune-kit draws the description of a switch beside it, so the switch takes it as its accessible description
 		// only, and the words beside it stay out of the accessibility tree.
-		let mut switch = switch.build(kit).key("switch");
+		// The track is 16 points tall, so its box grows to the smallest target around it.
+		let mut switch = switch.build(kit).key("switch").min_h(theme.sizes.minimum_target);
 
 		if let Some(description) = &self.description {
 			switch = switch.description(description.as_str());

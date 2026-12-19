@@ -36,7 +36,7 @@ const COMPONENT_STORIES: [&str; 13] = [
 
 const JADE_COMPONENT_STORIES: [&str; 3] = ["Components/Side by side", "Components/Form", "Components/Modal"];
 
-const SHELL_STORIES: [&str; 29] = [
+const SHELL_STORIES: [&str; 30] = [
 	"Shell/First open",
 	"Shell/Groups by state",
 	"Shell/A turn starts and ends",
@@ -45,6 +45,7 @@ const SHELL_STORIES: [&str; 29] = [
 	"Shell/Long list",
 	"Shell/Search",
 	"Shell/New session",
+	"Shell/Settings",
 	"Session/Claude Code edits and plan",
 	"Session/Pi edit and write",
 	"Session/Claude Code cancelled while running",
@@ -147,6 +148,7 @@ fn playground_shell_stories_show_what_their_scenario_says() {
 		("Shell/Long list", "Sync the thumbnails in the background"),
 		("Shell/Search", "Review the Effect 4 upgrade"),
 		("Shell/New session", "Run pi in a terminal and sign in"),
+		("Shell/Settings", "Changes apply to sessions that start after them."),
 		("Session/Claude Code edits and plan", "Done. Both tasks are recorded"),
 		("Session/Sidebar hidden", "Show the sidebar"),
 		("Session/Pi edit and write", "greeting.txt"),

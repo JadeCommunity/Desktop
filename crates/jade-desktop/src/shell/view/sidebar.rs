@@ -135,11 +135,10 @@ fn tools(state: &ShellState, theme: &Theme) -> El {
 		);
 }
 
-/// The settings button, then the state of the connection. The button opens nothing yet: the settings window comes
-/// with T-0080, and until then a press that did nothing would read as a fault.
+/// The settings button, which opens the settings window (D-0102), then the state of the connection.
 fn footer(state: &ShellState, theme: &Theme) -> El {
 	let settings = IconButton::quiet(&REICON_SETTINGS, "Settings")
-		.disabled(true)
+		.on_press(|state: &mut ShellState, _: &mut Tx| state.open_settings())
 		.build()
 		.key("settings");
 

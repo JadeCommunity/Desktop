@@ -1,8 +1,11 @@
 use jade_client::AskKey;
+use jade_protocol::PluginSettings;
 use jade_protocol::Project;
 use jade_protocol::Session;
 use jade_protocol::SessionDeleteOutcome;
 use jade_protocol::SessionIdentifier;
+
+use super::SettingKey;
 
 /// Why the host did not do what the person asked, in the words of the interface. `crate::controller` writes them from
 /// the error of the request.
@@ -19,7 +22,7 @@ impl Refusal {
 }
 
 /// How the host answered an intent. `ShellState::receive` applies it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Reply {
 	/// The host opened the session, or refused to.
 	Opened { session: SessionIdentifier, result: Result<Session, Refusal> },
@@ -47,4 +50,7 @@ pub enum Reply {
 
 	/// The host took the answer to the ask, or refused it.
 	Answered { session: SessionIdentifier, ask: AskKey, result: Result<(), Refusal> },
+
+	/// The host kept the value of the setting and returned the settings of its plugin, or refused the value.
+	SettingSet { setting: SettingKey, result: Result<PluginSettings, Refusal> },
 }

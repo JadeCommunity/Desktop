@@ -13,6 +13,7 @@ use jade_protocol::method::SessionOpenError;
 use jade_protocol::method::SessionPromptError;
 use jade_protocol::method::SessionSetConfigurationOptionError;
 use jade_protocol::method::SessionSettleError;
+use jade_protocol::method::SettingSetError;
 use jade_protocol::method::reason::AgentNotFound;
 use jade_protocol::method::reason::AgentNotReady;
 use jade_protocol::method::reason::AnswerInvalid;
@@ -24,12 +25,16 @@ use jade_protocol::method::reason::NameEmpty;
 use jade_protocol::method::reason::PermissionOptionNotFound;
 use jade_protocol::method::reason::PermissionRequestNotFound;
 use jade_protocol::method::reason::PermissionRequestNotPending;
+use jade_protocol::method::reason::PluginNotFound;
 use jade_protocol::method::reason::ProjectFolderMissing;
 use jade_protocol::method::reason::ProjectNotFound;
 use jade_protocol::method::reason::QuestionNotFound;
 use jade_protocol::method::reason::QuestionNotPending;
 use jade_protocol::method::reason::SessionNotFound;
 use jade_protocol::method::reason::SessionNotOpen;
+use jade_protocol::method::reason::SettingNotFound;
+use jade_protocol::method::reason::SettingSetInFile;
+use jade_protocol::method::reason::SettingValueInvalid;
 use jade_protocol::method::reason::TurnRunning;
 
 use crate::shell::Refusal;
@@ -158,6 +163,35 @@ impl Reason for AnswerInvalid {
 	}
 }
 
+impl Reason for PluginNotFound {
+	fn words(&self) -> String {
+		return format!("The host no longer has the plugin {}", self.plugin);
+	}
+}
+
+impl Reason for SettingNotFound {
+	fn words(&self) -> String {
+		return "The plugin no longer has this setting".to_owned();
+	}
+}
+
+impl Reason for SettingSetInFile {
+	fn words(&self) -> String {
+		return "The configuration file sets this, so it cannot change here".to_owned();
+	}
+}
+
+impl Reason for SettingValueInvalid {
+	fn words(&self) -> String {
+		let mut characters = self.problem.chars();
+
+		// The host writes the problem to follow a colon, so it starts in lower case.
+		return characters.next().map_or_else(String::new, |first| {
+			return first.to_uppercase().chain(characters).collect();
+		});
+	}
+}
+
 /// Gives each error of a method the words of its reasons.
 macro_rules! reasons {
 	($($error:ident { $($reason:ident),+ $(,)? })+) => {
@@ -191,6 +225,7 @@ reasons! {
 		ProjectFolderMissing,
 		AgentNotReady,
 	}
+	SettingSetError { PluginNotFound, SettingNotFound, SettingSetInFile, SettingValueInvalid }
 }
 
 /// Why `error` stopped a request, for the person.

@@ -51,6 +51,7 @@ impl Choice {
 pub struct ChoiceGroup {
 	key: String,
 	label: String,
+	label_hidden: bool,
 	choices: Vec<Choice>,
 }
 
@@ -58,7 +59,15 @@ impl ChoiceGroup {
 	/// A group called `label`, keyed `key` in the view.
 	#[must_use]
 	pub fn new(key: impl Into<String>, label: impl Into<String>) -> Self {
-		return Self { key: key.into(), label: label.into(), choices: Vec::new() };
+		return Self { key: key.into(), label: label.into(), label_hidden: false, choices: Vec::new() };
+	}
+
+	/// Names the group for a screen reader only, where a title above it already shows the label.
+	#[must_use]
+	pub const fn hide_label(mut self) -> Self {
+		self.label_hidden = true;
+
+		return self;
 	}
 
 	#[must_use]
@@ -72,6 +81,10 @@ impl ChoiceGroup {
 	pub fn build(self) -> El {
 		let Dark { theme, kit } = dark();
 		let mut group = RadioGroup::new().key(self.key).label(self.label).gap(theme.spacing.small);
+
+		if self.label_hidden {
+			group = group.hide_label();
+		}
 
 		for choice in self.choices {
 			let mut item = RadioItem::new(choice.label, choice.chosen).key(choice.key);

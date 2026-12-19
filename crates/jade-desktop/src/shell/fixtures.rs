@@ -1,6 +1,7 @@
 //! Shell states that stand in for the lists of the host in the stories and the tests (D-0082), and one for each state
 //! of the connection.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -12,8 +13,14 @@ use jade_client::SessionStatus;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentState;
 use jade_protocol::Answerer;
+use jade_protocol::ArgumentsSettingControl;
+use jade_protocol::BooleanSettingControl;
+use jade_protocol::IntegerSettingControl;
+use jade_protocol::NumberSettingControl;
 use jade_protocol::PermissionRequest;
 use jade_protocol::PermissionRequestStatus;
+use jade_protocol::PluginIdentifier;
+use jade_protocol::PluginSettings;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::ProtocolVersion;
@@ -25,12 +32,18 @@ use jade_protocol::Session;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::SessionSnapshot;
 use jade_protocol::SessionState;
+use jade_protocol::Setting;
+use jade_protocol::SettingChoice;
+use jade_protocol::SettingControl;
+use jade_protocol::SettingSource;
 use jade_protocol::SlashCommand;
+use jade_protocol::TextSettingControl;
 use jade_protocol::Timestamp;
 use jade_protocol::ToolCallStatus;
 use jade_protocol::TranscriptEntry;
 use jade_protocol::TurnState;
 use jade_protocol::Update;
+use jade_protocol::VariablesSettingControl;
 use jade_protocol::VersionRange;
 use rune::OwnedIcon;
 use rune::TextEdit;
@@ -43,6 +56,7 @@ use super::LOCAL_HOST;
 use super::MainView;
 use super::NewSession;
 use super::Refusal;
+use super::SettingsWindow;
 use super::ShellState;
 
 /// The project of the fixtures.
@@ -87,6 +101,8 @@ pub fn claude_code() -> Agent {
 		icon: Some(mark.into()),
 		state: AgentState::Installed,
 		hint: None,
+		plugin: PluginIdentifier::new("claude-code"),
+		version: Some("2.1.339".to_owned()),
 	};
 }
 
@@ -103,6 +119,8 @@ pub fn pi() -> Agent {
 		icon: Some(mark.into()),
 		state: AgentState::Installed,
 		hint: None,
+		plugin: PluginIdentifier::new("pi"),
+		version: Some("0.74.0".to_owned()),
 	};
 }
 
@@ -796,4 +814,131 @@ pub fn host_did_not_start() -> ShellState {
 		reason: "jade: a host is already running for the state directory /Users/person/.local/state/jade".to_owned(),
 		log_file: Some(PathBuf::from("/Users/person/.local/state/jade/logs/host.log")),
 	});
+}
+
+/// A setting of a fixture, with no description and no problem.
+fn setting(key: &str, title: &str, source: SettingSource, control: SettingControl) -> Setting {
+	return Setting { key: key.to_owned(), title: title.to_owned(), description: None, source, control, problem: None };
+}
+
+/// The standard settings of an agent whose program is `program`, with their defaults, as the host describes them
+/// (D-0085).
+fn standard_settings(program: &str) -> [Setting; 3] {
+	let program = TextSettingControl { value: program.to_owned(), default: program.to_owned(), choices: Vec::new() };
+
+	return [
+		Setting {
+			description: Some(
+				"The program that starts the agent. A name without a slash is searched on the host's PATH.".to_owned(),
+			),
+			..setting("program", "Program", SettingSource::Default, SettingControl::Text(program))
+		},
+		Setting {
+			description: Some("Arguments that go after the ones of the plugin.".to_owned()),
+			..setting(
+				"arguments",
+				"Arguments",
+				SettingSource::Default,
+				SettingControl::Arguments(ArgumentsSettingControl { value: Vec::new() }),
+			)
+		},
+		Setting {
+			description: Some("Variables for this agent only. They win over the ones of the plugin.".to_owned()),
+			..setting(
+				"environment",
+				"Variables",
+				SettingSource::Default,
+				SettingControl::Variables(VariablesSettingControl { value: BTreeMap::new() }),
+			)
+		},
+	];
+}
+
+/// The settings of the two built-in plugins, as the host lists them.
+///
+/// The configuration file sets the arguments of Claude Code, the profile keeps a variable of Pi, and Pi declares a
+/// setting of each type after its standard ones.
+#[must_use]
+pub fn plugin_settings() -> Vec<PluginSettings> {
+	let mut claude_code = standard_settings("claude");
+
+	claude_code[1].source = SettingSource::File;
+	claude_code[1].control =
+		SettingControl::Arguments(ArgumentsSettingControl { value: vec!["--model".to_owned(), "sonnet".to_owned()] });
+
+	let mut pi = standard_settings("pi");
+
+	pi[2].source = SettingSource::Profile;
+	pi[2].control = SettingControl::Variables(VariablesSettingControl {
+		value: BTreeMap::from([("JADE_PROOF".to_owned(), "1".to_owned())]),
+	});
+
+	let theme = TextSettingControl {
+		value: "dark".to_owned(),
+		default: "dark".to_owned(),
+		choices: [("dark", "Dark"), ("light", "Light")]
+			.map(|(value, label)| return SettingChoice { value: value.to_owned(), label: label.to_owned() })
+			.into(),
+	};
+
+	let declared = [
+		Setting {
+			description: Some("How the agent draws its own output.".to_owned()),
+			..setting("theme", "Theme", SettingSource::Default, SettingControl::Text(theme))
+		},
+		setting(
+			"temperature",
+			"Temperature",
+			SettingSource::Default,
+			SettingControl::Number(NumberSettingControl {
+				value: 0.7,
+				default: 0.7,
+				minimum: Some(0.0),
+				maximum: Some(2.0),
+			}),
+		),
+		setting(
+			"turns",
+			"Most turns",
+			SettingSource::Profile,
+			SettingControl::Integer(IntegerSettingControl { value: 40, default: 20, minimum: Some(1), maximum: None }),
+		),
+		Setting {
+			description: Some("Keep a log of every request to the model.".to_owned()),
+			..setting(
+				"verbose",
+				"Verbose",
+				SettingSource::Default,
+				SettingControl::Boolean(BooleanSettingControl { value: false, default: false }),
+			)
+		},
+	];
+
+	return vec![
+		PluginSettings {
+			plugin: PluginIdentifier::new("claude-code"),
+			version: "0.1.0".to_owned(),
+			built_in: true,
+			settings: claude_code.into(),
+		},
+		PluginSettings {
+			plugin: PluginIdentifier::new("pi"),
+			version: "0.1.0".to_owned(),
+			built_in: true,
+			settings: declared.into_iter().chain(pi).collect(),
+		},
+	];
+}
+
+/// The settings window over a session, with Claude Code installed and Pi waiting for a sign-in.
+#[must_use]
+pub fn settings_window() -> ShellState {
+	let mut state = row();
+
+	state.agents[1].state = AgentState::SignInRequired;
+	state.agents[1].hint = Some("Run pi in a terminal and sign in".to_owned());
+	state.settings = plugin_settings();
+	state.settings_window = Some(SettingsWindow::default());
+
+	return state;
 }

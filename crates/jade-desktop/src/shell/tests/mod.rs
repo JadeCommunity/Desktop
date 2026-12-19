@@ -27,6 +27,7 @@ mod new_session;
 mod options;
 mod permission;
 mod session_actions;
+mod settings;
 mod sidebar;
 mod transcript;
 
@@ -104,6 +105,7 @@ fn every_fixture() -> Vec<(&'static str, ShellState)> {
 		("reconnecting", fixtures::reconnecting()),
 		("version_not_supported", fixtures::version_not_supported()),
 		("host_did_not_start", fixtures::host_did_not_start()),
+		("settings_window", fixtures::settings_window()),
 	];
 }
 
@@ -732,6 +734,7 @@ const COMPONENT_SOURCES: &[(&str, &str)] = &[
 	("components/diff_card.rs", include_str!("../../components/diff_card.rs")),
 	("components/markdown.rs", include_str!("../../components/markdown.rs")),
 	("components/menu.rs", include_str!("../../components/menu.rs")),
+	("components/modal.rs", include_str!("../../components/modal.rs")),
 	("components/prompt_field.rs", include_str!("../../components/prompt_field.rs")),
 	("components/icon_button.rs", include_str!("../../components/icon_button.rs")),
 	("components/search_field.rs", include_str!("../../components/search_field.rs")),
@@ -739,6 +742,8 @@ const COMPONENT_SOURCES: &[(&str, &str)] = &[
 	("components/sidebar_group.rs", include_str!("../../components/sidebar_group.rs")),
 	("components/spinner.rs", include_str!("../../components/spinner.rs")),
 	("components/split_view.rs", include_str!("../../components/split_view.rs")),
+	("components/switch.rs", include_str!("../../components/switch.rs")),
+	("components/text_field.rs", include_str!("../../components/text_field.rs")),
 ];
 
 #[test]
@@ -779,4 +784,5 @@ const VIEW_SOURCES: &[(&str, &str)] = &[
 	("view/plan.rs", include_str!("../view/plan.rs")),
 	("view/composer.rs", include_str!("../view/composer.rs")),
 	("view/session_menu.rs", include_str!("../view/session_menu.rs")),
+	("view/settings.rs", include_str!("../view/settings.rs")),
 ];
