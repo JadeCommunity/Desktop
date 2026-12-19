@@ -1,0 +1,211 @@
+kit-root group [0.0 0.0 1120.0 760.0]
+kit-root/shell group [0.0 0.0 1120.0 760.0]
+kit-root/shell/split group [0.0 0.0 1120.0 760.0]
+kit-root/shell/split/sidebar-region region [0.0 0.0 260.0 760.0] "Sidebar"
+kit-root/shell/split/sidebar-region/pane-content group [0.0 0.0 260.0 760.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body group [0.0 0.0 260.0 760.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar group [0.0 0.0 260.0 760.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header group [0.0 0.0 260.0 96.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row group [0.0 0.0 260.0 56.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top group [8.0 0.0 244.0 56.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/profile text [84.0 22.0 74.43 20.0] "Personal"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/#1 group [158.43 32.0 65.57 0.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/sidebar-toggle button [224.0 18.0 28.0 28.0] "Hide the sidebar"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/sidebar-toggle/icon icon [230.0 24.0 16.0 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools group [8.0 68.0 244.0 28.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search group [8.0 68.0 208.0 28.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search/#0 textbox [8.0 68.0 208.0 28.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search/#0/value group [8.0 68.0 163.87 28.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading group [8.0 74.0 24.0 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search/#0/value/leading/#0 icon [16.0 74.0 16.0 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search/#0/value/input textbox [38.0 70.0 133.87 24.0] ""
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search/#0/trailing group [179.87 75.0 28.13 14.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0 group [179.87 75.0 28.13 14.0] "⌘K"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0 group [179.87 75.0 28.13 14.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0/#0 text [183.87 76.5 20.13 11.0] "⌘K"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/new-session button [224.0 68.0 28.0 28.0] "New session"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/new-session/icon icon [230.0 74.0 16.0 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll group [0.0 96.0 260.0 616.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list list [0.0 96.0 260.0 124.0] "Sessions"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive group [8.0 96.0 244.0 116.0] "Active"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header button [8.0 116.0 244.0 24.0] "Active"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/#0 text [16.0 120.0 200.22 16.0] "Active"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/count text [220.22 120.0 7.78 16.0] "1"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header/chevron icon [232.0 122.0 12.0 12.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow listitem [8.0 144.0 244.0 68.0] "Review the Effect 4 upgrade, monodrive, Local, Claude Code"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Ffirst-line group [16.0 152.0 228.0 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Ffirst-line/#!session%2Frow%2Fproject-mark group [16.0 153.0 14.0 14.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Ffirst-line/#!session%2Frow%2Fproject-mark/#0 text [17.52 152.0 10.95 16.0] "M"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Ffirst-line/#1 text [38.0 152.0 171.92 16.0] "monodrive"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Ffirst-line/#!session%2Frow%2Ftime text [217.92 152.0 26.08 16.0] "12m"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Ftitle text [16.0 168.0 228.0 20.0] "Review the Effect 4 upgrade"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Fthird-line group [16.0 188.0 228.0 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Fthird-line/#!session%2Frow%2Fhost-icon icon [16.0 189.0 14.0 14.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Fthird-line/#1 text [38.0 188.0 125.31 16.0] "Local"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Fthird-line/#!session%2Frow%2Flines group [171.31 188.0 50.69 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Fthird-line/#!session%2Frow%2Flines/#0 text [171.31 188.0 23.34 16.0] "+86"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Fthird-line/#!session%2Frow%2Flines/#1 text [198.66 188.0 23.34 16.0] "−40"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Frow/#!session%2Frow%2Fthird-line/#!session%2Frow%2Fagent icon [230.0 189.0 14.0 14.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer group [0.0 712.0 260.0 48.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom group [8.0 720.0 244.0 32.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/settings button [8.0 722.0 28.0 28.0] "Settings"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/settings/icon icon [14.0 728.0 16.0 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/connection status [36.0 720.0 216.0 32.0] "Connected"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/connection/#0 group [44.0 732.0 8.0 8.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/connection/#1 text [60.0 728.0 62.15 16.0] "Connected"
+kit-root/shell/split/sidebar-region/pane-open-main group [0.0 0.0 0.0 0.0]
+kit-root/shell/split/sidebar-region/pane-open group [0.0 0.0 0.0 0.0]
+kit-root/shell/split/sidebar-region/sidebar-grip separator [254.0 0.0 6.0 760.0] "Resize sidebar"
+kit-root/shell/split/main-column group [260.0 0.0 860.0 760.0]
+kit-root/shell/split/main-column/titlebar-strip group [260.0 0.0 860.0 8.0]
+kit-root/shell/split/main-column/main-row group [260.0 8.0 860.0 752.0]
+kit-root/shell/split/main-column/main-row/main main [260.0 8.0 852.0 744.0]
+kit-root/shell/split/main-column/main-row/main/toolbar toolbar [260.0 8.0 852.0 48.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/#0 group [272.0 32.0 0.0 0.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/#0/leading group [272.0 32.0 0.0 0.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/spacer group [280.0 32.0 812.0 0.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/#2 group [1100.0 32.0 0.0 0.0]
+kit-root/shell/split/main-column/main-row/main/toolbar/#2/trailing group [1100.0 32.0 0.0 0.0]
+kit-root/shell/split/main-column/main-row/main/main-area group [260.0 56.0 852.0 696.0]
+kit-root/shell/split/main-column/main-row/main/main-area/#!main%2Fno-session-open group [506.0 356.0 360.0 96.0]
+kit-root/shell/split/main-column/main-row/main/main-area/#!main%2Fno-session-open/#0 text [614.31 356.0 143.38 24.0] "No session open"
+kit-root/shell/split/main-column/main-row/main/main-area/#!main%2Fno-session-open/#1 text [558.11 392.0 255.78 20.0] "Pick a session in the sidebar, or start one."
+kit-root/shell/split/main-column/main-row/main/main-area/#!main%2Fno-session-open/#!main%2Fnew-session button [634.46 424.0 103.09 28.0] "New session"
+kit-root/shell/split/main-column/main-row/main/main-area/#!main%2Fno-session-open/#!main%2Fnew-session/label text [646.46 428.0 79.09 20.0] "New session"
+kit-root/settings-scrim group [0.0 0.0 1120.0 760.0]
+kit-root/settings-layer group [0.0 0.0 1120.0 760.0]
+kit-root/settings-layer/settings-dialog dialog [280.0 16.0 560.0 728.0] "Settings"
+kit-root/settings-layer/settings-dialog/surface-shield none [280.0 16.0 560.0 728.0]
+kit-root/settings-layer/settings-dialog/header group [280.0 16.0 560.0 76.0]
+kit-root/settings-layer/settings-dialog/header/#0 group [296.0 32.0 492.0 44.0]
+kit-root/settings-layer/settings-dialog/header/#0/#0 text [296.0 32.0 492.0 20.0] "Settings"
+kit-root/settings-layer/settings-dialog/header/#0/#1 text [296.0 56.0 492.0 20.0] "Changes apply to sessions that start after them."
+kit-root/settings-layer/settings-dialog/header/#1 group [796.0 32.0 28.0 28.0]
+kit-root/settings-layer/settings-dialog/header/#1/close button [796.0 32.0 28.0 28.0] "Close"
+kit-root/settings-layer/settings-dialog/header/#1/close/icon icon [802.0 38.0 16.0 16.0]
+kit-root/settings-layer/settings-dialog/body group [280.0 92.0 560.0 652.0]
+kit-root/settings-layer/settings-dialog/body/#0 group [280.0 92.0 560.0 1162.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0 group [296.0 92.0 528.0 1146.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code group [296.0 92.0 528.0 400.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/header group [296.0 92.0 528.0 36.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/header/#0 group [296.0 92.0 16.0 20.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/header/#0/#0 icon [296.0 94.0 16.0 16.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/header/#1 group [320.0 92.0 422.27 36.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/header/#1/#0 text [320.0 92.0 422.27 20.0] "Claude Code"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/header/#1/state text [320.0 112.0 422.27 16.0] "Installed · 2.1.339"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/header/#2 group [750.27 92.0 73.73 20.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/header/#2/plugin text [750.27 94.0 73.73 16.0] "Built in · 0.1.0"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fprogram group [296.0 144.0 528.0 75.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fprogram/label group [296.0 144.0 528.0 24.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fprogram/label/#0 text [296.0 148.0 48.86 16.0] "Program"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fprogram/label/#1 group [352.86 156.0 471.14 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fprogram/#1 group [296.0 172.0 528.0 47.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fprogram/#1/prefix text [296.0 172.0 528.0 11.0] "The program that starts the agent. A name without a slash is searched on the host's PATH."
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fprogram/#1/#1 textbox [296.0 191.0 528.0 28.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fprogram/#1/#1/value group [296.0 191.0 520.0 28.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fprogram/#1/#1/value/#0 group [296.0 205.0 2.0 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fprogram/#1/#1/value/input textbox [304.0 193.0 512.0 24.0] "claude"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Farguments group [296.0 235.0 528.0 130.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Farguments/label group [296.0 235.0 528.0 24.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Farguments/label/#0 text [296.0 239.0 62.95 16.0] "Arguments"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Farguments/label/#1 group [366.95 247.0 457.05 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Farguments/#1 group [296.0 263.0 528.0 102.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Farguments/#1/prefix text [296.0 263.0 528.0 11.0] "Arguments that go after the ones of the plugin."
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Farguments/#1/#1 textbox [296.0 282.0 528.0 64.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Farguments/#1/#1/scroll group [304.0 290.0 512.0 48.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Farguments/#1/#1/scroll/input textbox [304.0 290.0 512.0 48.0] "--model\nsonnet"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Farguments/#1/suffix text [296.0 354.0 528.0 11.0] "Set in the configuration file"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fenvironment group [296.0 381.0 528.0 111.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fenvironment/label group [296.0 381.0 528.0 24.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fenvironment/label/#0 text [296.0 385.0 53.2 16.0] "Variables"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fenvironment/label/#1 group [357.2 393.0 466.8 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fenvironment/#1 group [296.0 409.0 528.0 83.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fenvironment/#1/prefix text [296.0 409.0 528.0 11.0] "Variables for this agent only. They win over the ones of the plugin."
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fenvironment/#1/#1 textbox [296.0 428.0 528.0 64.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fenvironment/#1/#1/scroll group [304.0 436.0 512.0 48.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fclaude-code/#!settings%2Fclaude-code%2Fenvironment/#1/#1/scroll/input textbox [304.0 436.0 512.0 24.0] ""
+kit-root/settings-layer/settings-dialog/body/#0/#0/#1 group [296.0 516.0 528.0 1.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi group [296.0 541.0 528.0 697.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/header group [296.0 541.0 528.0 36.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/header/#0 group [296.0 541.0 16.0 20.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/header/#0/#0 icon [296.0 543.0 16.0 16.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/header/#1 group [320.0 541.0 422.27 36.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/header/#1/#0 text [320.0 541.0 422.27 20.0] "Pi"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/header/#1/state text [320.0 561.0 422.27 16.0] "Needs a sign-in · Run pi in a terminal and sign in"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/header/#2 group [750.27 541.0 73.73 20.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/header/#2/plugin text [750.27 543.0 73.73 16.0] "Built in · 0.1.0"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fprogram group [296.0 593.0 528.0 75.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fprogram/label group [296.0 593.0 528.0 24.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fprogram/label/#0 text [296.0 597.0 48.86 16.0] "Program"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fprogram/label/#1 group [352.86 605.0 471.14 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fprogram/#1 group [296.0 621.0 528.0 47.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fprogram/#1/prefix text [296.0 621.0 528.0 11.0] "The program that starts the agent. A name without a slash is searched on the host's PATH."
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fprogram/#1/#1 textbox [296.0 640.0 528.0 28.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fprogram/#1/#1/value group [296.0 640.0 520.0 28.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fprogram/#1/#1/value/#0 group [296.0 654.0 2.0 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fprogram/#1/#1/value/input textbox [304.0 642.0 512.0 24.0] "pi"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Farguments group [296.0 684.0 528.0 111.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Farguments/label group [296.0 684.0 528.0 24.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Farguments/label/#0 text [296.0 688.0 62.95 16.0] "Arguments"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Farguments/label/#1 group [366.95 696.0 457.05 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Farguments/#1 group [296.0 712.0 528.0 83.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Farguments/#1/prefix text [296.0 712.0 528.0 11.0] "Arguments that go after the ones of the plugin."
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Farguments/#1/#1 textbox [296.0 731.0 528.0 64.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Farguments/#1/#1/scroll group [304.0 739.0 512.0 48.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Farguments/#1/#1/scroll/input textbox [304.0 739.0 512.0 24.0] ""
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fenvironment group [296.0 811.0 528.0 111.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fenvironment/label group [296.0 811.0 528.0 24.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fenvironment/label/#0 text [296.0 815.0 53.2 16.0] "Variables"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fenvironment/label/#1 group [357.2 823.0 400.34 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fenvironment/label/reset button [765.55 811.0 58.45 24.0] "Reset"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fenvironment/label/reset/label text [777.55 813.0 34.45 20.0] "Reset"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fenvironment/#1 group [296.0 839.0 528.0 83.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fenvironment/#1/prefix text [296.0 839.0 528.0 11.0] "Variables for this agent only. They win over the ones of the plugin."
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fenvironment/#1/#1 textbox [296.0 858.0 528.0 64.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fenvironment/#1/#1/scroll group [304.0 866.0 512.0 48.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fenvironment/#1/#1/scroll/input textbox [304.0 866.0 512.0 24.0] "JADE_PROOF=1"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme group [296.0 938.0 528.0 104.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#0 group [296.0 938.0 528.0 24.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#0/#0 text [296.0 942.0 528.0 16.0] "Theme"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#1 text [296.0 970.0 528.0 16.0] "How the agent draws its own output."
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices radiogroup [296.0 994.0 528.0 48.0] "Theme"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items group [296.0 994.0 528.0 48.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items/#!settings%2Fpi%2Ftheme%2Fdark radio [296.0 994.0 528.0 20.0] "Dark"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items/#!settings%2Fpi%2Ftheme%2Fdark/stack group [296.0 994.0 16.0 20.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items/#!settings%2Fpi%2Ftheme%2Fdark/stack/control group [296.0 996.0 16.0 16.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items/#!settings%2Fpi%2Ftheme%2Fdark/stack/control/dot group [301.0 1001.0 6.0 6.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items/#!settings%2Fpi%2Ftheme%2Fdark/text group [320.0 994.0 28.91 20.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items/#!settings%2Fpi%2Ftheme%2Fdark/text/label text [320.0 994.0 28.91 20.0] "Dark"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items/#!settings%2Fpi%2Ftheme%2Flight radio [296.0 1022.0 528.0 20.0] "Light"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items/#!settings%2Fpi%2Ftheme%2Flight/stack group [296.0 1022.0 16.0 20.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items/#!settings%2Fpi%2Ftheme%2Flight/stack/control group [296.0 1024.0 16.0 16.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items/#!settings%2Fpi%2Ftheme%2Flight/text group [320.0 1022.0 30.41 20.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftheme/#!settings%2Fpi%2Ftheme%2Fchoices/items/#!settings%2Fpi%2Ftheme%2Flight/text/label text [320.0 1022.0 30.41 20.0] "Light"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftemperature group [296.0 1058.0 528.0 56.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftemperature/label group [296.0 1058.0 528.0 24.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftemperature/label/#0 text [296.0 1062.0 73.24 16.0] "Temperature"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftemperature/label/#1 group [377.24 1070.0 446.76 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftemperature/#1 group [296.0 1086.0 528.0 28.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftemperature/#1/#0 textbox [296.0 1086.0 528.0 28.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftemperature/#1/#0/value group [296.0 1086.0 520.0 28.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftemperature/#1/#0/value/#0 group [296.0 1100.0 2.0 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Ftemperature/#1/#0/value/input textbox [304.0 1088.0 512.0 24.0] "0.7"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fturns group [296.0 1130.0 528.0 56.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fturns/label group [296.0 1130.0 528.0 24.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fturns/label/#0 text [296.0 1134.0 61.73 16.0] "Most turns"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fturns/label/#1 group [365.73 1142.0 391.82 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fturns/label/reset button [765.55 1130.0 58.45 24.0] "Reset"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fturns/label/reset/label text [777.55 1132.0 34.45 20.0] "Reset"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fturns/#1 group [296.0 1158.0 528.0 28.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fturns/#1/#0 textbox [296.0 1158.0 528.0 28.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fturns/#1/#0/value group [296.0 1158.0 520.0 28.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fturns/#1/#0/value/#0 group [296.0 1172.0 2.0 0.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fturns/#1/#0/value/input textbox [304.0 1160.0 512.0 24.0] "40"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fverbose group [296.0 1202.0 528.0 36.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fverbose/#0 group [296.0 1202.0 528.0 36.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fverbose/#0/#0 group [296.0 1202.0 484.0 36.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fverbose/#0/#0/#0 text [296.0 1202.0 484.0 16.0] "Verbose"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fverbose/#0/#0/#1 text [296.0 1222.0 484.0 16.0] "Keep a log of every request to the model."
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fverbose/#0/switch switch [788.0 1208.0 36.0 24.0] "Verbose"
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fverbose/#0/switch/control group [788.0 1212.0 36.0 16.0]
+kit-root/settings-layer/settings-dialog/body/#0/#0/#!settings%2Fpi/#!settings%2Fpi%2Fverbose/#0/switch/control/thumb group [789.0 1213.0 21.0 14.0]
