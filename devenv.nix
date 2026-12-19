@@ -334,10 +334,10 @@ in
     cargo install --git https://github.com/anomalyco/rune --rev "$revision" rune-cli --locked --force --root "${runeRoot}"
   '';
 
-  # The unslop design skill (CC-BY-4.0). Like the skills of the Nix profile, it is fetched when a shell starts and only
-  # when it is missing, and skills-lock.json pins it.
+  # The unslop design skill (CC-BY-4.0). Like the skills of the Nix profile, it is fetched when a shell starts, only when
+  # it is missing and never in CI (T-0090), and skills-lock.json pins it.
   tasks."skills:unslop".exec = "bunx skills add https://github.com/heydamir/unslop --skill unslop -a pi";
-  tasks."skills:unslop".status = "test -d .agents/skills/unslop";
+  tasks."skills:unslop".status = ''test -n "''${CI:-}" || test -d .agents/skills/unslop'';
   tasks."skills:unslop".before = [ "devenv:enterShell" ];
 
   enterShell = ''
