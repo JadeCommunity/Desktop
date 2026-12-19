@@ -69,7 +69,7 @@ pub(super) fn page(state: &ShellState, window: &SettingsWindow, plugin: &PluginI
 			state.show_settings_page(SettingsPage::Plugins { open: None });
 			transaction.focus(row_key(&back_to), transaction.by_keys());
 		})
-		.build()
+		.build(theme)
 		.key(BACK_KEY);
 
 	let header = [Some(back), mark, Some(title(theme, name))].into_iter().flatten().collect();
@@ -172,7 +172,7 @@ fn field(window: &SettingsWindow, plugin: &PluginSettings, setting: &Setting, th
 
 		return Button::quiet("Reset")
 			.on_press(move |state: &mut ShellState, _| state.reset_setting(&resetting))
-			.build()
+			.build(theme)
 			.key("reset");
 	});
 
@@ -185,7 +185,7 @@ fn field(window: &SettingsWindow, plugin: &PluginSettings, setting: &Setting, th
 				.action(reset)
 				.disabled(read_only)
 				.on_toggle(move |state: &mut ShellState| state.toggle_setting(&key))
-				.build()
+				.build(theme)
 				.key(element);
 		}
 		SettingControl::Text(control) if !control.choices.is_empty() && !read_only => {
@@ -202,7 +202,7 @@ fn field(window: &SettingsWindow, plugin: &PluginSettings, setting: &Setting, th
 					)
 					.on_select(move |state: &mut ShellState, _| state.choose_setting(&choosing, &value));
 				}))
-				.build();
+				.build(theme);
 
 			return labelled(theme, setting, reset, choices, note(setting).as_deref(), refusal).key(element);
 		}
@@ -238,7 +238,7 @@ fn field(window: &SettingsWindow, plugin: &PluginSettings, setting: &Setting, th
 		.on_submit(move |state: &mut ShellState, _| state.commit_setting(&committing))
 		.on_focus_change(move |state: &mut ShellState, focused, _| state.focus_setting(&focusing, focused))
 		.on_key(move |state: &mut ShellState, event, _| return event.key == Key::Escape && state.revert_setting(&key))
-		.build()
+		.build(theme)
 		.key(element);
 }
 

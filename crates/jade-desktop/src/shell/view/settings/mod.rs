@@ -34,7 +34,7 @@ pub fn settings(state: &ShellState, theme: &Theme, layer: &mut Vec<El>) {
 		return ListRow::new(entry.key(), entry.title())
 			.current(entry.same_entry(&window.page))
 			.on_press(move |state: &mut ShellState, _| state.show_settings_page(showing.clone()))
-			.build();
+			.build(theme);
 	});
 
 	let page = match &window.page {
@@ -48,7 +48,7 @@ pub fn settings(state: &ShellState, theme: &Theme, layer: &mut Vec<El>) {
 		.header(page.header)
 		.children(page.body)
 		.on_close(|state: &mut ShellState, _| state.close_settings())
-		.build(layer);
+		.build(theme, layer);
 }
 
 /// The title of a page, at the start of its title row.

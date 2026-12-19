@@ -13,13 +13,14 @@ use crate::icons::generated::REICON_TRASH;
 use crate::shell::OpenSession;
 use crate::shell::SessionOverlay;
 use crate::shell::ShellState;
+use crate::theme::Theme;
 
 /// The menu of the open session, in the top row of the main panel: settle it, or delete it after the person confirms
 /// (D-0041, D-0069). A settled session offers only deleting.
-pub fn session_menu(open: &OpenSession, state: Option<&SessionState>, layer: &mut Vec<El>) -> El {
+pub fn session_menu(open: &OpenSession, state: Option<&SessionState>, theme: &Theme, layer: &mut Vec<El>) -> El {
 	let trigger = IconButton::quiet(&REICON_MORE_H, "Session actions")
 		.on_press(|state: &mut ShellState, _: &mut Tx| state.toggle_session_menu())
-		.build()
+		.build(theme)
 		.key("session/menu");
 
 	let mut menu = Menu::new("session/actions", "Session actions", trigger)
@@ -41,12 +42,12 @@ pub fn session_menu(open: &OpenSession, state: Option<&SessionState>, layer: &mu
 
 	let cancel = Button::secondary("Cancel")
 		.on_press(|state: &mut ShellState, _: &mut Tx| state.close_overlay())
-		.build()
+		.build(theme)
 		.key("delete/cancel");
 
 	let confirm = Button::danger("Delete")
 		.on_press(|state: &mut ShellState, _: &mut Tx| state.confirm_delete())
-		.build()
+		.build(theme)
 		.key("delete/confirm");
 
 	Confirmation::new(
@@ -57,7 +58,7 @@ pub fn session_menu(open: &OpenSession, state: Option<&SessionState>, layer: &mu
 	.open(open.overlay == SessionOverlay::ConfirmingDelete)
 	.actions([cancel, confirm])
 	.on_close(|state: &mut ShellState| state.close_overlay())
-	.build(layer);
+	.build(theme, layer);
 
-	return menu.build(layer);
+	return menu.build(theme, layer);
 }

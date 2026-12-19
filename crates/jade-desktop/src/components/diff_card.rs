@@ -2,8 +2,7 @@ use rune::El;
 use rune_kit::diff::DiffState;
 use rune_kit::diff::DiffView;
 
-use crate::theme::Dark;
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// Reads the state of a diff from the state of the application.
 type Get<S> = Box<dyn Fn(&S) -> &DiffState>;
@@ -36,8 +35,8 @@ where
 	}
 
 	#[must_use]
-	pub fn build(self, state: &S) -> El {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme, state: &S) -> El {
+		let kit = theme.kit();
 		let Self { key, get, get_mut } = self;
 
 		let view = DiffView::new(move |state: &S| return get(state), move |state: &mut S| return get_mut(state))

@@ -46,7 +46,9 @@ pub struct Typography {
 }
 
 impl Typography {
-	pub(super) const fn standard() -> Self {
+	/// The type that every theme shares.
+	#[must_use]
+	pub const fn standard() -> Self {
 		let caption = TextStyle::new(12.0, 400.0).lh(16.0);
 
 		return Self {

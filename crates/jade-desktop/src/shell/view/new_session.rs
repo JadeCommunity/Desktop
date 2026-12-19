@@ -77,12 +77,12 @@ fn panel(state: &ShellState, new: &NewSession, theme: &Theme) -> El {
 				.description(project.folder.as_str())
 				.on_select(move |state: &mut ShellState, _| state.choose_project(identifier.clone()));
 		}))
-		.build();
+		.build(theme);
 
 	let add_folder = Button::secondary("Add a folder")
 		.disabled(!new.is_idle())
 		.on_press(|state: &mut ShellState, transaction| state.add_folder(transaction))
-		.build()
+		.build(theme)
 		.key("new-session/add-folder");
 
 	let mut project_column = col()
@@ -139,7 +139,7 @@ fn composer(state: &ShellState, new: &NewSession, theme: &Theme, layer: &mut Vec
 		.read_only(!editable)
 		.on_edit(|state: &mut ShellState| return state.new_session_draft())
 		.on_submit(|state: &mut ShellState, _: &mut Tx| state.create_session())
-		.build()
+		.build(theme)
 		.key("composer/field");
 
 	let ready = editable
@@ -150,18 +150,24 @@ fn composer(state: &ShellState, new: &NewSession, theme: &Theme, layer: &mut Vec
 	let send = IconButton::primary(&REICON_ARROW_UP, "Send")
 		.disabled(!ready)
 		.on_press(|state: &mut ShellState, _: &mut Tx| state.create_session())
-		.build()
+		.build(theme)
 		.key("composer/send");
 
-	let settings = iter::once(model_select(state, new, starting, layer))
-		.chain(effort_select(new, starting, layer))
+	let settings = iter::once(model_select(state, new, starting, theme, layer))
+		.chain(effort_select(new, starting, theme, layer))
 		.collect();
 
 	return card(theme, field, status(Some(&new.composer), false, theme), settings, send);
 }
 
 /// The model, with the mark of its agent, and the list of the models of every agent, grouped by agent.
-fn model_select(state: &ShellState, new: &NewSession, starting: Option<StartingModel<'_>>, layer: &mut Vec<El>) -> El {
+fn model_select(
+	state: &ShellState,
+	new: &NewSession,
+	starting: Option<StartingModel<'_>>,
+	theme: &Theme,
+	layer: &mut Vec<El>,
+) -> El {
 	let (current, mark) = starting.map_or((NO_MODEL, None), |starting| {
 		return (starting.name(), starting.agent.icon.clone());
 	});
@@ -175,7 +181,7 @@ fn model_select(state: &ShellState, new: &NewSession, starting: Option<StartingM
 		select = select.group(models_of(agent, starting));
 	}
 
-	return select.build(layer);
+	return select.build(theme, layer);
 }
 
 /// The models of `agent` in the list, or what it needs before it can start a session (D-0101). An agent whose models
@@ -218,7 +224,12 @@ fn models_of(agent: &Agent, starting: Option<StartingModel<'_>>) -> SelectGroup 
 /// The effort of the picked model, when the model offers a choice, on a slider whose first stop leaves it to the agent and
 /// whose others are the model's efforts. The first stop names the effort that the agent then gives the model, when the
 /// agent says which.
-fn effort_select(new: &NewSession, starting: Option<StartingModel<'_>>, layer: &mut Vec<El>) -> Option<El> {
+fn effort_select(
+	new: &NewSession,
+	starting: Option<StartingModel<'_>>,
+	theme: &Theme,
+	layer: &mut Vec<El>,
+) -> Option<El> {
 	let starting = starting?;
 	let model = starting.model.filter(|model| return !model.efforts.is_empty())?;
 	let default_stop = starting.default_effort_name();
@@ -231,7 +242,7 @@ fn effort_select(new: &NewSession, starting: Option<StartingModel<'_>>, layer: &
 		.on_toggle(|state: &mut ShellState| state.toggle_new_session_list(NewSessionList::Efforts))
 		.on_close(|state: &mut ShellState| state.close_new_session_list())
 		.on_choose(|state: &mut ShellState, stop| state.choose_effort(stop))
-		.build(layer);
+		.build(theme, layer);
 
 	return Some(slider);
 }

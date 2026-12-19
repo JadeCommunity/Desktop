@@ -16,7 +16,8 @@ use super::same;
 use super::window_chrome;
 use crate::shell::ShellState;
 use crate::shell::fixtures;
-use crate::theme::Theme;
+use crate::theme::BuiltInTheme;
+use crate::theme::Sizes;
 
 /// How far the pointer travels after a press, past the distance that Linux waits for before it moves the window.
 const DRAG_TRAVEL: f32 = 12.0;
@@ -50,7 +51,7 @@ fn drags_the_window(runtime: &mut Runtime<ShellState>, horizontal: f32, vertical
 #[test]
 fn layout_main_panel_is_inset_from_the_top_the_right_and_the_bottom_of_the_window() {
 	let runtime = runtime_with(fixtures::claude_code_edits_and_plan());
-	let frame = Theme::dark().sizes.frame_inset;
+	let frame = Sizes::standard().frame_inset;
 	let main = rect(&runtime, "main");
 
 	assert!(same(main[1], frame), "the panel starts {} points from the top", main[1]);
@@ -64,7 +65,7 @@ fn layout_title_of_the_open_session_sits_in_the_top_row_of_the_panel() {
 	let runtime = runtime_with(fixtures::claude_code_edits_and_plan());
 	let main = rect(&runtime, "main");
 	let title = rect(&runtime, "session/title");
-	let height = Theme::dark().sizes.top_row_height;
+	let height = Sizes::standard().top_row_height;
 
 	assert!(title[0] > main[0] && right(title) < right(main), "the title is at {title:?}, the panel at {main:?}");
 	assert!(
@@ -143,8 +144,8 @@ fn layout_search_field_keeps_its_place_under_the_first_row_of_the_sidebar() {
 #[test]
 fn layout_first_row_of_the_sidebar_and_top_row_of_the_panel_drag_the_window() {
 	let mut runtime = runtime_with(fixtures::claude_code_edits_and_plan());
-	let frame = Theme::dark().sizes.frame_inset;
-	let band = frame + Theme::dark().sizes.top_row_height;
+	let frame = Sizes::standard().frame_inset;
+	let band = frame + Sizes::standard().top_row_height;
 	let sidebar = rect(&runtime, "sidebar-region");
 	let panel = rect(&runtime, "main");
 	let profile = rect(&runtime, "profile");
@@ -207,7 +208,7 @@ fn layout_double_press_on_the_top_row_of_the_panel_and_the_strip_above_it_zooms_
 #[test]
 fn layout_settings_button_sits_at_the_bottom_left_of_the_sidebar() {
 	let runtime = runtime_with(fixtures::row());
-	let theme = Theme::dark();
+	let theme = BuiltInTheme::JadeDark.theme();
 	let sidebar = rect(&runtime, "sidebar-region");
 	let settings = element(&runtime, "settings").expect("the sidebar has no settings button");
 

@@ -3,8 +3,7 @@ use rune::Icon;
 use rune_kit::MenuItem;
 use rune_kit::Placement;
 
-use crate::theme::Dark;
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// Gives an entry its handler.
 type Select = Box<dyn FnOnce(MenuItem) -> MenuItem>;
@@ -94,8 +93,8 @@ impl Menu {
 
 	/// The trigger, and the menu in `layer` while it is open.
 	#[must_use]
-	pub fn build(self, layer: &mut Vec<El>) -> El {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme, layer: &mut Vec<El>) -> El {
+		let kit = theme.kit();
 		let mut menu = rune_kit::Menu::new(self.key)
 			.label(self.label)
 			.trigger(self.trigger)

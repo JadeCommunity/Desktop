@@ -16,9 +16,7 @@ use rune_kit::Popover;
 use rune_kit::Select;
 
 use crate::theme::ColorTokens;
-use crate::theme::Dark;
 use crate::theme::Theme;
-use crate::theme::dark;
 
 /// Gives the popover its handler for closing.
 type Close = Box<dyn FnOnce(Popover) -> Popover>;
@@ -114,8 +112,8 @@ where
 
 	/// The name of the level, and the popover in `layer` while it is open.
 	#[must_use]
-	pub fn build(mut self, layer: &mut Vec<El>) -> El {
-		let Dark { theme, kit } = dark();
+	pub fn build(mut self, theme: &Theme, layer: &mut Vec<El>) -> El {
+		let kit = theme.kit();
 		let name = self.stops.get(self.current).copied().unwrap_or_default();
 		let names = [name];
 		let mut select = Select::new(self.key.as_str(), &names)

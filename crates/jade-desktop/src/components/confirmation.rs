@@ -2,8 +2,7 @@ use rune::El;
 use rune::row;
 use rune_kit::Dialog;
 
-use crate::theme::Dark;
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// Gives the dialog its handler for closing.
 type Close = Box<dyn FnOnce(Dialog) -> Dialog>;
@@ -60,8 +59,8 @@ impl Confirmation {
 	}
 
 	/// Puts the dialog in `layer` while it is open.
-	pub fn build(self, layer: &mut Vec<El>) {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme, layer: &mut Vec<El>) {
+		let kit = theme.kit();
 		let actions = row()
 			.w_full()
 			.padding(theme.spacing.large)

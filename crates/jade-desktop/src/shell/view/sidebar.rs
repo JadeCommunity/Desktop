@@ -55,7 +55,7 @@ pub fn sidebar(state: &ShellState, theme: &Theme, traffic_lights: f32) -> El {
 		.pl(traffic_lights)
 		.child(profile)
 		.child(el().grow(1.0))
-		.children(state.sidebar.is_open().then(|| return sidebar_toggle(state)));
+		.children(state.sidebar.is_open().then(|| return sidebar_toggle(state, theme)));
 
 	let mut list = Sidebar::new("Sessions")
 		.first_row(first_row)
@@ -86,24 +86,24 @@ pub fn sidebar(state: &ShellState, theme: &Theme, traffic_lights: f32) -> El {
 			section = section.rows(state.sessions_in(group).map(|session| session_row(session, state, theme)));
 		}
 
-		list = list.item(section.build());
+		list = list.item(section.build(theme));
 	}
 
 	if shown == 0 && state.is_searching() {
 		list = list.item(empty(theme, "no-match", "No session matches"));
 	}
 
-	return list.build();
+	return list.build(theme);
 }
 
 /// The button that hides the sidebar, at the end of its first row, or shows it again from the start of the top row of
 /// the main panel while it hides (D-0100).
-pub fn sidebar_toggle(state: &ShellState) -> El {
+pub fn sidebar_toggle(state: &ShellState, theme: &Theme) -> El {
 	let open = state.sidebar.is_open();
 
 	return IconButton::quiet(&REICON_SIDEBAR, toggle_label(open))
 		.on_press(|state: &mut ShellState, _: &mut Tx| state.sidebar.toggle())
-		.build()
+		.build(theme)
 		.key(SIDEBAR_TOGGLE_KEY)
 		.expanded(open);
 }
@@ -121,7 +121,7 @@ const fn toggle_label(open: bool) -> &'static str {
 fn tools(state: &ShellState, theme: &Theme) -> El {
 	let search = SearchField::new(&state.search, SEARCH_SHORTCUT)
 		.on_edit(|state: &mut ShellState| &mut state.search)
-		.build();
+		.build(theme);
 
 	return row()
 		.key("sidebar-tools")
@@ -132,7 +132,7 @@ fn tools(state: &ShellState, theme: &Theme) -> El {
 		.child(
 			IconButton::new(&REICON_PLUS, "New session")
 				.on_press(|state: &mut ShellState, _| state.start_new_session())
-				.build()
+				.build(theme)
 				.key("new-session"),
 		);
 }
@@ -142,7 +142,7 @@ fn tools(state: &ShellState, theme: &Theme) -> El {
 fn footer(state: &ShellState, theme: &Theme) -> El {
 	let settings = IconButton::quiet(&REICON_SETTINGS, "Settings")
 		.on_press(|state: &mut ShellState, _: &mut Tx| state.open_settings())
-		.build()
+		.build(theme)
 		.key("settings");
 
 	return row()

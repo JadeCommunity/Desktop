@@ -4,8 +4,7 @@ use rune_kit::Keybind;
 use rune_kit::TextInput;
 
 use crate::icons::generated::REICON_SEARCH;
-use crate::theme::Dark;
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// What the field says when it is empty, and what it is called for a screen reader.
 const PLACEHOLDER: &str = "Search";
@@ -38,8 +37,8 @@ impl<'edit> SearchField<'edit> {
 	}
 
 	#[must_use]
-	pub fn build(self) -> El {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme) -> El {
+		let kit = theme.kit();
 		let keycap = Keybind::new(&[self.shortcut]).keep_case().build(kit);
 
 		// Rune's editor exposes only its text line as its bounds, not the padding around it that also takes a click, so

@@ -17,7 +17,7 @@ use serde::Serialize;
 use super::ModelPick;
 use super::ShellState;
 use crate::components::PaneState;
-use crate::theme::Theme;
+use crate::theme::Sizes;
 
 /// The client preferences of one profile.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -37,7 +37,7 @@ pub struct Preferences {
 impl Default for Preferences {
 	/// The sidebar of a first launch: open, at the width of D-0091, and no model used yet.
 	fn default() -> Self {
-		return Self { sidebar_width: Theme::dark().sizes.sidebar_width, sidebar_open: true, model: None };
+		return Self { sidebar_width: Sizes::standard().sidebar_width, sidebar_open: true, model: None };
 	}
 }
 
@@ -52,7 +52,7 @@ impl Preferences {
 	/// has. A double press on the edge returns it to the width of D-0091.
 	#[must_use]
 	pub fn sidebar(&self) -> PaneState {
-		let sizes = Theme::dark().sizes;
+		let sizes = Sizes::standard();
 		let sidebar = PaneState::new(sizes.sidebar_width)
 			.range(sizes.sidebar_minimum_width, sizes.sidebar_maximum_width)
 			.with_width(self.sidebar_width);

@@ -9,7 +9,7 @@ use rune::AppSpec;
 use rune::Playground;
 
 use crate::icons::install;
-use crate::theme::Theme;
+use crate::theme::Typography;
 use crate::theme::install_fonts;
 
 mod components;
@@ -29,14 +29,19 @@ const GROUPS: &[&str] =
 /// Jade's application with the Playground attached.
 #[must_use]
 pub fn application() -> App<()> {
-	let typography = Theme::dark().typography;
+	let typography = Typography::standard();
 
 	install();
 	install_fonts();
 
 	return App::new(AppSpec {
 		families: (typography.interface_family, typography.monospace_family),
-		..AppSpec::new("Jade Playground", (1120.0, 800.0), || (), |(), _| context::frame(rune::el()))
+		..AppSpec::new(
+			"Jade Playground",
+			(1120.0, 800.0),
+			|| (),
+			|(), _| context::frame(context::story_theme(), rune::el()),
+		)
 	})
 	.playground(stories());
 }

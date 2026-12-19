@@ -20,7 +20,7 @@ use crate::shell::Preferences;
 use crate::shell::ShellState;
 use crate::shell::fixtures;
 use crate::shell::preference_path_in;
-use crate::theme::Theme;
+use crate::theme::Sizes;
 
 /// How many moves a drag takes, as a pointer reports them.
 const DRAG_STEPS: u16 = 8;
@@ -85,7 +85,7 @@ fn width(runtime: &Runtime<ShellState>) -> f32 {
 #[test]
 fn sidebar_edge_follows_a_drag() {
 	let mut runtime = runtime_with(fixtures::row());
-	let start = Theme::dark().sizes.sidebar_width;
+	let start = Sizes::standard().sidebar_width;
 
 	drag_edge(&mut runtime, 60.0);
 
@@ -96,7 +96,7 @@ fn sidebar_edge_follows_a_drag() {
 #[test]
 fn sidebar_stops_at_its_widest_and_its_narrowest() {
 	let mut runtime = runtime_with(fixtures::row());
-	let sizes = Theme::dark().sizes;
+	let sizes = Sizes::standard();
 
 	drag_edge(&mut runtime, 300.0);
 
@@ -112,7 +112,7 @@ fn sidebar_stops_at_its_widest_and_its_narrowest() {
 fn sidebar_double_press_on_the_edge_returns_to_the_first_width() {
 	let mut runtime = runtime_with(fixtures::row());
 
-	let start = Theme::dark().sizes.sidebar_width;
+	let start = Sizes::standard().sidebar_width;
 
 	drag_edge(&mut runtime, 80.0);
 
@@ -144,7 +144,7 @@ fn sidebar_dragged_below_half_its_narrowest_width_hides() {
 #[test]
 fn sidebar_button_hides_the_sidebar_and_shows_it_again_from_the_top_row() {
 	let mut runtime = runtime_with(fixtures::row());
-	let sizes = Theme::dark().sizes;
+	let sizes = Sizes::standard();
 
 	runtime.click("sidebar-toggle");
 	rest(&mut runtime);
@@ -219,7 +219,7 @@ fn sidebar_hidden_stays_hidden_at_the_next_launch() {
 
 	assert!(!runtime.state.sidebar.is_open(), "the sidebar shows again");
 	assert!(same(width(&runtime), 0.0), "the next launch draws the sidebar {} points wide", width(&runtime));
-	assert!(same(saved(&path).sidebar_width, Theme::dark().sizes.sidebar_width), "the hidden sidebar lost its width");
+	assert!(same(saved(&path).sidebar_width, Sizes::standard().sidebar_width), "the hidden sidebar lost its width");
 }
 
 #[test]
@@ -231,7 +231,7 @@ fn sidebar_starts_as_on_a_first_launch_when_the_file_does_not_read() {
 
 	let runtime = launch(&path);
 
-	assert!(same(width(&runtime), Theme::dark().sizes.sidebar_width), "the sidebar is {} points wide", width(&runtime));
+	assert!(same(width(&runtime), Sizes::standard().sidebar_width), "the sidebar is {} points wide", width(&runtime));
 	assert!(runtime.state.sidebar.is_open(), "the sidebar hides");
 }
 
@@ -245,7 +245,7 @@ fn sidebar_width_from_the_file_stays_within_the_limits() {
 	let runtime = launch(&path);
 
 	assert!(
-		same(width(&runtime), Theme::dark().sizes.sidebar_maximum_width),
+		same(width(&runtime), Sizes::standard().sidebar_maximum_width),
 		"the sidebar is {} points wide",
 		width(&runtime)
 	);

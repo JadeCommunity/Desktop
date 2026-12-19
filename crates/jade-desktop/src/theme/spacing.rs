@@ -10,7 +10,9 @@ pub struct Spacing {
 }
 
 impl Spacing {
-	pub(super) const fn standard() -> Self {
+	/// The spacing scale that every theme shares.
+	#[must_use]
+	pub const fn standard() -> Self {
 		return Self { extra_small: 4.0, small: 8.0, medium: 12.0, large: 16.0, extra_large: 24.0, huge: 32.0 };
 	}
 }

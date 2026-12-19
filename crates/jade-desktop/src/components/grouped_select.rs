@@ -8,8 +8,7 @@ use rune_kit::MenuItem;
 use rune_kit::Placement;
 use rune_kit::Select;
 
-use crate::theme::Dark;
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// Gives a value its handler.
 type Pick = Box<dyn FnOnce(MenuItem) -> MenuItem>;
@@ -180,8 +179,8 @@ impl GroupedSelect {
 	/// it by their shared key, since the list of a select has rows of one line, and the reason of a group that offers
 	/// nothing can take several.
 	#[must_use]
-	pub fn build(self, layer: &mut Vec<El>) -> El {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme, layer: &mut Vec<El>) -> El {
+		let kit = theme.kit();
 		let current = [self.current.as_str()];
 		let mut select = Select::new(self.key.as_str(), &current)
 			.label(self.label.as_str())

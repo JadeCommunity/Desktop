@@ -6,7 +6,9 @@ use rune::Tx;
 use super::ShellState;
 use super::view;
 use crate::icons::install;
-use crate::theme::Theme;
+use crate::theme::Sizes;
+use crate::theme::Spacing;
+use crate::theme::Typography;
 use crate::theme::install_fonts;
 
 /// The size of the window when it opens, in points.
@@ -18,7 +20,7 @@ const WINDOW_MINIMUM_SIZE: (f32, f32) = (720.0, 480.0);
 /// The desktop application, with the first-open state until a list fills it.
 #[must_use]
 pub fn application() -> App<ShellState> {
-	let typography = Theme::dark().typography;
+	let typography = Typography::standard();
 
 	install();
 	install_fonts();
@@ -47,9 +49,8 @@ fn poll(state: &mut ShellState, _seconds: f64, _transaction: &mut Tx) -> bool {
 /// `AppKit`'s band of 28 points does not decide where a drag starts.
 #[must_use]
 pub fn window_chrome() -> Chrome {
-	let theme = Theme::dark();
-	let sizes = &theme.sizes;
+	let sizes = Sizes::standard();
 	let top = sizes.frame_inset + (sizes.top_row_height - Chrome::TRAFFIC_LIGHT) / 2.0;
 
-	return Chrome { traffic_lights: Some((theme.spacing.large, top)), drag_regions: true, ..Chrome::DEFAULT };
+	return Chrome { traffic_lights: Some((Spacing::standard().large, top)), drag_regions: true, ..Chrome::DEFAULT };
 }

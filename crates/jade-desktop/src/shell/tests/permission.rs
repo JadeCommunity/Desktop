@@ -39,7 +39,7 @@ use crate::shell::Refusal;
 use crate::shell::Reply;
 use crate::shell::ShellState;
 use crate::shell::fixtures;
-use crate::theme::dark;
+use crate::theme::Spacing;
 
 /// The identifier of the recorded permission request.
 const REQUEST: &str = "00000000-0000-4000-8000-000000000023";
@@ -110,7 +110,7 @@ fn permission_request_sits_between_the_transcript_and_the_composer() {
 fn permission_card_ends_its_header_with_a_link_that_asks_who_can_answer() {
 	let (runtime, _) = window(fixtures::claude_code_permission_request());
 	let link = rect(&runtime, &key("/who-can-answer"));
-	let padding = dark().theme.spacing.medium;
+	let padding = Spacing::standard().medium;
 
 	assert!(tree(&runtime).contains("Who can answer this?"));
 	assert!(same(right(link), right(rect(&runtime, &key(""))) - padding), "the link does not end the header");

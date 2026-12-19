@@ -110,7 +110,7 @@ fn turn_view(
 			move |state: &mut ShellState| return state.diffs.get_mut(&identifier_mut),
 		);
 
-		column = column.child(card.build(state));
+		column = column.child(card.build(theme, state));
 	}
 
 	let last = turn.reply.len().saturating_sub(1);
@@ -214,7 +214,7 @@ fn fold_parts(
 
 		let detail = turn.current_tool_call().map(|tool_call| return tool_call.title.clone());
 
-		return (words, detail, el().size(side, side).center().child(Spinner::build()));
+		return (words, detail, el().size(side, side).center().child(Spinner::build(theme)));
 	}
 
 	let worked = times.and_then(|times| {
@@ -241,9 +241,9 @@ fn tool_call_count(turn: &TurnView<'_>) -> Option<String> {
 /// A step of the agent: its text in Markdown, its thinking in quiet type, or a tool call with how far it got.
 fn step_view(step: &Step<'_>, streaming: bool, theme: &Theme) -> El {
 	return match step {
-		Step::Text { message, index, text } => {
-			Markdown::new(step_key(message, *index), *text).streaming(streaming).build()
-		}
+		Step::Text { message, index, text } => Markdown::new(step_key(message, *index), *text)
+			.streaming(streaming)
+			.build(theme),
 		Step::Thinking { message, index, text: thinking } => text(*thinking)
 			.key(step_key(message, *index))
 			.wrap()
@@ -259,7 +259,7 @@ fn tool_call_view(tool_call: &ToolCall, theme: &Theme) -> El {
 	let slot = el().size(side, side).center();
 
 	let mark = match &tool_call.status {
-		ToolCallStatus::Pending | ToolCallStatus::Running => slot.child(Spinner::build()),
+		ToolCallStatus::Pending | ToolCallStatus::Running => slot.child(Spinner::build(theme)),
 		ToolCallStatus::Completed => slot.child(icon(&REICON_CHECK, side).color(colors.text_tertiary)),
 		ToolCallStatus::Failed => slot.child(icon(&REICON_X_CIRCLE, side).color(colors.danger.foreground)),
 		ToolCallStatus::Cancelled | ToolCallStatus::Unknown(_) => {

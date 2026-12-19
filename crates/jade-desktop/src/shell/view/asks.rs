@@ -85,7 +85,7 @@ fn note(ask: &Ask, theme: &Theme) -> El {
 	let dismissed = ask.key();
 	let dismiss = IconButton::new(&REICON_X, "Dismiss")
 		.on_press(move |state: &mut ShellState, _: &mut Tx| state.dismiss_note(dismissed.clone()))
-		.build()
+		.build(theme)
 		.key([prefix.as_str(), "/dismiss"].concat());
 
 	let words = col()
@@ -204,7 +204,7 @@ fn permission_card(state: &ShellState, request: &PermissionRequest, theme: &Them
 		return button(option.name.as_str(), primary == Some(index))
 			.disabled(!can_send)
 			.on_press(move |state: &mut ShellState, _: &mut Tx| state.answer(answer.clone()))
-			.build()
+			.build(theme)
 			.key([prefix.as_str(), "/", option.identifier.as_str()].concat());
 	});
 
@@ -233,7 +233,7 @@ fn question_card(state: &ShellState, question: &Question, theme: &Theme) -> El {
 			let answer = Button::primary("Answer")
 				.disabled(!can_send || !picked)
 				.on_press(move |state: &mut ShellState, _: &mut Tx| state.answer_with_picks(&identifier))
-				.build()
+				.build(theme)
 				.key(part("answer"));
 
 			(Some(checkboxes(question, choice, form, can_send, &prefix, theme)), vec![answer])
@@ -249,7 +249,7 @@ fn question_card(state: &ShellState, question: &Question, theme: &Theme) -> El {
 				return button(label, confirmed)
 					.disabled(!can_send)
 					.on_press(move |state: &mut ShellState, _: &mut Tx| state.answer(answer.clone()))
-					.build();
+					.build(theme);
 			};
 
 			(None, vec![confirm("Yes", true).key(part("yes")), confirm("No", false).key(part("no"))])
@@ -259,7 +259,7 @@ fn question_card(state: &ShellState, question: &Question, theme: &Theme) -> El {
 			let answer = Button::primary("Answer")
 				.disabled(!can_send)
 				.on_press(move |state: &mut ShellState, _: &mut Tx| state.answer_with_text(&identifier))
-				.build()
+				.build(theme)
 				.key(part("answer"));
 
 			(Some(text_field(question, input, form, can_send, &prefix, theme)), vec![answer])
@@ -278,7 +278,7 @@ fn question_card(state: &ShellState, question: &Question, theme: &Theme) -> El {
 	let skip = Button::secondary("Skip")
 		.disabled(!can_send)
 		.on_press(move |state: &mut ShellState, _: &mut Tx| state.skip(&identifier))
-		.build()
+		.build(theme)
 		.key(part("skip"));
 
 	let footer = row()
@@ -377,7 +377,9 @@ fn checkboxes(
 			checkbox = checkbox.description(description);
 		}
 
-		return checkbox.build().key([prefix, "/option/", option.identifier.as_str()].concat());
+		return checkbox
+			.build(theme)
+			.key([prefix, "/option/", option.identifier.as_str()].concat());
 	});
 
 	return col().w_full().gap(theme.spacing.small).children(boxes);
@@ -402,7 +404,7 @@ fn text_field(
 		.read_only(!can_send)
 		.on_edit(move |state: &mut ShellState| return Some(state.answer_text_mut(&editing)))
 		.on_submit(move |state: &mut ShellState, _: &mut Tx| state.answer_with_text(&answering))
-		.build()
+		.build(theme)
 		.key([prefix, "/field"].concat());
 
 	return col()

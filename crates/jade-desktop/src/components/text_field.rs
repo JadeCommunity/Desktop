@@ -10,8 +10,7 @@ use rune_kit::Field;
 use rune_kit::TextArea;
 use rune_kit::TextInput;
 
-use crate::theme::Dark;
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// The most lines a field of several lines grows to before it scrolls.
 const MAXIMUM_LINES: usize = 8;
@@ -174,8 +173,8 @@ impl TextField {
 	}
 
 	#[must_use]
-	pub fn build(self) -> El {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme) -> El {
+		let kit = theme.kit();
 		let invalid = self.error.is_some();
 
 		// The editor carries the name and the lines around it, so the words above and under it stay out of the

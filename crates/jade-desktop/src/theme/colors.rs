@@ -86,7 +86,7 @@ impl ColorTokens {
 	/// `background_surface` for their wash and border. Muted text and the negative colour are a step lighter than the
 	/// starting values of D-0092, which stay below 4.5 to 1 on the raised background.
 	#[must_use]
-	pub fn dark() -> Self {
+	pub fn jade_dark() -> Self {
 		let background_window = rgb(0x13, 0x15, 0x14);
 		let background_surface = rgb(0x19, 0x1b, 0x1a);
 		let text_primary = rgb(0xed, 0xed, 0xed);

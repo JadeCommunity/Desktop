@@ -8,8 +8,7 @@ use rune::text;
 
 use crate::icons::generated::REICON_CHEVRON_DOWN;
 use crate::icons::generated::REICON_CHEVRON_RIGHT;
-use crate::theme::Dark;
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// Gives the header its press handler.
 type Bind = Box<dyn FnOnce(El) -> El>;
@@ -64,8 +63,8 @@ impl SidebarGroup {
 	}
 
 	#[must_use]
-	pub fn build(self) -> El {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme) -> El {
+		let kit = theme.kit();
 		let colors = &theme.colors;
 		let spacing = &theme.spacing;
 

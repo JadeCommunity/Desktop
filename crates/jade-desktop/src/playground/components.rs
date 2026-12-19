@@ -28,9 +28,8 @@ use rune_kit::TextInput;
 use rune_kit::shell::Sidebar;
 use rune_kit::shell::SidebarRow;
 
-use super::context::Dark;
-use super::context::dark;
 use super::context::frame;
+use super::context::story_theme;
 
 pub fn add(playground: Playground<()>) -> Playground<()> {
 	return playground
@@ -54,7 +53,8 @@ fn buttons() -> Story<()> {
 		"Controls/Buttons",
 		|| (),
 		|(), _| {
-			let Dark { theme, kit } = dark();
+			let theme = story_theme();
+			let kit = theme.kit();
 			let mut variants = row().gap(theme.spacing.medium).flex_wrap();
 
 			for (label, variant) in [
@@ -70,7 +70,7 @@ fn buttons() -> Story<()> {
 				variants = variants.child(Button::new(label).variant(variant).build(kit));
 			}
 
-			return frame(variants);
+			return frame(theme, variants);
 		},
 	);
 }
@@ -80,7 +80,8 @@ fn button_sizes() -> Story<()> {
 		"Controls/Button sizes",
 		|| (),
 		|(), _| {
-			let Dark { theme, kit } = dark();
+			let theme = story_theme();
+			let kit = theme.kit();
 			let mut sizes = row().gap(theme.spacing.medium).items_center();
 
 			for (label, size) in [
@@ -92,7 +93,7 @@ fn button_sizes() -> Story<()> {
 				sizes = sizes.child(Button::new(label).control_size(size).build(kit));
 			}
 
-			return frame(sizes);
+			return frame(theme, sizes);
 		},
 	);
 }
@@ -102,13 +103,14 @@ fn switch() -> Story<bool> {
 		"Controls/Switch",
 		|| true,
 		|on, _| {
+			let theme = story_theme();
 			let switch = Switch::new(*on)
 				.label("Notify when a session waits")
 				.on_toggle(|on: &mut bool| *on = !*on)
-				.build(&dark().kit)
+				.build(theme.kit())
 				.key("story/switch");
 
-			return frame(switch);
+			return frame(theme, switch);
 		},
 	);
 }
@@ -118,13 +120,14 @@ fn checkbox() -> Story<bool> {
 		"Controls/Checkbox",
 		|| false,
 		|checked, _| {
+			let theme = story_theme();
 			let checkbox = Checkbox::new(*checked)
 				.label("Ask before running commands")
 				.description("Applies to every project.")
 				.on_toggle(|checked: &mut bool| *checked = !*checked)
-				.build(&dark().kit);
+				.build(theme.kit());
 
-			return frame(checkbox);
+			return frame(theme, checkbox);
 		},
 	);
 }
@@ -134,6 +137,7 @@ fn radio_group() -> Story<usize> {
 		"Controls/Radio group",
 		|| 0,
 		|picked, _| {
+			let theme = story_theme();
 			let mut group = RadioGroup::new().label("Summary");
 
 			for (index, label) in ["Every turn", "When a session settles", "Never"].into_iter().enumerate() {
@@ -141,7 +145,7 @@ fn radio_group() -> Story<usize> {
 					.item(RadioItem::new(label, *picked == index).on_select(move |picked: &mut usize| *picked = index));
 			}
 
-			return frame(group.build(&dark().kit));
+			return frame(theme, group.build(theme.kit()));
 		},
 	);
 }
@@ -151,14 +155,15 @@ fn slider() -> Story<f32> {
 		"Controls/Slider",
 		|| 60.0,
 		|volume, _| {
+			let theme = story_theme();
 			let slider = Slider::new("volume", *volume)
 				.range(0.0..=100.0)
 				.label("Volume")
 				.value_text(format!("{volume:.0}%"))
 				.on_change(|volume: &mut f32, value, _| *volume = value)
-				.build(&dark().kit);
+				.build(theme.kit());
 
-			return frame(row().w(320.0).child(slider));
+			return frame(theme, row().w(320.0).child(slider));
 		},
 	);
 }
@@ -168,13 +173,14 @@ fn segmented_control() -> Story<usize> {
 		"Controls/Segmented control",
 		|| 0,
 		|picked, _| {
+			let theme = story_theme();
 			let control = SegmentedControl::new(&["Single column", "Side surfaces", "Focus"], Some(*picked))
 				.label("Layout")
 				.fit()
 				.on_pick(|picked: &mut usize, index: usize, _: &mut Tx| *picked = index)
-				.build(&dark().kit);
+				.build(theme.kit());
 
-			return frame(control);
+			return frame(theme, control);
 		},
 	);
 }
@@ -184,12 +190,13 @@ fn text_input() -> Story<TextEdit> {
 		"Inputs/Text input",
 		|| TextEdit::new("Prototype the session screen"),
 		|edit, _| {
+			let theme = story_theme();
 			let input = TextInput::new(edit)
 				.placeholder("Name the session")
 				.on_edit(|edit: &mut TextEdit| edit)
-				.build(&dark().kit);
+				.build(theme.kit());
 
-			return frame(row().w(320.0).child(input));
+			return frame(theme, row().w(320.0).child(input));
 		},
 	);
 }
@@ -199,7 +206,8 @@ fn callouts() -> Story<()> {
 		"Feedback/Callouts",
 		|| (),
 		|(), _| {
-			let Dark { theme, kit } = dark();
+			let theme = story_theme();
+			let kit = theme.kit();
 			let callouts = col()
 				.w(520.0)
 				.gap(theme.spacing.small)
@@ -228,7 +236,7 @@ fn callouts() -> Story<()> {
 						.build(kit),
 				);
 
-			return frame(callouts);
+			return frame(theme, callouts);
 		},
 	);
 }
@@ -238,7 +246,8 @@ fn badges() -> Story<()> {
 		"Feedback/Badges",
 		|| (),
 		|(), _| {
-			let Dark { theme, kit } = dark();
+			let theme = story_theme();
+			let kit = theme.kit();
 			let badges = row()
 				.gap(theme.spacing.large)
 				.items_center()
@@ -247,7 +256,7 @@ fn badges() -> Story<()> {
 				.child(Keybind::new(&["⌘", "K"]).build(kit))
 				.child(Spinner::new().build(kit));
 
-			return frame(badges);
+			return frame(theme, badges);
 		},
 	);
 }
@@ -257,9 +266,10 @@ fn progress() -> Story<()> {
 		"Feedback/Progress",
 		|| (),
 		|(), _| {
-			let progress = Progress::new(Some(0.6)).label("Build").show_value().build(&dark().kit);
+			let theme = story_theme();
+			let progress = Progress::new(Some(0.6)).label("Build").show_value().build(theme.kit());
 
-			return frame(row().w(320.0).child(progress));
+			return frame(theme, row().w(320.0).child(progress));
 		},
 	);
 }
@@ -269,7 +279,8 @@ fn card() -> Story<()> {
 		"Containers/Card",
 		|| (),
 		|(), _| {
-			let Dark { theme, kit } = dark();
+			let theme = story_theme();
+			let kit = theme.kit();
 			let card = Card::new()
 				.title("Card title", None)
 				.description("Small supporting text.")
@@ -288,7 +299,7 @@ fn card() -> Story<()> {
 						.color(theme.colors.text_secondary),
 				);
 
-			return frame(body);
+			return frame(theme, body);
 		},
 	);
 }
@@ -298,7 +309,8 @@ fn sidebar() -> Story<usize> {
 		"Shell/Sidebar",
 		|| 0,
 		|selected, _| {
-			let Dark { theme, kit } = dark();
+			let theme = story_theme();
+			let kit = theme.kit();
 			let mut rows = Sidebar::new().label("Pages").inset(theme.spacing.small);
 
 			for (index, label) in ["Working", "Active", "Settled"].into_iter().enumerate() {
@@ -317,7 +329,7 @@ fn sidebar() -> Story<usize> {
 				.padding(theme.spacing.small)
 				.child(rows.build(kit));
 
-			return frame(sidebar);
+			return frame(theme, sidebar);
 		},
 	);
 }

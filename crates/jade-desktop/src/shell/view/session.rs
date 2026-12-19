@@ -63,7 +63,7 @@ pub fn top_row(state: &ShellState, open: &OpenSession, theme: &Theme, layer: &mu
 	});
 
 	return TopRow {
-		leading: vec![path, session_menu(open, details.map(|session| return &session.state), layer)],
+		leading: vec![path, session_menu(open, details.map(|session| return &session.state), theme, layer)],
 		trailing: usage.into_iter().collect(),
 	};
 }

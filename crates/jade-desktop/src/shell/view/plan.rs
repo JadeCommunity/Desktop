@@ -110,7 +110,7 @@ fn mark(status: &PlanEntryStatus, theme: &Theme) -> El {
 
 	return match status {
 		PlanEntryStatus::Completed => slot.child(icon(&REICON_CHECK, side).color(theme.colors.text_tertiary)),
-		PlanEntryStatus::Running => slot.child(Spinner::build()),
+		PlanEntryStatus::Running => slot.child(Spinner::build(theme)),
 		PlanEntryStatus::Pending | PlanEntryStatus::Unknown(_) => slot.child(
 			el().size(theme.sizes.spinner, theme.sizes.spinner)
 				.radius(theme.radii.extra_large)
