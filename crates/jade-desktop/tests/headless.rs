@@ -2,12 +2,15 @@
 //! (T-0020).
 //!
 //! Each test renders the shipped application, filled from a fixture, with Rune's CPU renderer and the font smoothing
-//! that is the same on every platform. It compares the PNG and the element tree with the files under
-//! `tests/snapshots`, and fails on any difference. On failure it leaves `<screen>.actual.png`,
-//! `<screen>.actual.tree` and `<screen>.difference.png` under `target/tmp/headless`.
+//! that is the same on every platform. It renders under a dark system, in Jade Dark, and under a light one, in Jade
+//! Light (T-0093), and compares each PNG and element tree with the files under `tests/snapshots`: `<screen>.png` and
+//! `<screen>-light.png`, and one `<screen>.tree` for both, since a theme changes colours only. It fails on any
+//! difference. On failure it leaves `<snapshot>.actual.png`, `<snapshot>.actual.tree` and `<snapshot>.difference.png`
+//! under `target/tmp/headless`.
 //!
 //! With `JADE_ACCEPT_SNAPSHOTS=1`, which `devenv tasks run desktop:headless --input accept=true` sets, a test writes
-//! the new rendering over the snapshots of its screen when they differ, and passes.
+//! the new rendering over the snapshots of its screen when they differ, and passes. A light tree that differs from the
+//! dark one still fails.
 
 use std::fmt;
 use std::fs;
@@ -31,10 +34,46 @@ const SCALE: &str = "2";
 /// to 2 on the same screen, and a moved or removed element changes channels by far more.
 const CHANNEL_TOLERANCE: u8 = 2;
 
-/// A screen that the checks render, and the fixture that fills it.
+/// The appearance of the system that a screen renders under. The fixtures keep the system's mode, so a screen draws in
+/// Jade Dark under the dark one and in Jade Light under the light one.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SystemAppearance {
+	Dark,
+	Light,
+}
+
+impl SystemAppearance {
+	const ALL: [Self; 2] = [Self::Dark, Self::Light];
+
+	/// The value of Rune's `--theme`.
+	const fn flag(self) -> &'static str {
+		return match self {
+			Self::Dark => "dark",
+			Self::Light => "light",
+		};
+	}
+
+	/// What the name of a PNG ends with. The dark snapshots came first, and keep their names.
+	const fn suffix(self) -> &'static str {
+		return match self {
+			Self::Dark => "",
+			Self::Light => "-light",
+		};
+	}
+}
+
+/// A screen that the checks render, the fixture that fills it, and the appearance of the system.
 struct Screen {
 	name: &'static str,
 	fixture: fn() -> ShellState,
+	appearance: SystemAppearance,
+}
+
+impl Screen {
+	/// The name of the PNG of this screen in its appearance, and of the files that a failure leaves.
+	fn snapshot(&self) -> String {
+		return [self.name, self.appearance.suffix()].concat();
+	}
 }
 
 /// What Rune drew for a screen: the PNG as written, its pixels, and the element tree as lines.
@@ -83,8 +122,8 @@ fn render(screen: &Screen) -> Rendering {
 	let directory = output_directory();
 	fs::create_dir_all(&directory).expect("the output directory is created");
 
-	let image_path = directory.join(format!("{}.actual.png", screen.name));
-	let tree_path = directory.join(format!("{}.actual.json", screen.name));
+	let image_path = directory.join(format!("{}.actual.png", screen.snapshot()));
+	let tree_path = directory.join(format!("{}.actual.json", screen.snapshot()));
 	let arguments = [
 		"--snap".to_owned(),
 		image_path.display().to_string(),
@@ -92,6 +131,8 @@ fn render(screen: &Screen) -> Rendering {
 		tree_path.display().to_string(),
 		"--scale".to_owned(),
 		SCALE.to_owned(),
+		"--theme".to_owned(),
+		screen.appearance.flag().to_owned(),
 	];
 
 	// Text draws only from the fonts that the desktop bundles, as on every system. Otherwise macOS draws the keyboard
@@ -140,17 +181,27 @@ fn tree_lines(dump: &str) -> String {
 		.collect();
 }
 
+/// How `rendering` differs from the PNG of `screen` in its appearance, and from the tree of the screen, which both
+/// appearances share.
 fn compare(screen: &Screen, rendering: &Rendering) -> Vec<Difference> {
 	let directory = snapshot_directory();
-	let image_path = directory.join(format!("{}.png", screen.name));
+	let image_path = directory.join(format!("{}.png", screen.snapshot()));
 	let tree_path = directory.join(format!("{}.tree", screen.name));
 
-	let (Ok(png), Ok(tree)) = (fs::read(&image_path), fs::read_to_string(&tree_path)) else {
-		return vec![Difference::Missing];
-	};
-
 	let mut differences = Vec::new();
-	differences.extend(compare_pixels(&decode(&png, &image_path), &rendering.image));
+
+	match fs::read(&image_path) {
+		Ok(png) => differences.extend(compare_pixels(&decode(&png, &image_path), &rendering.image)),
+		Err(_) => differences.push(Difference::Missing),
+	}
+
+	let Ok(tree) = fs::read_to_string(&tree_path) else {
+		if !differences.iter().any(|difference| matches!(difference, Difference::Missing)) {
+			differences.push(Difference::Missing);
+		}
+
+		return differences;
+	};
 
 	if tree != rendering.tree {
 		let unified = TextDiff::from_lines(&tree, &rendering.tree)
@@ -211,19 +262,30 @@ fn write(path: &Path, contents: impl AsRef<[u8]>) {
 	fs::write(path, contents).unwrap_or_else(|error| panic!("{} is not written: {error}", path.display()));
 }
 
+/// Writes the PNG of `screen` in its appearance, and the tree from the dark one, which the light one must match.
 fn accept(screen: &Screen, rendering: &Rendering) {
 	let snapshots = snapshot_directory();
 	fs::create_dir_all(&snapshots).expect("the snapshot directory is created");
 
-	write(&snapshots.join(format!("{}.png", screen.name)), &rendering.png);
-	write(&snapshots.join(format!("{}.tree", screen.name)), &rendering.tree);
+	write(&snapshots.join(format!("{}.png", screen.snapshot())), &rendering.png);
+
+	if screen.appearance == SystemAppearance::Dark {
+		write(&snapshots.join(format!("{}.tree", screen.name)), &rendering.tree);
+	}
+}
+
+/// Checks the screen `name` filled by `fixture` under a dark system, then under a light one.
+fn check_both(name: &'static str, fixture: fn() -> ShellState) {
+	for appearance in SystemAppearance::ALL {
+		check(&Screen { name, fixture, appearance });
+	}
 }
 
 fn check(screen: &Screen) {
 	let output = output_directory();
-	let actual_image = output.join(format!("{}.actual.png", screen.name));
-	let actual_tree = output.join(format!("{}.actual.tree", screen.name));
-	let difference_image = output.join(format!("{}.difference.png", screen.name));
+	let actual_image = output.join(format!("{}.actual.png", screen.snapshot()));
+	let actual_tree = output.join(format!("{}.actual.tree", screen.snapshot()));
+	let difference_image = output.join(format!("{}.difference.png", screen.snapshot()));
 
 	remove(&actual_tree);
 	remove(&difference_image);
@@ -236,7 +298,13 @@ fn check(screen: &Screen) {
 		return;
 	}
 
-	if accepting() {
+	// The light rendering takes the tree of the dark one, so accepting cannot make a light tree that differs pass.
+	let light_tree_differs = screen.appearance == SystemAppearance::Light
+		&& differences
+			.iter()
+			.any(|difference| matches!(difference, Difference::Tree { .. }));
+
+	if accepting() && !light_tree_differs {
 		remove(&actual_image);
 		accept(screen, &rendering);
 		return;
@@ -262,55 +330,63 @@ fn check(screen: &Screen) {
 		.collect::<Vec<_>>()
 		.join("\n");
 
+	assert!(
+		!light_tree_differs,
+		"{} differs from its snapshots in tests/snapshots:\n{report}\n\nThe tree of the light theme must be the tree \
+		 of the dark one, since a theme changes colours only. The rendering is in {}.",
+		screen.snapshot(),
+		output.display()
+	);
+
 	panic!(
 		"{} differs from its snapshots in tests/snapshots:\n{report}\n\nThe rendering is in {}. If the change is \
 		 meant, accept it with `devenv tasks run desktop:headless --input accept=true`.",
-		screen.name,
+		screen.snapshot(),
 		output.display()
 	);
 }
 
 #[test]
 fn shell() {
-	check(&Screen { name: "shell", fixture: fixtures::groups_by_state });
+	check_both("shell", fixtures::groups_by_state);
 }
 
 #[test]
 fn session() {
-	check(&Screen { name: "session", fixture: fixtures::claude_code_edits_and_plan });
+	check_both("session", fixtures::claude_code_edits_and_plan);
 }
 
 #[test]
 fn permission_request() {
-	check(&Screen { name: "permission-request", fixture: fixtures::claude_code_permission_request });
+	check_both("permission-request", fixtures::claude_code_permission_request);
 }
 
 #[test]
 fn sidebar_hidden() {
-	check(&Screen { name: "sidebar-hidden", fixture: fixtures::sidebar_hidden });
+	check_both("sidebar-hidden", fixtures::sidebar_hidden);
 }
 
 #[test]
 fn settings() {
-	check(&Screen { name: "settings", fixture: fixtures::settings_window });
+	check_both("settings", fixtures::settings_window);
 }
 
 #[test]
 fn settings_appearance() {
-	check(&Screen { name: "settings-appearance", fixture: fixtures::settings_appearance });
+	check_both("settings-appearance", fixtures::settings_appearance);
 }
 
 #[test]
 fn settings_plugin() {
-	check(&Screen { name: "settings-plugin", fixture: || fixtures::settings_plugin("pi") });
+	check_both("settings-plugin", || fixtures::settings_plugin("pi"));
 }
 
 #[test]
 fn new_session_models() {
-	check(&Screen { name: "new-session-models", fixture: fixtures::new_session_agent_to_sign_in });
+	check_both("new-session-models", fixtures::new_session_agent_to_sign_in);
 }
 
 #[test]
 fn new_session_effort() {
-	check(&Screen { name: "new-session-effort", fixture: fixtures::new_session_top_effort });
+	check_both("new-session-effort", fixtures::new_session_top_effort);
 }
