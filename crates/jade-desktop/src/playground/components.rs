@@ -52,8 +52,8 @@ fn buttons() -> Story<()> {
 	return Story::new(
 		"Controls/Buttons",
 		|| (),
-		|(), _| {
-			let theme = story_theme();
+		|(), context| {
+			let theme = story_theme(context);
 			let kit = theme.kit();
 			let mut variants = row().gap(theme.spacing.medium).flex_wrap();
 
@@ -79,8 +79,8 @@ fn button_sizes() -> Story<()> {
 	return Story::new(
 		"Controls/Button sizes",
 		|| (),
-		|(), _| {
-			let theme = story_theme();
+		|(), context| {
+			let theme = story_theme(context);
 			let kit = theme.kit();
 			let mut sizes = row().gap(theme.spacing.medium).items_center();
 
@@ -102,8 +102,8 @@ fn switch() -> Story<bool> {
 	return Story::new(
 		"Controls/Switch",
 		|| true,
-		|on, _| {
-			let theme = story_theme();
+		|on, context| {
+			let theme = story_theme(context);
 			let switch = Switch::new(*on)
 				.label("Notify when a session waits")
 				.on_toggle(|on: &mut bool| *on = !*on)
@@ -119,8 +119,8 @@ fn checkbox() -> Story<bool> {
 	return Story::new(
 		"Controls/Checkbox",
 		|| false,
-		|checked, _| {
-			let theme = story_theme();
+		|checked, context| {
+			let theme = story_theme(context);
 			let checkbox = Checkbox::new(*checked)
 				.label("Ask before running commands")
 				.description("Applies to every project.")
@@ -136,8 +136,8 @@ fn radio_group() -> Story<usize> {
 	return Story::new(
 		"Controls/Radio group",
 		|| 0,
-		|picked, _| {
-			let theme = story_theme();
+		|picked, context| {
+			let theme = story_theme(context);
 			let mut group = RadioGroup::new().label("Summary");
 
 			for (index, label) in ["Every turn", "When a session settles", "Never"].into_iter().enumerate() {
@@ -154,8 +154,8 @@ fn slider() -> Story<f32> {
 	return Story::new(
 		"Controls/Slider",
 		|| 60.0,
-		|volume, _| {
-			let theme = story_theme();
+		|volume, context| {
+			let theme = story_theme(context);
 			let slider = Slider::new("volume", *volume)
 				.range(0.0..=100.0)
 				.label("Volume")
@@ -172,8 +172,8 @@ fn segmented_control() -> Story<usize> {
 	return Story::new(
 		"Controls/Segmented control",
 		|| 0,
-		|picked, _| {
-			let theme = story_theme();
+		|picked, context| {
+			let theme = story_theme(context);
 			let control = SegmentedControl::new(&["Single column", "Side surfaces", "Focus"], Some(*picked))
 				.label("Layout")
 				.fit()
@@ -189,8 +189,8 @@ fn text_input() -> Story<TextEdit> {
 	return Story::new(
 		"Inputs/Text input",
 		|| TextEdit::new("Prototype the session screen"),
-		|edit, _| {
-			let theme = story_theme();
+		|edit, context| {
+			let theme = story_theme(context);
 			let input = TextInput::new(edit)
 				.placeholder("Name the session")
 				.on_edit(|edit: &mut TextEdit| edit)
@@ -205,8 +205,8 @@ fn callouts() -> Story<()> {
 	return Story::new(
 		"Feedback/Callouts",
 		|| (),
-		|(), _| {
-			let theme = story_theme();
+		|(), context| {
+			let theme = story_theme(context);
 			let kit = theme.kit();
 			let callouts = col()
 				.w(520.0)
@@ -245,8 +245,8 @@ fn badges() -> Story<()> {
 	return Story::new(
 		"Feedback/Badges",
 		|| (),
-		|(), _| {
-			let theme = story_theme();
+		|(), context| {
+			let theme = story_theme(context);
 			let kit = theme.kit();
 			let badges = row()
 				.gap(theme.spacing.large)
@@ -265,8 +265,8 @@ fn progress() -> Story<()> {
 	return Story::new(
 		"Feedback/Progress",
 		|| (),
-		|(), _| {
-			let theme = story_theme();
+		|(), context| {
+			let theme = story_theme(context);
 			let progress = Progress::new(Some(0.6)).label("Build").show_value().build(theme.kit());
 
 			return frame(theme, row().w(320.0).child(progress));
@@ -278,8 +278,8 @@ fn card() -> Story<()> {
 	return Story::new(
 		"Containers/Card",
 		|| (),
-		|(), _| {
-			let theme = story_theme();
+		|(), context| {
+			let theme = story_theme(context);
 			let kit = theme.kit();
 			let card = Card::new()
 				.title("Card title", None)
@@ -308,8 +308,8 @@ fn sidebar() -> Story<usize> {
 	return Story::new(
 		"Shell/Sidebar",
 		|| 0,
-		|selected, _| {
-			let theme = story_theme();
+		|selected, context| {
+			let theme = story_theme(context);
 			let kit = theme.kit();
 			let mut rows = Sidebar::new().label("Pages").inset(theme.spacing.small);
 

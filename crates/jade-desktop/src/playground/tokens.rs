@@ -31,8 +31,8 @@ fn story(name: &'static str, view: fn(&Theme) -> El) -> Story<()> {
 	return Story::new(
 		name,
 		|| (),
-		move |(), _| {
-			let theme = story_theme();
+		move |(), context| {
+			let theme = story_theme(context);
 
 			return frame(theme, view(theme));
 		},

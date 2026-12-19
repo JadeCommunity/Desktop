@@ -2,8 +2,8 @@ use rune::Env;
 use rune::Runtime;
 
 use super::application;
-use super::context::story_theme;
 use crate::icons::generated;
+use crate::theme::BuiltInTheme;
 
 const SIZE: (f32, f32) = (1120.0, 800.0);
 
@@ -73,7 +73,12 @@ const SHELL_STORIES: [&str; 31] = [
 const ICON_STORIES: [&str; 3] = ["Icons/Listed", "Icons/Controls with the swap", "Icons/Agent marks"];
 
 fn runtime_on(story: &str) -> Runtime<()> {
-	let mut runtime = application().headless_runtime(SIZE, Env::new(true, 1.0));
+	return runtime_on_stage(story, true);
+}
+
+/// The Playground open on `story`, on a dark stage or a light one.
+fn runtime_on_stage(story: &str, dark: bool) -> Runtime<()> {
+	let mut runtime = application().headless_runtime(SIZE, Env::new(dark, 1.0));
 
 	runtime.update(|(), transaction| transaction.open_playground_at(story, None));
 	runtime.frame(0.0);
@@ -292,10 +297,21 @@ fn playground_theme_story_state_changes_when_the_switch_is_pressed() {
 }
 
 #[test]
-fn playground_theme_kit_is_built_from_the_dark_theme() {
-	let theme = story_theme();
+fn playground_stories_draw_in_the_built_in_theme_of_the_stage() {
+	for (dark, shown, hidden) in [
+		(true, BuiltInTheme::JadeDark, BuiltInTheme::JadeLight),
+		(false, BuiltInTheme::JadeLight, BuiltInTheme::JadeDark),
+	] {
+		let elements = runtime_on_stage("Tokens/Backgrounds", dark).elements();
+		let filled = |theme: BuiltInTheme| {
+			let window = theme.theme().colors.background_window;
 
-	assert_eq!(theme.kit().c.page, theme.colors.background_window);
+			return elements.iter().any(|element| return element.fill == window);
+		};
+
+		assert!(filled(shown), "a stage that is dark when {dark} does not draw {}", shown.name());
+		assert!(!filled(hidden), "a stage that is dark when {dark} draws {}", hidden.name());
+	}
 }
 
 #[test]

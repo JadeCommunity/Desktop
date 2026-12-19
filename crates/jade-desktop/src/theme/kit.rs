@@ -1,5 +1,6 @@
 //! The mapping from Jade's tokens to the tokens that `rune-kit` components read.
 
+use rune::Color;
 use rune::TextStyle;
 use rune_kit::CheckboxColors;
 use rune_kit::Kit;
@@ -58,6 +59,7 @@ pub(super) fn kit(
 }
 
 const fn apply_colors(kit: &mut Kit, colors: &ColorTokens) {
+	let knob = knob(colors, kit.dark);
 	let palette = &mut kit.c;
 
 	palette.page = colors.background_window;
@@ -102,6 +104,9 @@ const fn apply_colors(kit: &mut Kit, colors: &ColorTokens) {
 	palette.border_active = colors.accent;
 	palette.border_focus = colors.focus_ring;
 
+	palette.knob = knob;
+	palette.knob_on = knob;
+
 	palette.success = kit_state(&colors.success);
 	palette.warning = kit_state(&colors.warning);
 	palette.danger = kit_state(&colors.danger);
@@ -112,6 +117,17 @@ const fn apply_colors(kit: &mut Kit, colors: &ColorTokens) {
 		background: colors.background_surface,
 		border: colors.border_default,
 	});
+}
+
+/// The colour of a switch's knob and a radio's dot: the lightest colour of the theme, as macOS draws them, which is the
+/// text in a dark theme and a card in a light one. rune-kit takes the text in both, which draws them dark in a light
+/// theme.
+const fn knob(colors: &ColorTokens, dark: bool) -> Color {
+	if dark {
+		return colors.text_primary;
+	}
+
+	return colors.background_surface;
 }
 
 const fn kit_state(status: &StatusColors) -> StateColors {

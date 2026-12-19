@@ -95,8 +95,8 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 
 /// Entries of a column of pages, the first one current, and rows of plugins with their marks, states and versions.
 fn list_row() -> Story<ListRows> {
-	return Story::new("Components/List row", ListRows::default, |state, _| {
-		let theme = story_theme();
+	return Story::new("Components/List row", ListRows::default, |state, context| {
+		let theme = story_theme(context);
 		let colors = &theme.colors;
 		let spacing = &theme.spacing;
 
@@ -186,8 +186,8 @@ fn form_fields(theme: &Theme, state: &Form) -> [El; 5] {
 }
 
 fn form() -> Story<Form> {
-	return Story::new("Components/Form", Form::default, |state, _| {
-		let theme = story_theme();
+	return Story::new("Components/Form", Form::default, |state, context| {
+		let theme = story_theme(context);
 
 		return frame(
 			theme,
@@ -200,8 +200,8 @@ fn form() -> Story<Form> {
 }
 
 fn modal() -> Story<Form> {
-	return Story::new("Components/Modal", Form::default, |state, _| {
-		let theme = story_theme();
+	return Story::new("Components/Modal", Form::default, |state, context| {
+		let theme = story_theme(context);
 		let mut layer = Vec::new();
 		let reopen = Button::secondary("Open the modal")
 			.on_press(|state: &mut Form, _: &mut Tx| state.open = true)
@@ -242,8 +242,8 @@ fn labelled(theme: &Theme, name: &str, component: El) -> El {
 }
 
 fn side_by_side() -> Story<Components> {
-	return Story::new("Components/Side by side", Components::default, |state, _| {
-		let theme = story_theme();
+	return Story::new("Components/Side by side", Components::default, |state, context| {
+		let theme = story_theme(context);
 
 		let group = SidebarGroup::new("story/group", "Active", 2)
 			.folded(state.folded)
