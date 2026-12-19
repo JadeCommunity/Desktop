@@ -289,3 +289,8 @@ fn permission_request() {
 fn sidebar_hidden() {
 	check(&Screen { name: "sidebar-hidden", fixture: fixtures::sidebar_hidden });
 }
+
+#[test]
+fn settings() {
+	check(&Screen { name: "settings", fixture: fixtures::settings_window });
+}
