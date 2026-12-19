@@ -16,11 +16,15 @@ use crate::components::Choice;
 use crate::components::ChoiceGroup;
 use crate::components::IconButton;
 use crate::components::Markdown;
+use crate::components::Modal;
 use crate::components::PromptField;
 use crate::components::SearchField;
 use crate::components::Sidebar;
 use crate::components::SidebarGroup;
 use crate::components::Spinner;
+use crate::components::Switch;
+use crate::components::TextField;
+use crate::components::with_overlays;
 use crate::icons::generated::REICON_EDIT;
 use crate::icons::generated::REICON_MORE_H;
 use crate::theme::Theme;
@@ -37,8 +41,96 @@ pub struct Components {
 	choice: usize,
 }
 
+/// What the stories of the form keep: the text of each field, the switch, and whether the modal is open.
+pub struct Form {
+	program: TextEdit,
+	arguments: TextEdit,
+	file: TextEdit,
+	timeout: TextEdit,
+	verbose: bool,
+	open: bool,
+}
+
+impl Default for Form {
+	fn default() -> Self {
+		return Self {
+			program: TextEdit::new("/opt/homebrew/bin/pi"),
+			arguments: TextEdit::new("--verbose\n--no-color"),
+			file: TextEdit::new("--model sonnet"),
+			timeout: TextEdit::new("ninety"),
+			verbose: true,
+			open: true,
+		};
+	}
+}
+
 pub fn add(playground: Playground<()>) -> Playground<()> {
-	return playground.story(side_by_side());
+	return playground.story(side_by_side()).story(form()).story(modal());
+}
+
+/// The fields of a form: one line, several lines, one read only, one with an error, and a switch.
+fn form_fields(state: &Form) -> [El; 5] {
+	return [
+		TextField::line(&state.program, "Program")
+			.description(Some("The program that Jade starts for the agent"))
+			.action(Some(Button::quiet("Reset").build().key("story/reset")))
+			.on_edit(|state: &mut Form| &mut state.program)
+			.build()
+			.key("story/program"),
+		TextField::lines(&state.arguments, "Arguments", 2)
+			.description(Some("One argument per line"))
+			.on_edit(|state: &mut Form| &mut state.arguments)
+			.build()
+			.key("story/arguments"),
+		TextField::line(&state.file, "Read only")
+			.note(Some("Set in the configuration file"))
+			.read_only(true)
+			.on_edit(|state: &mut Form| &mut state.file)
+			.build()
+			.key("story/read-only"),
+		TextField::line(&state.timeout, "Timeout")
+			.error(Some("Enter a whole number"))
+			.on_edit(|state: &mut Form| &mut state.timeout)
+			.build()
+			.key("story/invalid"),
+		Switch::new("Verbose", state.verbose)
+			.description(Some("Log every request to the agent"))
+			.on_toggle(|state: &mut Form| state.verbose = !state.verbose)
+			.build()
+			.key("story/switch"),
+	];
+}
+
+fn form() -> Story<Form> {
+	return Story::new("Components/Form", Form::default, |state, _| {
+		let theme = &dark().theme;
+
+		return frame(
+			col()
+				.w(theme.sizes.modal_width)
+				.gap(theme.spacing.extra_large)
+				.children(form_fields(state)),
+		);
+	});
+}
+
+fn modal() -> Story<Form> {
+	return Story::new("Components/Modal", Form::default, |state, _| {
+		let mut layer = Vec::new();
+		let reopen = Button::secondary("Open the modal")
+			.on_press(|state: &mut Form, _: &mut Tx| state.open = true)
+			.build()
+			.key("story/open");
+
+		Modal::new("story/modal", "Settings")
+			.description("Changes apply to sessions that start after them.")
+			.open(state.open)
+			.children(form_fields(state))
+			.on_close(|state: &mut Form, _: &mut Tx| state.open = false)
+			.build(&mut layer);
+
+		return with_overlays(frame(reopen), layer);
+	});
 }
 
 /// A component with its name above it.
