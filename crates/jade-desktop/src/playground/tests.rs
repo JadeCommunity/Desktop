@@ -34,7 +34,8 @@ const COMPONENT_STORIES: [&str; 13] = [
 	"Shell/Sidebar",
 ];
 
-const JADE_COMPONENT_STORIES: [&str; 3] = ["Components/Side by side", "Components/Form", "Components/Modal"];
+const JADE_COMPONENT_STORIES: [&str; 4] =
+	["Components/Side by side", "Components/List row", "Components/Form", "Components/Modal"];
 
 const SHELL_STORIES: [&str; 30] = [
 	"Shell/First open",
@@ -243,6 +244,15 @@ fn playground_jade_components_story_shows_every_component() {
 		"Effort",
 	] {
 		assert!(tree.contains(label), "Components/Side by side does not show {label}");
+	}
+}
+
+#[test]
+fn playground_list_row_story_shows_the_entries_and_the_plugins() {
+	let tree = runtime_on("Components/List row").accessibility_json().to_string();
+
+	for label in ["Plugins", "Appearance", "Claude Code", "Installed · 2.1.339", "Needs a sign-in", "Pi"] {
+		assert!(tree.contains(label), "Components/List row does not show {label}");
 	}
 }
 

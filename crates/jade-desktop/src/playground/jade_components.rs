@@ -6,6 +6,7 @@ use rune::Story;
 use rune::TextEdit;
 use rune::Tx;
 use rune::col;
+use rune::el;
 use rune::row;
 use rune::text;
 
@@ -18,6 +19,7 @@ use crate::components::EffortSlider;
 use crate::components::GroupedChoice;
 use crate::components::GroupedSelect;
 use crate::components::IconButton;
+use crate::components::ListRow;
 use crate::components::Markdown;
 use crate::components::Modal;
 use crate::components::PromptField;
@@ -31,6 +33,7 @@ use crate::components::TextField;
 use crate::components::with_overlays;
 use crate::icons::generated::REICON_MORE_H;
 use crate::icons::generated::REICON_PLUS;
+use crate::shell::fixtures;
 use crate::theme::Theme;
 
 const COLUMN_WIDTH: f32 = 260.0;
@@ -79,8 +82,73 @@ impl Default for Form {
 	}
 }
 
+/// What the story of the list rows keeps: the entry that shows, and the plugin that the person opened last.
+#[derive(Default)]
+pub struct ListRows {
+	entry: usize,
+	opened: Option<usize>,
+}
+
 pub fn add(playground: Playground<()>) -> Playground<()> {
-	return playground.story(side_by_side()).story(form()).story(modal());
+	return playground.story(side_by_side()).story(list_row()).story(form()).story(modal());
+}
+
+/// Entries of a column of pages, the first one current, and rows of plugins with their marks, states and versions.
+fn list_row() -> Story<ListRows> {
+	return Story::new("Components/List row", ListRows::default, |state, _| {
+		let theme = &dark().theme;
+		let colors = &theme.colors;
+		let spacing = &theme.spacing;
+
+		let entries = ["Plugins", "Appearance"].into_iter().enumerate().map(|(index, title)| {
+			return ListRow::new(format!("story/entry/{index}"), title)
+				.current(state.entry == index)
+				.on_press(move |state: &mut ListRows, _: &mut Tx| state.entry = index)
+				.build();
+		});
+
+		let entries = col()
+			.w(COLUMN_WIDTH)
+			.padding(spacing.small)
+			.gap(spacing.extra_small)
+			.radius(theme.radii.medium)
+			.fill(colors.background_sidebar)
+			.children(entries);
+
+		let (claude_code, pi) = (fixtures::claude_code(), fixtures::pi());
+		let opened = |index: usize| return move |state: &mut ListRows, _: &mut Tx| state.opened = Some(index);
+
+		let plugins = col()
+			.w(theme.sizes.panel_width)
+			.child(
+				ListRow::new("story/claude-code", claude_code.name)
+					.mark(claude_code.icon)
+					.description("Installed · 2.1.339")
+					.note("Built in · 0.1.0")
+					.opens_a_page()
+					.on_press(opened(0))
+					.build(),
+			)
+			.child(el().w_full().h(theme.sizes.divider).fill(colors.border_subtle))
+			.child(
+				ListRow::new("story/pi", pi.name)
+					.mark(pi.icon)
+					.description("Needs a sign-in · Run pi in a terminal and sign in")
+					.warning(true)
+					.note("Built in · 0.1.0")
+					.opens_a_page()
+					.on_press(opened(1))
+					.build(),
+			);
+
+		return frame(
+			row()
+				.gap(spacing.huge)
+				.items_start()
+				.child(labelled(theme, "Entries", entries))
+				.child(labelled(theme, "Plugins", plugins)),
+		);
+	});
 }
 
 /// The fields of a form: one line, several lines, one read only, one with an error, and a switch.
