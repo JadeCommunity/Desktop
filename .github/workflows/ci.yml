@@ -25,6 +25,11 @@ jobs:
     name: Check on ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    # On macOS, .cargo/config.toml turns off forced unwind tables to keep the __eh_frame of debug builds under the 16 MB
+    # that ld-prime can index (T-0089). An empty RUSTFLAGS replaces those flags, so CI's macOS builds keep the default
+    # tables.
+    env:
+      RUSTFLAGS: ""
     strategy:
       fail-fast: false
       # Pull requests run on Linux only. Pushes to main and manual runs add macOS (D-0079).
