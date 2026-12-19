@@ -29,6 +29,7 @@ use jade_protocol::ConfigurationOptionValue;
 use jade_protocol::PermissionRequestStatus;
 use jade_protocol::PermissionRequestUpdate;
 use jade_protocol::Plan;
+use jade_protocol::PluginSettings;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::QuestionStatus;
@@ -38,6 +39,10 @@ use jade_protocol::Session;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::SessionSnapshot;
 use jade_protocol::SessionState;
+use jade_protocol::Setting;
+use jade_protocol::SettingControl;
+use jade_protocol::SettingSource;
+use jade_protocol::SettingValue;
 use jade_protocol::Timestamp;
 use jade_protocol::Turn;
 use jade_protocol::TurnState;
@@ -67,12 +72,21 @@ use jade_protocol::method::SessionPromptError;
 use jade_protocol::method::SessionPromptResult;
 use jade_protocol::method::SessionSetConfigurationOption;
 use jade_protocol::method::SessionSetConfigurationOptionError;
+use jade_protocol::method::SettingList;
+use jade_protocol::method::SettingListResult;
+use jade_protocol::method::SettingSet;
+use jade_protocol::method::SettingSetError;
+use jade_protocol::method::SettingSetParameters;
 use jade_protocol::method::reason::ConfigurationOptionNotFound;
 use jade_protocol::method::reason::FolderNotFound;
 use jade_protocol::method::reason::PermissionOptionNotFound;
 use jade_protocol::method::reason::PermissionRequestNotFound;
+use jade_protocol::method::reason::PluginNotFound;
 use jade_protocol::method::reason::QuestionNotFound;
 use jade_protocol::method::reason::SessionNotFound;
+use jade_protocol::method::reason::SettingNotFound;
+use jade_protocol::method::reason::SettingSetInFile;
+use jade_protocol::method::reason::SettingValueInvalid;
 use rune::Env;
 use rune::Runtime;
 use tokio::task::JoinHandle;
@@ -100,6 +114,7 @@ pub const RECORDED_WORKING: &str =
 	include_str!("../../../../jade-client/src/lists/tests/fixtures/index-session-working.json");
 pub const RECORDED_INSTALLED: &str =
 	include_str!("../../../../jade-client/src/lists/tests/fixtures/agents-agent-installed.json");
+pub const RECORDED_SETTINGS: &str = include_str!("../../../../jade-client/src/lists/tests/fixtures/setting-list.json");
 
 /// The state of a real session of Pi that offers models and thinking levels, whose options a created session takes.
 const RECORDED_CONFIGURATION: &str =
@@ -135,6 +150,14 @@ struct Held {
 
 	/// The answers that reached the host, in order.
 	answers: Mutex<Vec<Answered>>,
+
+	settings_topic: Topic,
+
+	/// The settings of each plugin, which `setting/set` changes as the host does for the profile.
+	settings: Mutex<Vec<PluginSettings>>,
+
+	/// The values that `setting/set` took, in order.
+	settings_set: Mutex<Vec<SettingSetParameters>>,
 }
 
 /// An answer that reached the host, with the name of the client that gave it (D-0097).
@@ -162,6 +185,10 @@ impl Host {
 		*lock(&host.held.sessions) = sessions.sessions;
 		*lock(&host.held.agents) = agents.agents;
 		*lock(&host.held.projects) = projects.projects;
+
+		let settings: SettingListResult = serde_json::from_str(RECORDED_SETTINGS)?;
+
+		*lock(&host.held.settings) = settings.plugins;
 
 		return Ok(host);
 	}
@@ -544,7 +571,7 @@ impl Host {
 			});
 		});
 
-		return add_method::<ProjectList, _, _, _, _>(router, self, |host, _| async move {
+		let router = add_method::<ProjectList, _, _, _, _>(router, self, |host, _| async move {
 			let projects = lock(&host.held.projects);
 
 			return Ok::<_, NoError>(ProjectListResult {
@@ -552,6 +579,8 @@ impl Host {
 				sequence: host.held.projects_topic.latest_sequence(),
 			});
 		});
+
+		return self.settings_router(router);
 	}
 }
 
@@ -677,5 +706,134 @@ impl Window {
 impl Drop for Window {
 	fn drop(&mut self) {
 		self.controller.abort();
+	}
+}
+
+/// What `setting/set` changes, as the host does: the value kept for the profile, or the default back.
+fn apply_setting(setting: &mut Setting, value: Option<SettingValue>) -> Result<(), String> {
+	let Some(value) = value else {
+		setting.source = SettingSource::Default;
+
+		if let SettingControl::Text(text) = &mut setting.control {
+			text.value.clone_from(&text.default);
+		}
+
+		return Ok(());
+	};
+
+	match (&mut setting.control, value) {
+		(SettingControl::Text(_), SettingValue::Text(text)) if text.value.is_empty() => {
+			return Err("the program cannot be empty".to_owned());
+		}
+		(SettingControl::Text(control), SettingValue::Text(text)) => control.value = text.value,
+		(SettingControl::Arguments(control), SettingValue::Arguments(arguments)) => control.value = arguments.value,
+		(SettingControl::Variables(control), SettingValue::Variables(variables)) => control.value = variables.value,
+		_ => return Err("the value has another type than the setting".to_owned()),
+	}
+
+	setting.source = SettingSource::Profile;
+
+	return Ok(());
+}
+
+impl Host {
+	/// Marks a setting as set in the configuration file, which wins over the profile.
+	pub fn set_in_file(&self, plugin: &str, key: &str) {
+		let mut settings = lock(&self.held.settings);
+		let setting = settings
+			.iter_mut()
+			.filter(|settings| return settings.plugin.as_str() == plugin)
+			.flat_map(|settings| return &mut settings.settings)
+			.find(|setting| return setting.key == key);
+
+		if let Some(setting) = setting {
+			setting.source = SettingSource::File;
+		}
+
+		drop(settings);
+	}
+
+	/// The values that `setting/set` took, in order.
+	pub fn settings_set(&self) -> Vec<SettingSetParameters> {
+		return lock(&self.held.settings_set).clone();
+	}
+
+	fn set_setting(&self, parameters: SettingSetParameters) -> Result<PluginSettings, SettingSetError> {
+		let SettingSetParameters { plugin, key, value } = parameters.clone();
+		let mut settings = lock(&self.held.settings);
+
+		let Some(plugin_settings) = settings.iter_mut().find(|settings| return settings.plugin == plugin) else {
+			return Err(SettingSetError::PluginNotFound(PluginNotFound { plugin }));
+		};
+
+		let Some(setting) = plugin_settings.settings.iter_mut().find(|setting| return setting.key == key) else {
+			return Err(SettingSetError::SettingNotFound(SettingNotFound { plugin, key }));
+		};
+
+		if setting.source == SettingSource::File {
+			return Err(SettingSetError::SettingSetInFile(SettingSetInFile { plugin, key }));
+		}
+
+		apply_setting(setting, value).map_err(|problem| {
+			return SettingSetError::SettingValueInvalid(SettingValueInvalid { plugin, key, problem });
+		})?;
+
+		let changed = plugin_settings.clone();
+
+		lock(&self.held.settings_set).push(parameters);
+
+		// Under the lock, so that a list asked for in between holds the sequence number it reflects.
+		self.held
+			.settings_topic
+			.publish(serde_json::to_value(Update::SettingsPlugin(changed.clone())).unwrap_or_default());
+
+		drop(settings);
+
+		return Ok(changed);
+	}
+
+	fn settings_router(&self, router: Router) -> Router {
+		let router = router.topic("settings", self.held.settings_topic.clone());
+
+		let router = add_method::<SettingSet, _, _, _, _>(router, self, |host, parameters| async move {
+			return host.set_setting(parameters);
+		});
+
+		return add_method::<SettingList, _, _, _, _>(router, self, |host, _| async move {
+			let settings = lock(&host.held.settings);
+
+			return Ok::<_, NoError>(SettingListResult {
+				plugins: settings.clone(),
+				sequence: host.held.settings_topic.latest_sequence(),
+			});
+		});
+	}
+}
+
+impl Window {
+	/// Clicks into the editor of the field keyed `key`, whose box and editor are both text boxes, and puts the caret at
+	/// the end of its text.
+	pub fn click_into(&mut self, key: &str) {
+		let path = key.replace('/', "%2F");
+		let editor = self
+			.runtime
+			.elements()
+			.into_iter()
+			.rev()
+			.find(|element| return element.path.contains(&path) && element.role == "textbox")
+			.unwrap_or_else(|| panic!("{key} has no editor"));
+
+		let [left, top, width, height] = editor.rect;
+
+		self.runtime.pointer_down(left + width / 2.0, top + height / 2.0);
+		self.runtime.pointer_up(left + width / 2.0, top + height / 2.0);
+		self.runtime.frame(self.seconds);
+		self.press_key(rune::Key::End, rune::Mods { cmd: true, ..rune::Mods::default() });
+	}
+
+	/// Presses `key` with `mods` held.
+	pub fn press_key(&mut self, key: rune::Key, mods: rune::Mods) {
+		self.runtime.key(rune::KeyEvent { key, mods });
+		self.runtime.frame(self.seconds);
 	}
 }
