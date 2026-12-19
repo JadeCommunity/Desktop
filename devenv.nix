@@ -38,6 +38,11 @@ in
   # The default plugins are WebAssembly components, and they build for this target (D-0032).
   languages.rust.targets = [ "wasm32-wasip2" ];
 
+  # macOS draws the window's buttons and the rest of its chrome in the current style, Liquid Glass, only for an
+  # application linked against the SDK of macOS 26 or later (D-0109). On macOS 27 the 26 and the 27 SDK drew the same
+  # buttons as Finder's, and 27 is the version the owner runs (T-0094). The minimum macOS stays the 14.0 of nixpkgs.
+  apple.sdk = pkgs.lib.mkIf pkgs.stdenv.hostPlatform.isDarwin pkgs.apple-sdk_27;
+
   # desktop:test and desktop:commit run the tests through cargo-nextest (T-0086).
   packages = with pkgs; [ cargo-nextest ];
 
