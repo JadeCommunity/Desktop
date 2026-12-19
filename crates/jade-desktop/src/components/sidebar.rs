@@ -30,8 +30,8 @@ impl Sidebar {
 		};
 	}
 
-	/// The row at the top edge of the window, which shares the band of the traffic lights. It spans the whole width of
-	/// the sidebar and drags the window, except where it holds a control.
+	/// The row under the strip at the top of the window, which shares the line of the traffic lights. It spans the whole
+	/// width of the sidebar and drags the window, except where it holds a control.
 	#[must_use]
 	pub fn first_row(mut self, element: El) -> Self {
 		self.first_row = Some(element);

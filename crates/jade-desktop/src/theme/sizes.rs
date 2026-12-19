@@ -16,16 +16,15 @@ pub struct Sizes {
 	/// The widest a panel in the middle of the main area gets, such as the one that starts a session.
 	pub panel_width: f32,
 
-	/// The height of the sidebar's first row and of the top row of the main panel, in whose middle the traffic lights
-	/// sit. rune-kit's toolbar, which draws the top row, has this height.
+	/// The height of the title and of the page header of a modal, such as the settings window.
 	pub header_height: f32,
+
+	/// The height of the top row of the main panel and of the sidebar's first row. The traffic lights, the profile, the
+	/// button that hides or shows the sidebar and the breadcrumb of the session sit on its middle (D-0109).
+	pub top_row_height: f32,
 
 	/// The window's background around the main panel, where the sidebar does not border it (D-0100).
 	pub frame_inset: f32,
-
-	/// How far the traffic lights sit above the middle of the top row of the main panel, with the profile and the button
-	/// that hides the sidebar on their line (D-0109).
-	pub window_buttons_lift: f32,
 
 	/// The widest the transcript of a session and its composer get, centred in the main area.
 	pub transcript_width: f32,
@@ -99,8 +98,8 @@ impl Sizes {
 			message_width: 360.0,
 			panel_width: 440.0,
 			header_height: 48.0,
+			top_row_height: 36.0,
 			frame_inset: 8.0,
-			window_buttons_lift: 6.0,
 			transcript_width: 720.0,
 			prompt_width: 520.0,
 			completion_width: 360.0,
