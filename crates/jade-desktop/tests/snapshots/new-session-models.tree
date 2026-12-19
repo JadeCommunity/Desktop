@@ -96,78 +96,78 @@ kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1
 kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffield/scroll group [366.0 656.0 640.0 24.0]
 kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffield/scroll/input textbox [366.0 656.0 640.0 24.0] ""
 kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter group [358.0 692.0 656.0 28.0]
-kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#0 group [358.0 706.0 329.13 0.0]
-kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Fmodel-trigger combobox [695.13 694.0 198.05 24.0] "Model"
-kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Fmodel-trigger/leading group [703.13 699.0 14.0 14.0]
-kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Fmodel-trigger/leading/#0 icon [703.13 699.0 14.0 14.0]
-kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Fmodel-trigger/value text [721.13 698.0 148.05 16.0] "Default (recommended)"
-kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Fmodel-trigger/chevron icon [873.18 698.0 16.0 16.0]
-kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Feffort-trigger combobox [901.18 694.0 76.82 24.0] "Effort"
-kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Feffort-trigger/value text [909.18 698.0 44.82 16.0] "Default"
+kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#0 group [358.0 706.0 268.07 0.0]
+kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Fmodel-trigger combobox [634.07 694.0 198.05 24.0] "Model"
+kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Fmodel-trigger/leading group [642.07 699.0 14.0 14.0]
+kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Fmodel-trigger/leading/#0 icon [642.07 699.0 14.0 14.0]
+kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Fmodel-trigger/value text [660.07 698.0 148.05 16.0] "Default (recommended)"
+kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Fmodel-trigger/chevron icon [812.13 698.0 16.0 16.0]
+kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Feffort-trigger combobox [840.13 694.0 137.88 24.0] "Effort"
+kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Feffort-trigger/value text [848.13 698.0 105.88 16.0] "Default · Medium"
 kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!new-session%2Feffort-trigger/chevron icon [958.0 698.0 16.0 16.0]
 kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!composer%2Fsend button [986.0 692.0 28.0 28.0] "Send"
 kit-root/shell/split/main-column/main-row/main/main-area/#!new-session%2Fview/#1/composer/#!composer%2Ffooter/#!composer%2Fsend/icon icon [992.0 698.0 16.0 16.0]
 kit-root/#!new-session%2Fmodel-scrim none [0.0 0.0 1120.0 760.0]
-kit-root/#!new-session%2Fmodel-menu menu [533.18 347.0 360.0 341.0] "Model"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area group [533.18 347.0 360.0 341.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll group [533.18 347.0 360.0 341.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows group [533.18 347.0 360.0 341.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code group [535.18 349.0 356.0 28.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code/#0 icon [547.18 356.0 14.0 14.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code/#1 text [569.18 355.0 73.53 16.0] "Claude Code"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault menuitemradio [535.18 377.0 356.0 46.0] "Default (recommended)"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/content group [547.18 383.0 306.0 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/content/text group [547.18 383.0 306.0 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/content/text/label text [547.18 383.0 306.0 16.0] "Default (recommended)"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/content/text/description text [547.18 401.0 306.0 16.0] "Use the default model (currently Opus 5.5) · $4/$20 per Mtok"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/#1 group [861.18 400.0 0.0 0.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/indicator group [869.18 392.0 16.0 16.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/indicator/radio-dot group [874.18 397.0 6.0 6.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus menuitemradio [535.18 423.0 356.0 46.0] "Opus"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/content group [547.18 429.0 306.0 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/content/text group [547.18 429.0 306.0 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/content/text/label text [547.18 429.0 306.0 16.0] "Opus"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/content/text/description text [547.18 447.0 306.0 16.0] "Opus 5.5 · Best for everyday, complex tasks · $4/$20 per Mtok"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/#1 group [861.18 446.0 0.0 0.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/indicator group [869.18 438.0 16.0 16.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/indicator/radio-dot group [874.18 443.0 6.0 6.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable menuitemradio [535.18 469.0 356.0 46.0] "Fable"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/content group [547.18 475.0 306.0 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/content/text group [547.18 475.0 306.0 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/content/text/label text [547.18 475.0 306.0 16.0] "Fable"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/content/text/description text [547.18 493.0 306.0 16.0] "Fable 5.2 · Most capable for your hardest and longest-running tasks · $8/$40 per Mtok"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/#1 group [861.18 492.0 0.0 0.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/indicator group [869.18 484.0 16.0 16.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/indicator/radio-dot group [874.18 489.0 6.0 6.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet menuitemradio [535.18 515.0 356.0 46.0] "Sonnet"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/content group [547.18 521.0 306.0 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/content/text group [547.18 521.0 306.0 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/content/text/label text [547.18 521.0 306.0 16.0] "Sonnet"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/content/text/description text [547.18 539.0 306.0 16.0] "Sonnet 5.5 · Efficient for routine tasks · $2/$10 per Mtok"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/#1 group [861.18 538.0 0.0 0.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/indicator group [869.18 530.0 16.0 16.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/indicator/radio-dot group [874.18 535.0 6.0 6.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku menuitemradio [535.18 561.0 356.0 46.0] "Haiku"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/content group [547.18 567.0 306.0 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/content/text group [547.18 567.0 306.0 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/content/text/label text [547.18 567.0 306.0 16.0] "Haiku"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/content/text/description text [547.18 585.0 306.0 16.0] "Haiku 5.5 · Fastest for quick answers · $0.10/$0.50 per Mtok ($0.50/$2.50 for prompts over 100k)"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/#1 group [861.18 584.0 0.0 0.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/indicator group [869.18 576.0 16.0 16.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/indicator/radio-dot group [874.18 581.0 6.0 6.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/sep6 group [533.18 609.0 360.0 1.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi group [535.18 612.0 356.0 28.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi/#0 icon [547.18 619.0 14.0 14.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi/#1 text [569.18 618.0 10.57 16.0] "Pi"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable menuitem [535.18 640.0 356.0 46.0] "Needs a sign-in"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/content group [547.18 646.0 173.05 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/content/text group [547.18 646.0 173.05 34.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/content/text/label text [547.18 646.0 173.05 16.0] "Needs a sign-in"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/content/text/description text [547.18 664.0 173.05 16.0] "Run pi in a terminal and sign in"
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/#1 group [728.23 663.0 132.95 0.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/trailing-slot group [869.18 655.0 16.0 16.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll-bar group [879.18 349.0 14.0 0.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll-bar/press-strip group [879.18 349.0 14.0 0.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll-bar/press-hover group [879.18 349.0 14.0 0.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll-bar/thumb-slot group [881.18 349.0 10.0 0.0]
-kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll-bar/thumb-slot/thumb group [885.18 349.0 6.0 0.0]
+kit-root/#!new-session%2Fmodel-menu menu [472.13 347.0 360.0 341.0] "Model"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area group [472.13 347.0 360.0 341.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll group [472.13 347.0 360.0 341.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows group [472.13 347.0 360.0 341.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code group [474.13 349.0 356.0 28.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code/#0 icon [486.13 356.0 14.0 14.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code/#1 text [508.13 355.0 73.53 16.0] "Claude Code"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault menuitemradio [474.13 377.0 356.0 46.0] "Default (recommended)"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/content group [486.13 383.0 306.0 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/content/text group [486.13 383.0 306.0 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/content/text/label text [486.13 383.0 306.0 16.0] "Default (recommended)"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/content/text/description text [486.13 401.0 306.0 16.0] "Use the default model (currently Opus 5.5) · $4/$20 per Mtok"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/#1 group [800.13 400.0 0.0 0.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/indicator group [808.13 392.0 16.0 16.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fdefault/indicator/radio-dot group [813.13 397.0 6.0 6.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus menuitemradio [474.13 423.0 356.0 46.0] "Opus"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/content group [486.13 429.0 306.0 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/content/text group [486.13 429.0 306.0 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/content/text/label text [486.13 429.0 306.0 16.0] "Opus"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/content/text/description text [486.13 447.0 306.0 16.0] "Opus 5.5 · Best for everyday, complex tasks · $4/$20 per Mtok"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/#1 group [800.13 446.0 0.0 0.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/indicator group [808.13 438.0 16.0 16.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fopus/indicator/radio-dot group [813.13 443.0 6.0 6.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable menuitemradio [474.13 469.0 356.0 46.0] "Fable"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/content group [486.13 475.0 306.0 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/content/text group [486.13 475.0 306.0 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/content/text/label text [486.13 475.0 306.0 16.0] "Fable"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/content/text/description text [486.13 493.0 306.0 16.0] "Fable 5.2 · Most capable for your hardest and longest-running tasks · $8/$40 per Mtok"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/#1 group [800.13 492.0 0.0 0.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/indicator group [808.13 484.0 16.0 16.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Ffable/indicator/radio-dot group [813.13 489.0 6.0 6.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet menuitemradio [474.13 515.0 356.0 46.0] "Sonnet"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/content group [486.13 521.0 306.0 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/content/text group [486.13 521.0 306.0 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/content/text/label text [486.13 521.0 306.0 16.0] "Sonnet"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/content/text/description text [486.13 539.0 306.0 16.0] "Sonnet 5.5 · Efficient for routine tasks · $2/$10 per Mtok"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/#1 group [800.13 538.0 0.0 0.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/indicator group [808.13 530.0 16.0 16.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fsonnet/indicator/radio-dot group [813.13 535.0 6.0 6.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku menuitemradio [474.13 561.0 356.0 46.0] "Haiku"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/content group [486.13 567.0 306.0 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/content/text group [486.13 567.0 306.0 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/content/text/label text [486.13 567.0 306.0 16.0] "Haiku"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/content/text/description text [486.13 585.0 306.0 16.0] "Haiku 5.5 · Fastest for quick answers · $0.10/$0.50 per Mtok ($0.50/$2.50 for prompts over 100k)"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/#1 group [800.13 584.0 0.0 0.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/indicator group [808.13 576.0 16.0 16.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fclaude-code%2Fmodel%2Fhaiku/indicator/radio-dot group [813.13 581.0 6.0 6.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/sep6 group [472.13 609.0 360.0 1.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi group [474.13 612.0 356.0 28.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi/#0 icon [486.13 619.0 14.0 14.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi/#1 text [508.13 618.0 10.57 16.0] "Pi"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable menuitem [474.13 640.0 356.0 46.0] "Needs a sign-in"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/content group [486.13 646.0 173.05 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/content/text group [486.13 646.0 173.05 34.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/content/text/label text [486.13 646.0 173.05 16.0] "Needs a sign-in"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/content/text/description text [486.13 664.0 173.05 16.0] "Run pi in a terminal and sign in"
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/#1 group [667.17 663.0 132.95 0.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll/rows/#!new-session%2Fagent%2Fpi%2Funavailable/trailing-slot group [808.13 655.0 16.0 16.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll-bar group [818.13 349.0 14.0 0.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll-bar/press-strip group [818.13 349.0 14.0 0.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll-bar/press-hover group [818.13 349.0 14.0 0.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll-bar/thumb-slot group [820.13 349.0 10.0 0.0]
+kit-root/#!new-session%2Fmodel-menu/#!new-session%2Fmodel-scroll-area/scroll-bar/thumb-slot/thumb group [824.13 349.0 6.0 0.0]
