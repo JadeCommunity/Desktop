@@ -60,6 +60,7 @@ fn accessibility_audit_reports_nothing_for_the_pages_of_the_settings_window() {
 	let behind = issues(ShellState { settings_window: None, ..fixtures::settings_window() });
 
 	for (page, state) in [
+		("the Appearance page", fixtures::settings_appearance()),
 		("the list of plugins", fixtures::settings_window()),
 		("the page of Claude Code", fixtures::settings_plugin("claude-code")),
 		("the page of Pi", fixtures::settings_plugin("pi")),

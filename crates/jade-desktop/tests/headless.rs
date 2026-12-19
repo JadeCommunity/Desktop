@@ -296,6 +296,11 @@ fn settings() {
 }
 
 #[test]
+fn settings_appearance() {
+	check(&Screen { name: "settings-appearance", fixture: fixtures::settings_appearance });
+}
+
+#[test]
 fn settings_plugin() {
 	check(&Screen { name: "settings-plugin", fixture: || fixtures::settings_plugin("pi") });
 }
