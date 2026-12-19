@@ -87,7 +87,8 @@ where
 		return self;
 	}
 
-	/// Called when the list closes without a choice, as when the person presses outside it.
+	/// Called when the list closes without a choice, as when the person presses outside it. That press still reaches
+	/// what it lands on, so one click on a button next to the field closes the list and presses the button.
 	#[must_use]
 	pub fn on_close(mut self, close: impl Fn(&mut S) + 'static) -> Self {
 		self.binds.push(Box::new(move |list: PopupList<S>| return list.on_close(close)));
@@ -113,6 +114,7 @@ where
 			.label(self.label)
 			.open(self.open)
 			.width(theme.sizes.completion_width)
+			.non_blocking_dismiss(true)
 			.items(items)
 			.active(self.active);
 
