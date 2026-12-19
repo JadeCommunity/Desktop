@@ -20,6 +20,7 @@ mod project_mark;
 mod session;
 mod session_menu;
 mod session_row;
+mod settings;
 mod sidebar;
 mod transcript;
 
@@ -34,6 +35,8 @@ pub fn view(state: &ShellState, context: &mut Cx<ShellState>) -> El {
 	if !state.sidebar.is_open() {
 		top_row.leading.insert(0, sidebar::sidebar_toggle(state));
 	}
+
+	settings::settings(state, theme, &mut layer);
 
 	let shell = SplitView::new(main)
 		.sidebar(

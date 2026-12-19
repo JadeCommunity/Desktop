@@ -46,6 +46,7 @@ pub async fn control(client: Client, mut intents: mpsc::UnboundedReceiver<Intent
 	tasks.spawn(forward(lists.sessions.watch(), shell.clone(), ShellState::show_sessions));
 	tasks.spawn(forward(lists.agents.watch(), shell.clone(), ShellState::show_agents));
 	tasks.spawn(forward(lists.projects.watch(), shell.clone(), ShellState::show_projects));
+	tasks.spawn(forward(lists.settings.watch(), shell.clone(), ShellState::show_settings));
 	tasks.spawn(tick(shell.clone()));
 
 	loop {

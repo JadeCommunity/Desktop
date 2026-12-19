@@ -2,7 +2,11 @@
 
 use rune::A11yIssue;
 
+use rune::Env;
+
+use super::application;
 use super::runtime_with;
+use crate::shell::ShellState;
 use crate::shell::fixtures;
 
 /// The key that `rune-kit` gives the editor inside a field. The sidebar's search field has it too.
@@ -42,6 +46,35 @@ fn accessibility_audit_reports_nothing_for_the_composer_or_the_fold_line() {
 		.iter()
 		.filter(|issue| return about_the_composer(issue) || about_a_fold_line(issue))
 		.collect();
+
+	assert!(reported.is_empty(), "the audit reports {reported:#?}");
+}
+
+#[test]
+fn accessibility_audit_reports_nothing_for_the_settings_window() {
+	let issues = |state: ShellState| {
+		// Tall enough that the settings window shows every field without scrolling.
+		let mut runtime = application()
+			.with_state(state)
+			.headless_runtime((1120.0, 2800.0), Env::new(true, 1.0));
+
+		runtime.frame(0.0);
+
+		return runtime
+			.a11y_audit()
+			.iter()
+			.map(|issue| return format!("{issue:?}"))
+			.collect::<Vec<_>>();
+	};
+
+	let behind = issues(ShellState { settings_window: None, ..fixtures::settings_window() });
+
+	// The choices of a setting are a `ChoiceGroup`, whose rows are 20 points tall in the view that starts a session
+	// too. That component is left as it is here.
+	let reported = issues(fixtures::settings_window())
+		.into_iter()
+		.filter(|issue| return !behind.contains(issue) && !issue.contains("radio-button"))
+		.collect::<Vec<_>>();
 
 	assert!(reported.is_empty(), "the audit reports {reported:#?}");
 }

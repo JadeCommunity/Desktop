@@ -120,23 +120,18 @@ fn layout_first_row_of_the_sidebar_and_top_row_of_the_panel_drag_the_window() {
 }
 
 #[test]
-fn layout_settings_button_sits_at_the_bottom_left_of_the_sidebar_and_waits_for_the_settings_window() {
-	let mut runtime = runtime_with(fixtures::row());
+fn layout_settings_button_sits_at_the_bottom_left_of_the_sidebar() {
+	let runtime = runtime_with(fixtures::row());
 	let theme = Theme::dark();
 	let sidebar = rect(&runtime, "sidebar-region");
 	let settings = element(&runtime, "settings").expect("the sidebar has no settings button");
 
 	assert_eq!(settings.accessible_name.as_deref(), Some("Settings"));
-	assert!(settings.disabled, "the settings button can be pressed, and opens nothing");
+	assert!(!settings.disabled, "the settings button cannot be pressed");
 
 	let [left, top, width, height] = settings.rect;
 
 	assert!(left - sidebar[0] <= theme.spacing.small, "the button starts at {left}");
 	assert!(bottom(sidebar) - (top + height) <= theme.sizes.control_height, "the button ends at {}", top + height);
 	assert!(left + width <= rect(&runtime, "connection")[0], "the state of the connection does not follow it");
-
-	runtime.click("settings");
-	runtime.frame(0.0);
-
-	assert!(element(&runtime, "settings").is_some_and(|settings| return settings.disabled));
 }

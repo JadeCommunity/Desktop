@@ -2,6 +2,8 @@ use rune::El;
 use rune::Tx;
 use rune_kit::Dialog;
 
+use super::IconButton;
+use crate::icons::generated::REICON_X;
 use crate::theme::Dark;
 use crate::theme::dark;
 
@@ -63,9 +65,17 @@ impl Modal {
 	pub fn on_close<S, Dismiss>(mut self, close: Dismiss) -> Self
 	where
 		S: 'static,
-		Dismiss: Fn(&mut S, &mut Tx) + 'static,
+		Dismiss: Fn(&mut S, &mut Tx) + Clone + 'static,
 	{
-		self.close = Some(Box::new(move |dialog: Dialog| return dialog.on_close_tx(close)));
+		self.close = Some(Box::new(move |dialog: Dialog| {
+			// rune-kit's own close button is 20 points, under the smallest target, so the window has Jade's.
+			let button = IconButton::quiet(&REICON_X, "Close")
+				.on_press(close.clone())
+				.build()
+				.key("close");
+
+			return dialog.close_button(false).header_action(button).on_close_tx(close);
+		}));
 
 		return self;
 	}

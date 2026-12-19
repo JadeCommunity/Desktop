@@ -1,6 +1,7 @@
 use jade_protocol::AgentIdentifier;
 use jade_protocol::AgentState;
 use jade_protocol::Icon;
+use jade_protocol::PluginIdentifier;
 use rune::IconSource;
 use rune::OwnedIcon;
 
@@ -19,6 +20,12 @@ pub struct Agent {
 
 	/// What the person can do about the state, as the host gives it.
 	pub hint: Option<String>,
+
+	/// The plugin that declares the agent, whose settings the settings window shows with it (D-0102).
+	pub plugin: PluginIdentifier,
+
+	/// The version of the agent's program, when it is installed and the plugin read it.
+	pub version: Option<String>,
 }
 
 impl From<jade_protocol::Agent> for Agent {
@@ -33,6 +40,14 @@ impl From<jade_protocol::Agent> for Agent {
 			};
 		});
 
-		return Self { identifier: agent.identifier, name: agent.name, icon, state: agent.state, hint: agent.hint };
+		return Self {
+			identifier: agent.identifier,
+			name: agent.name,
+			icon,
+			state: agent.state,
+			hint: agent.hint,
+			plugin: agent.plugin,
+			version: agent.version,
+		};
 	}
 }

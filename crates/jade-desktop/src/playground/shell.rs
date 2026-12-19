@@ -27,6 +27,7 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 		.story(story("Shell/Long list", fixtures::long_list))
 		.story(story("Shell/Search", fixtures::searching))
 		.story(story("Shell/New session", fixtures::new_session))
+		.story(story("Shell/Settings", fixtures::settings_window))
 		.story(story("Session/Claude Code edits and plan", fixtures::claude_code_edits_and_plan))
 		.story(story("Session/Sidebar hidden", fixtures::sidebar_hidden))
 		.story(story("Session/Pi edit and write", fixtures::pi_edit_and_write))

@@ -5,6 +5,7 @@ use jade_client::AskKey;
 use jade_client::SessionReading;
 use jade_protocol::AgentIdentifier;
 use jade_protocol::MessageIdentifier;
+use jade_protocol::PluginSettings;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::Session;
@@ -27,6 +28,7 @@ use super::PreferenceFile;
 use super::Preferences;
 use super::Reply;
 use super::SessionGroup;
+use super::SettingsWindow;
 use super::is_running;
 use super::session_title;
 use super::system_now;
@@ -89,6 +91,12 @@ pub struct ShellState {
 
 	/// Where the width of the sidebar and whether it shows stay between launches.
 	pub preferences: PreferenceFile,
+
+	/// The settings of each plugin, as the host's list has them (D-0102).
+	pub settings: Vec<PluginSettings>,
+
+	/// The settings window, while it is open.
+	pub settings_window: Option<SettingsWindow>,
 }
 
 impl Default for ShellState {
@@ -111,6 +119,8 @@ impl Default for ShellState {
 			file_dialogs: FileDialogs::System,
 			sidebar: Preferences::default().sidebar(),
 			preferences: PreferenceFile::default(),
+			settings: Vec::new(),
+			settings_window: None,
 		};
 	}
 }
@@ -272,6 +282,7 @@ impl ShellState {
 			Reply::Settled { session, result: Err(refusal) } => self.not_settled(&session, refusal),
 			Reply::Deleted { session, result } => self.deleted(&session, result),
 			Reply::Answered { session, ask, result } => self.answered(&session, ask, result),
+			Reply::SettingSet { setting, result } => self.setting_set(&setting, result),
 			Reply::Cancelled { result: Ok(()), .. }
 			| Reply::OptionSet { result: Ok(()), .. }
 			| Reply::Settled { result: Ok(()), .. } => {}

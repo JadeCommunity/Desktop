@@ -18,6 +18,8 @@ use jade_protocol::method::SessionPromptParameters;
 use jade_protocol::method::SessionSetConfigurationOption;
 use jade_protocol::method::SessionSetConfigurationOptionParameters;
 use jade_protocol::method::SessionSettle;
+use jade_protocol::method::SettingSet;
+use jade_protocol::method::SettingSetParameters;
 use rune::AppHandle;
 
 use super::refusal::refusal;
@@ -98,6 +100,12 @@ pub async fn answer(client: Client, shell: AppHandle<ShellState>, intent: Intent
 			};
 
 			Reply::Answered { session, ask, result }
+		}
+		Intent::SetSetting { setting, value } => {
+			let parameters = SettingSetParameters { plugin: setting.plugin.clone(), key: setting.key.clone(), value };
+			let result = client.request::<SettingSet>(&parameters).await;
+
+			Reply::SettingSet { setting, result: result.map_err(refusal) }
 		}
 	};
 
