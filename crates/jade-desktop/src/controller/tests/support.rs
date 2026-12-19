@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
 use std::sync::PoisonError;
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -163,6 +164,9 @@ struct Held {
 
 	/// The parameters of each `session/create` that reached the host, in order.
 	creates: Mutex<Vec<SessionCreateParameters>>,
+
+	/// Whether the topics of the sessions hold back the snapshots they send after a subscription.
+	snapshots_on_hold: AtomicBool,
 }
 
 /// An answer that reached the host, with the name of the client that gave it (D-0097).
@@ -258,6 +262,12 @@ impl Host {
 		lock(&self.held.states).insert(details.identifier.clone(), (Topic::new(), state));
 
 		return self.upsert_session(details);
+	}
+
+	/// Holds back the snapshots of the sessions, as a host that is slow to send them, so that a client stays without the
+	/// state of a session it follows.
+	pub fn hold_snapshots(&self) {
+		self.held.snapshots_on_hold.store(true, Ordering::SeqCst);
 	}
 
 	/// The answers that reached the host, in order.
@@ -377,10 +387,17 @@ impl Host {
 		let host = self.clone();
 
 		tokio::spawn(async move {
-			for _ in 0..SNAPSHOT_REPEATS {
+			let mut sent = 0;
+
+			while sent < SNAPSHOT_REPEATS {
 				sleep(SNAPSHOT_INTERVAL).await;
 
+				if host.held.snapshots_on_hold.load(Ordering::SeqCst) {
+					continue;
+				}
+
 				let _ = host.change_session(identifier.as_str(), |_| {});
+				sent += 1;
 			}
 		});
 
