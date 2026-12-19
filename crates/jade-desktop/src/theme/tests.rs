@@ -195,6 +195,7 @@ fn theme_spacing_and_the_sidebar_sit_on_the_4_point_grid() {
 		("sidebar_minimum_width", sizes.sidebar_minimum_width),
 		("sidebar_maximum_width", sizes.sidebar_maximum_width),
 		("frame_inset", sizes.frame_inset),
+		("top_row_height", sizes.top_row_height),
 		("control_height", sizes.control_height),
 		("minimum_target", sizes.minimum_target),
 		("session_row_height", sizes.session_row_height),

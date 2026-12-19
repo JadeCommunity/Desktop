@@ -10,6 +10,7 @@ use tempfile::TempDir;
 
 use super::element;
 use super::rect;
+use super::rest;
 use super::right;
 use super::runtime_with;
 use super::same;
@@ -27,19 +28,11 @@ const DRAG_STEPS: u16 = 8;
 /// The time between two frames of a drag, in seconds.
 const FRAME: f64 = 1.0 / 60.0;
 
-/// Longer than the sidebar's spring takes to come to rest, in seconds.
-const REST: f64 = 2.0;
-
 /// The middle of the edge of the sidebar, where the pointer takes it.
 fn edge(runtime: &Runtime<ShellState>) -> (f32, f32) {
 	let grip = rect(runtime, "sidebar-grip");
 
 	return (grip[0] + grip[2] / 2.0, grip[1] + grip[3] / 2.0);
-}
-
-fn rest(runtime: &mut Runtime<ShellState>) {
-	runtime.frame(REST);
-	runtime.frame(REST);
 }
 
 /// Drags the edge of the sidebar `distance` points to the right, or to the left when it is negative.

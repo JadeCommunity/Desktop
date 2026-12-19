@@ -54,6 +54,15 @@ fn runtime_with(state: ShellState) -> Runtime<ShellState> {
 	return runtime;
 }
 
+/// Longer than the sidebar's spring takes to come to rest, in seconds.
+const REST: f64 = 2.0;
+
+/// Runs frames until the sidebar's spring comes to rest.
+fn rest(runtime: &mut Runtime<ShellState>) {
+	runtime.frame(REST);
+	runtime.frame(REST);
+}
+
 fn tree(runtime: &Runtime<ShellState>) -> String {
 	return runtime.accessibility_json().to_string();
 }

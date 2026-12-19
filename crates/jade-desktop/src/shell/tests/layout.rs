@@ -1,5 +1,5 @@
 //! The layout of the window (D-0100): the sidebar, and beside it the main area as a panel inset from the window, whose
-//! top row shares its band with the first row of the sidebar (T-0076), and the traffic lights a little above its middle
+//! top row shares one line with the traffic lights and the first row of the sidebar, whether the sidebar shows or not
 //! (D-0109).
 
 use rune::Runtime;
@@ -9,6 +9,7 @@ use super::SIZE;
 use super::bottom;
 use super::element;
 use super::rect;
+use super::rest;
 use super::right;
 use super::runtime_with;
 use super::same;
@@ -19,6 +20,9 @@ use crate::theme::Theme;
 
 /// How far the pointer travels after a press, past the distance that Linux waits for before it moves the window.
 const DRAG_TRAVEL: f32 = 12.0;
+
+/// The line of the traffic lights: the middle of the top row of the main panel, under the frame above it (D-0109).
+const LINE: f32 = 26.0;
 
 /// The middle of `rect` from top to bottom.
 fn middle(rect: [f32; 4]) -> f32 {
@@ -60,7 +64,7 @@ fn layout_title_of_the_open_session_sits_in_the_top_row_of_the_panel() {
 	let runtime = runtime_with(fixtures::claude_code_edits_and_plan());
 	let main = rect(&runtime, "main");
 	let title = rect(&runtime, "session/title");
-	let height = Theme::dark().sizes.header_height;
+	let height = Theme::dark().sizes.top_row_height;
 
 	assert!(title[0] > main[0] && right(title) < right(main), "the title is at {title:?}, the panel at {main:?}");
 	assert!(
@@ -72,25 +76,75 @@ fn layout_title_of_the_open_session_sits_in_the_top_row_of_the_panel() {
 	assert!(rect(&runtime, "session/menu")[0] > right(title), "the menu of the session does not follow the title");
 }
 
-#[test]
-fn layout_traffic_lights_sit_6_points_above_the_middle_of_the_top_row_of_the_panel() {
-	let runtime = runtime_with(fixtures::claude_code_edits_and_plan());
-	let [close, ..] = window_chrome().traffic_light_rects().expect("the window has traffic lights");
-	let lights = middle(close);
+/// The keys of the elements that are not on the line of the traffic lights, out of `keys`.
+fn off_the_line(runtime: &Runtime<ShellState>, keys: &[&'static str]) -> Vec<(&'static str, f32)> {
+	return keys
+		.iter()
+		.map(|&key| return (key, middle(rect(runtime, key))))
+		.filter(|&(_, line)| return !same(line, LINE))
+		.collect();
+}
 
-	// T-0076 put the close button at (16, 25), on the middle of the top row of the panel. The owner asked for it about 6
-	// points higher (D-0109).
+#[test]
+fn layout_traffic_lights_sit_at_16_19_on_the_line_of_the_top_row() {
+	let [close, ..] = window_chrome().traffic_light_rects().expect("the window has traffic lights");
+
 	assert!(same(close[0], 16.0) && same(close[1], 19.0), "the close button is at {close:?}");
-	assert!(same(middle(rect(&runtime, "toolbar")) - lights, 6.0), "the lights are not 6 points above the top row");
-	assert!(same(lights, middle(rect(&runtime, "profile"))), "the profile is not on the line of the lights");
-	assert!(same(lights, middle(rect(&runtime, "sidebar-toggle"))), "the hide button is not on the line of the lights");
+	assert!(same(middle(close), LINE), "the lights have their middle at {}", middle(close));
+}
+
+#[test]
+fn layout_sidebar_shown_puts_the_profile_the_hide_button_and_the_breadcrumb_on_the_line_of_the_traffic_lights() {
+	let runtime = runtime_with(fixtures::claude_code_edits_and_plan());
+	let keys = ["toolbar", "profile", "sidebar-toggle", "session/path"];
+
+	assert!(runtime.state.sidebar.is_open(), "the sidebar does not show");
+	assert_eq!(off_the_line(&runtime, &keys), [], "these middles are not at {LINE}");
+}
+
+#[test]
+fn layout_sidebar_hidden_puts_the_show_button_and_the_breadcrumb_on_the_line_of_the_traffic_lights() {
+	let mut runtime = runtime_with(fixtures::claude_code_edits_and_plan());
+
+	runtime.click("sidebar-toggle");
+	rest(&mut runtime);
+
+	assert!(!runtime.state.sidebar.is_open(), "the sidebar still shows");
+	assert_eq!(
+		off_the_line(&runtime, &["toolbar", "sidebar-toggle", "session/path"]),
+		[],
+		"these middles are not at {LINE}"
+	);
+}
+
+#[test]
+fn layout_sidebar_button_stays_at_the_same_height_when_the_sidebar_hides_and_shows_again() {
+	let mut runtime = runtime_with(fixtures::claude_code_edits_and_plan());
+	let mut heights = vec![rect(&runtime, "sidebar-toggle")[1]];
+
+	for _ in 0..2 {
+		runtime.click("sidebar-toggle");
+		rest(&mut runtime);
+		heights.push(rect(&runtime, "sidebar-toggle")[1]);
+	}
+
+	assert!(heights.iter().all(|&height| return same(height, heights[0])), "the button moves: {heights:?}");
+}
+
+#[test]
+fn layout_search_field_keeps_its_place_under_the_first_row_of_the_sidebar() {
+	let runtime = runtime_with(fixtures::claude_code_edits_and_plan());
+	let search = rect(&runtime, "search");
+
+	// T-0076 put the search field 68 points from the top of the window, under a first row 48 points high.
+	assert!(same(search[1], 68.0), "the search field starts at {}", search[1]);
 }
 
 #[test]
 fn layout_first_row_of_the_sidebar_and_top_row_of_the_panel_drag_the_window() {
 	let mut runtime = runtime_with(fixtures::claude_code_edits_and_plan());
 	let frame = Theme::dark().sizes.frame_inset;
-	let band = frame + Theme::dark().sizes.header_height;
+	let band = frame + Theme::dark().sizes.top_row_height;
 	let sidebar = rect(&runtime, "sidebar-region");
 	let panel = rect(&runtime, "main");
 	let profile = rect(&runtime, "profile");
@@ -120,6 +174,32 @@ fn layout_first_row_of_the_sidebar_and_top_row_of_the_panel_drag_the_window() {
 		assert!(
 			!drags_the_window(&mut runtime, horizontal, vertical),
 			"a press on {place} at {horizontal}, {vertical} moves the window"
+		);
+	}
+}
+
+#[test]
+fn layout_double_press_on_the_top_row_of_the_panel_and_the_strip_above_it_zooms_the_window() {
+	let mut runtime = runtime_with(fixtures::claude_code_edits_and_plan());
+	let panel = rect(&runtime, "main");
+	let horizontal = panel[0] + panel[2] / 2.0;
+
+	for (place, vertical) in [("the strip above the panel", 4.0), ("the top row of the panel", LINE)] {
+		let mut actions = Vec::new();
+
+		for _ in 0..2 {
+			runtime.pointer_move(horizontal, vertical);
+			runtime.pointer_down(horizontal, vertical);
+			actions.push(runtime.take_titlebar_action());
+			runtime.pointer_up(horizontal, vertical);
+		}
+
+		runtime.frame(0.0);
+
+		assert_eq!(
+			actions.last(),
+			Some(&Some(TitlebarAction::DoubleClick)),
+			"a double press on {place} gives {actions:?}"
 		);
 	}
 }
