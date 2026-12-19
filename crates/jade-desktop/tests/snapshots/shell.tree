@@ -8,10 +8,10 @@ kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar group [0.0 0.
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header group [0.0 0.0 260.0 96.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row group [0.0 0.0 260.0 56.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top group [8.0 0.0 244.0 56.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/profile text [84.0 22.0 74.43 20.0] "Personal"
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/#1 group [158.43 32.0 65.57 0.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/sidebar-toggle button [224.0 18.0 28.0 28.0] "Hide the sidebar"
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/sidebar-toggle/icon icon [230.0 24.0 16.0 16.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/profile text [84.0 16.0 74.43 20.0] "Personal"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/#1 group [158.43 26.0 65.57 0.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/sidebar-toggle button [224.0 12.0 28.0 28.0] "Hide the sidebar"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-first-row/sidebar-top/sidebar-toggle/icon icon [230.0 18.0 16.0 16.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools group [8.0 68.0 244.0 28.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search group [8.0 68.0 208.0 28.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search/#0 textbox [8.0 68.0 208.0 28.0]

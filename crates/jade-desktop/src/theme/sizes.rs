@@ -23,6 +23,10 @@ pub struct Sizes {
 	/// The window's background around the main panel, where the sidebar does not border it (D-0100).
 	pub frame_inset: f32,
 
+	/// How far the traffic lights sit above the middle of the top row of the main panel, with the profile and the button
+	/// that hides the sidebar on their line (D-0109).
+	pub window_buttons_lift: f32,
+
 	/// The widest the transcript of a session and its composer get, centred in the main area.
 	pub transcript_width: f32,
 
@@ -90,6 +94,7 @@ impl Sizes {
 			panel_width: 440.0,
 			header_height: 48.0,
 			frame_inset: 8.0,
+			window_buttons_lift: 6.0,
 			transcript_width: 720.0,
 			prompt_width: 520.0,
 			completion_width: 360.0,

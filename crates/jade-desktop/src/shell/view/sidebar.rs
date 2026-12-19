@@ -41,14 +41,17 @@ pub fn sidebar(state: &ShellState, theme: &Theme, traffic_lights: f32) -> El {
 		.shrink()
 		.px(theme.spacing.small);
 
-	// The traffic lights sit in the middle of this row, which lines up with the top row of the main panel, below the
-	// frame around it. The inset of the sidebar and the padding of the profile keep its name as far from them as the
-	// search icon is from the edge of the sidebar. The button that hides the sidebar ends the row while it shows.
+	// This row is as high as the top row of the main panel and the frame above it. The traffic lights sit a little above
+	// its middle (D-0109), and the padding lifts the profile and the button that hides the sidebar onto their line. The
+	// inset of the sidebar and the padding of the profile keep its name as far from them as the search icon is from the
+	// edge of the sidebar. The button that hides the sidebar ends the row while it shows.
+	let sizes = &theme.sizes;
 	let first_row = row()
 		.key("sidebar-top")
 		.w_full()
-		.h(theme.sizes.frame_inset + theme.sizes.header_height)
-		.pt(theme.sizes.frame_inset)
+		.h(sizes.frame_inset + sizes.header_height)
+		.pt(sizes.frame_inset - sizes.window_buttons_lift)
+		.pb(sizes.window_buttons_lift)
 		.items_center()
 		.pl(traffic_lights)
 		.child(profile)
