@@ -637,13 +637,26 @@ fn shell_says_it_is_connecting() {
 }
 
 #[test]
-fn shell_says_it_is_connected_in_the_sidebar() {
+fn shell_shows_no_connection_label_while_connected() {
 	let runtime = runtime_with(fixtures::first_open());
 
 	assert_eq!(runtime.state.connection, ConnectionState::Connected);
-	assert!(runtime.find("connection").is_some());
-	assert!(tree(&runtime).contains("Connected"));
+	assert!(runtime.find("connection").is_none(), "the sidebar shows a state of the connection");
+	assert!(!tree(&runtime).contains("Connected"));
 	assert!(runtime.find("main/reconnecting").is_none());
+}
+
+#[test]
+fn shell_shows_the_state_of_the_connection_again_when_it_drops() {
+	let mut runtime = runtime_with(fixtures::first_open());
+
+	runtime.update(|state, _| state.connection = ConnectionState::Reconnecting);
+	runtime.frame(0.0);
+
+	let connection = element(&runtime, "connection").expect("the sidebar shows no state of the connection");
+
+	assert_eq!(connection.accessible_name.as_deref(), Some("Reconnecting"));
+	assert!(connection.rect[0] >= right(rect(&runtime, "settings")), "the state does not follow the settings button");
 }
 
 #[test]
@@ -689,9 +702,12 @@ fn shell_says_no_log_file_exists_when_the_host_has_no_state_directory() {
 }
 
 #[test]
-fn shell_names_the_state_of_the_connection_in_the_sidebar() {
+fn shell_names_the_state_of_the_connection_in_the_sidebar_unless_it_is_connected() {
 	for (name, state) in every_fixture() {
-		assert!(runtime_with(state).find("connection").is_some(), "{name} shows no state of the connection");
+		let connected = state.connection == ConnectionState::Connected;
+		let shown = runtime_with(state).find("connection").is_some();
+
+		assert_eq!(shown, !connected, "{name} shows the state of the connection: {shown}");
 	}
 }
 

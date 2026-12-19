@@ -135,7 +135,8 @@ fn tools(state: &ShellState, theme: &Theme) -> El {
 		);
 }
 
-/// The settings button, which opens the settings window (D-0102), then the state of the connection.
+/// The settings button, which opens the settings window (D-0102), then the state of the connection while the
+/// application is not connected.
 fn footer(state: &ShellState, theme: &Theme) -> El {
 	let settings = IconButton::quiet(&REICON_SETTINGS, "Settings")
 		.on_press(|state: &mut ShellState, _: &mut Tx| state.open_settings())
@@ -147,7 +148,7 @@ fn footer(state: &ShellState, theme: &Theme) -> El {
 		.w_full()
 		.items_center()
 		.child(settings)
-		.child(connection_status(&state.connection, theme));
+		.children(connection_status(&state.connection, theme));
 }
 
 /// A short line in the middle of the list, where no row shows.

@@ -129,9 +129,8 @@ fn layout_settings_button_sits_at_the_bottom_left_of_the_sidebar() {
 	assert_eq!(settings.accessible_name.as_deref(), Some("Settings"));
 	assert!(!settings.disabled, "the settings button cannot be pressed");
 
-	let [left, top, width, height] = settings.rect;
+	let [left, top, _, height] = settings.rect;
 
 	assert!(left - sidebar[0] <= theme.spacing.small, "the button starts at {left}");
 	assert!(bottom(sidebar) - (top + height) <= theme.sizes.control_height, "the button ends at {}", top + height);
-	assert!(left + width <= rect(&runtime, "connection")[0], "the state of the connection does not follow it");
 }
