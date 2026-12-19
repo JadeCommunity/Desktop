@@ -818,5 +818,6 @@ const VIEW_SOURCES: &[(&str, &str)] = &[
 	("view/plan.rs", include_str!("../view/plan.rs")),
 	("view/composer.rs", include_str!("../view/composer.rs")),
 	("view/session_menu.rs", include_str!("../view/session_menu.rs")),
-	("view/settings.rs", include_str!("../view/settings.rs")),
+	("view/settings/mod.rs", include_str!("../view/settings/mod.rs")),
+	("view/settings/plugin.rs", include_str!("../view/settings/plugin.rs")),
 ];

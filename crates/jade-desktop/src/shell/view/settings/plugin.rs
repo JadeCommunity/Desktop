@@ -1,5 +1,5 @@
-//! The settings window (D-0102): a section for each agent with its state, its plugin and its settings, the standard
-//! ones first (D-0085).
+//! The form of a plugin: its agent's mark, name and state, its version, and its settings, the standard ones first
+//! (D-0085).
 
 use std::borrow::Cow;
 
@@ -12,15 +12,14 @@ use rune::El;
 use rune::Key;
 use rune::TextEdit;
 use rune::col;
-use rune::el;
 use rune::icon;
 use rune::row;
 use rune::text;
 
+use super::quiet;
 use crate::components::Button;
 use crate::components::Choice;
 use crate::components::ChoiceGroup;
-use crate::components::Modal;
 use crate::components::Switch;
 use crate::components::TextField;
 use crate::shell::Agent;
@@ -31,45 +30,14 @@ use crate::shell::ShellState;
 use crate::shell::setting_text;
 use crate::theme::Theme;
 
-/// What the window says under its title: a running session keeps the values it started with (D-0085).
-const APPLY_LATER: &str = "Changes apply to sessions that start after them.";
-
 /// The note of a setting that the configuration file sets, which the window shows read only.
 const SET_IN_FILE: &str = "Set in the configuration file";
 
 /// How many lines a field of arguments or variables shows while it is short.
 const LIST_LINES: usize = 2;
 
-/// Puts the settings window in `layer` while it is open.
-pub fn settings(state: &ShellState, theme: &Theme, layer: &mut Vec<El>) {
-	let Some(window) = &state.settings_window else {
-		return;
-	};
-
-	let mut body = Vec::with_capacity(state.agents.len() * 2);
-
-	for agent in &state.agents {
-		if !body.is_empty() {
-			body.push(el().w_full().h(theme.sizes.divider).fill(theme.colors.border_subtle));
-		}
-
-		body.push(section(state, window, agent, theme));
-	}
-
-	if body.is_empty() {
-		body.push(quiet(theme, "settings/no-agent", "No plugin declares an agent yet"));
-	}
-
-	Modal::new("settings", "Settings")
-		.description(APPLY_LATER)
-		.open(true)
-		.children(body)
-		.on_close(|state: &mut ShellState, _| state.close_settings())
-		.build(layer);
-}
-
 /// The agent's mark, name and state, its plugin, and the settings of its plugin.
-fn section(state: &ShellState, window: &SettingsWindow, agent: &Agent, theme: &Theme) -> El {
+pub(super) fn section(state: &ShellState, window: &SettingsWindow, agent: &Agent, theme: &Theme) -> El {
 	let plugin = state.plugin_settings(&agent.plugin);
 	let section = col()
 		.key(["settings/", agent.identifier.as_str()].concat())
@@ -320,13 +288,4 @@ fn labelled(
 		.children(setting.description.as_deref().map(line))
 		.child(control)
 		.children(under);
-}
-
-/// A short line where a section or the window has nothing to show.
-fn quiet(theme: &Theme, key: &str, words: &str) -> El {
-	return text(words)
-		.key(key)
-		.font(theme.typography.body)
-		.color(theme.colors.text_tertiary)
-		.wrap();
 }
