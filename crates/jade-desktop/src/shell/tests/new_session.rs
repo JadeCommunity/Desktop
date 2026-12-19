@@ -1,6 +1,8 @@
 //! Starting a session: the scenarios "New session" and "Start with a model" up to the open session, without a host.
 //! The intents that the view sends are read from the outbox.
 
+use std::fs;
+use std::path::Path;
 use std::path::PathBuf;
 
 use jade_protocol::AgentIdentifier;
@@ -14,6 +16,7 @@ use rune::Key;
 use rune::KeyEvent;
 use rune::Mods;
 use rune::Runtime;
+use tempfile::TempDir;
 use tokio::sync::mpsc;
 
 use super::bottom;
@@ -29,6 +32,8 @@ use crate::shell::ModelPick;
 use crate::shell::NewSession;
 use crate::shell::NewSessionPhase;
 use crate::shell::Outbox;
+use crate::shell::PreferenceFile;
+use crate::shell::Preferences;
 use crate::shell::Refusal;
 use crate::shell::Reply;
 use crate::shell::ShellState;
@@ -127,6 +132,36 @@ fn effort_name(runtime: &Runtime<ShellState>) -> String {
 		.model(&runtime.state.agents)
 		.and_then(|starting| return starting.effort)
 		.map_or_else(|| return "Default".to_owned(), |effort| return effort.name.clone());
+}
+
+/// A temporary folder, and the path of a preference file in it, which holds `model` as the model used last when there
+/// is one.
+fn preference_file(model: Option<&ModelPick>) -> (TempDir, PathBuf) {
+	let folder = tempfile::tempdir().expect("a temporary folder is created");
+	let path = folder.path().join("Personal.json");
+
+	if let Some(model) = model {
+		let preferences = Preferences { model: Some(model.clone()), ..Preferences::default() };
+
+		fs::write(&path, serde_json::to_vec(&preferences).expect("the preferences are written"))
+			.expect("the preference file is written");
+	}
+
+	return (folder, path);
+}
+
+/// The window of `state` on the preference file at `path`, which it reads as a launch does.
+fn launch(mut state: ShellState, path: &Path) -> (Runtime<ShellState>, mpsc::UnboundedReceiver<Intent>) {
+	let (file, preferences) = PreferenceFile::open(path.to_path_buf());
+
+	state.restore_preferences(file, preferences);
+
+	return window(state);
+}
+
+/// The model used last that the preference file at `path` holds.
+fn saved_model(path: &Path) -> Option<ModelPick> {
+	return PreferenceFile::open(path.to_path_buf()).1.model;
 }
 
 /// The row fixture, with Pi waiting for a sign-in.
@@ -487,4 +522,64 @@ fn session_add_a_folder_under_rune_inspect_says_why_no_panel_opens() {
 	runtime.frame(0.0);
 
 	assert_eq!(sent(&mut intents), [Intent::AddProject { folder: "/Users/person/Developer/rune".to_owned() }]);
+}
+
+#[test]
+fn new_session_starts_on_the_model_used_last_that_the_preference_file_keeps() {
+	let used = pick("pi", Some(PI_OPUS), Some("low"));
+	let (_folder, path) = preference_file(Some(&used));
+	let (mut runtime, _) = launch(fixtures::row(), &path);
+
+	press(&mut runtime, "new-session");
+
+	assert_eq!(starting(&runtime), Some(used));
+	assert!(tree(&runtime).contains("Claude Opus 5.5"));
+}
+
+#[test]
+fn new_session_starts_on_another_model_while_the_agent_used_last_cannot_start_a_session() {
+	let (_folder, path) = preference_file(Some(&pick("pi", Some(PI_OPUS), Some("low"))));
+	let (mut runtime, _) = launch(with_pi_not_signed_in(), &path);
+
+	press(&mut runtime, "new-session");
+
+	assert_eq!(starting(&runtime), Some(pick("claude-code", Some("default"), None)));
+}
+
+#[test]
+fn new_session_keeps_the_model_of_the_session_it_started_as_the_model_used_last() {
+	let (_folder, path) = preference_file(None);
+	let (mut runtime, _) = launch(fixtures::row(), &path);
+
+	press(&mut runtime, "new-session");
+	pick_model(&mut runtime, "pi", PI_OPUS);
+	pick_effort(&mut runtime, 3);
+	type_in(&mut runtime, "Reply with ok");
+	press(&mut runtime, "composer/send");
+
+	assert_eq!(saved_model(&path), None, "the model was kept before the session started");
+
+	let created = Session { title: None, agent: fixtures::pi().identifier, ..fixtures::session("created", "") };
+
+	runtime.update(move |state, _| state.receive(Reply::Created(Ok(created))));
+	runtime.frame(0.0);
+
+	assert_eq!(saved_model(&path), Some(pick("pi", Some(PI_OPUS), Some("low"))));
+}
+
+#[test]
+fn new_session_starts_on_the_model_that_the_person_picked_last_in_an_open_session() {
+	let (_folder, path) = preference_file(None);
+	let (mut runtime, _) = launch(fixtures::pi_configuration(), &path);
+
+	press(&mut runtime, "option/model-trigger");
+	runtime.click_by_role("option", "Claude Opus 5.5");
+	runtime.frame(0.0);
+
+	assert_eq!(saved_model(&path), Some(pick("pi", Some(PI_OPUS), Some("low"))));
+
+	runtime.update(|state, _| state.start_new_session());
+	runtime.frame(0.0);
+
+	assert_eq!(starting(&runtime), Some(pick("pi", Some(PI_OPUS), Some("low"))));
 }

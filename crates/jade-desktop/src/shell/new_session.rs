@@ -16,6 +16,7 @@ use super::Delivery;
 use super::Intent;
 use super::MainView;
 use super::ModelPick;
+use super::NewSession;
 use super::NewSessionList;
 use super::NewSessionPhase;
 use super::Refusal;
@@ -26,11 +27,15 @@ use super::StartingModel;
 const ADD_FOLDER_TITLE: &str = "Add a folder as a project";
 
 impl ShellState {
-	/// Shows the view that starts a session, unless it shows already.
+	/// Shows the view that starts a session, on the model used last, unless it shows already.
 	pub fn start_new_session(&mut self) {
-		if !matches!(self.main, MainView::NewSession(_)) {
-			self.main = MainView::NewSession(Box::default());
+		if matches!(self.main, MainView::NewSession(_)) {
+			return;
 		}
+
+		let new = NewSession { pick: self.model_used_last.clone(), ..NewSession::default() };
+
+		self.main = MainView::NewSession(Box::new(new));
 	}
 
 	pub fn choose_project(&mut self, project: ProjectIdentifier) {
@@ -139,8 +144,8 @@ impl ShellState {
 		self.outbox.send(intent);
 	}
 
-	/// The host started the session: it shows in the sidebar at once and opens, and its composer takes the prompt to
-	/// the agent.
+	/// The host started the session: it shows in the sidebar at once and opens, its composer takes the prompt to the
+	/// agent, and its model becomes the model used last.
 	pub(super) fn created(&mut self, session: Session) {
 		let MainView::NewSession(new) = &mut self.main else {
 			return;
@@ -153,6 +158,10 @@ impl ShellState {
 		let prompt = mem::take(prompt);
 		let composer = mem::take(&mut new.composer);
 		let identifier = session.identifier.clone();
+
+		if let Some(pick) = new.pick.take() {
+			self.model_used_last = Some(pick);
+		}
 
 		if !self.sessions.iter().any(|held| return held.identifier == identifier) {
 			self.sessions.push(session);

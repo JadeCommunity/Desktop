@@ -1,5 +1,6 @@
-//! What the window keeps between launches, apart from what the host keeps: the sidebar's width and whether it shows.
-//! The file sits in the operating system's folder for application settings, one per profile (D-0046).
+//! What the window keeps between launches, apart from what the host keeps: the sidebar's width and whether it shows,
+//! and the model used last, which a new session starts on (D-0101). The file sits in the operating system's folder for
+//! application settings, one per profile (D-0046).
 
 use std::env;
 use std::ffi::OsString;
@@ -13,37 +14,44 @@ use jade_protocol::location::xdg_directory;
 use serde::Deserialize;
 use serde::Serialize;
 
+use super::ModelPick;
+use super::ShellState;
 use crate::components::PaneState;
 use crate::theme::Theme;
 
 /// The client preferences of one profile.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Preferences {
 	/// The width of the sidebar in points. It stays while the sidebar hides.
 	pub sidebar_width: f32,
 
 	pub sidebar_open: bool,
+
+	/// The model that the person used last: the one of the latest session that this window started, or that the person
+	/// changed in an open session. A new session starts on it while its agent can start one.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub model: Option<ModelPick>,
 }
 
 impl Default for Preferences {
-	/// The sidebar of a first launch: open, at the width of D-0091.
+	/// The sidebar of a first launch: open, at the width of D-0091, and no model used yet.
 	fn default() -> Self {
-		return Self { sidebar_width: Theme::dark().sizes.sidebar_width, sidebar_open: true };
+		return Self { sidebar_width: Theme::dark().sizes.sidebar_width, sidebar_open: true, model: None };
 	}
 }
 
 impl Preferences {
-	/// What `sidebar` shows now.
+	/// What `sidebar` shows now, and `model`.
 	#[must_use]
-	pub fn of(sidebar: &PaneState) -> Self {
-		return Self { sidebar_width: sidebar.width(), sidebar_open: sidebar.is_open() };
+	pub fn of(sidebar: &PaneState, model: Option<&ModelPick>) -> Self {
+		return Self { sidebar_width: sidebar.width(), sidebar_open: sidebar.is_open(), model: model.cloned() };
 	}
 
 	/// The sidebar that these preferences describe, with its width brought within the limits that a drag of its edge
 	/// has. A double press on the edge returns it to the width of D-0091.
 	#[must_use]
-	pub fn sidebar(self) -> PaneState {
+	pub fn sidebar(&self) -> PaneState {
 		let sizes = Theme::dark().sizes;
 		let sidebar = PaneState::new(sizes.sidebar_width)
 			.range(sizes.sidebar_minimum_width, sizes.sidebar_maximum_width)
@@ -54,6 +62,14 @@ impl Preferences {
 		}
 
 		return sidebar.collapsed();
+	}
+
+	/// Whether these preferences are what `sidebar` shows and `model`. It compares without copying the model, as the
+	/// window asks on every frame.
+	fn describe(&self, sidebar: &PaneState, model: Option<&ModelPick>) -> bool {
+		return self.sidebar_width.to_bits() == sidebar.width().to_bits()
+			&& self.sidebar_open == sidebar.is_open()
+			&& self.model.as_ref() == model;
 	}
 }
 
@@ -86,24 +102,24 @@ impl PreferenceFile {
 			}
 		};
 
-		return (Self { path: Some(path), saved: preferences }, preferences);
+		return (Self { path: Some(path), saved: preferences.clone() }, preferences);
 	}
 
-	/// Writes `current` when it differs from what the file holds. The contents go to a temporary file first, which then
-	/// takes the place of the file, so that a crash leaves the old file or the new one and never a part of either. A
-	/// write that fails is reported on standard error, and the next change tries again.
-	pub fn keep(&mut self, current: Preferences) {
-		if current == self.saved {
+	/// Writes what `sidebar` shows and `model` when they differ from what the file holds. The contents go to a temporary
+	/// file first, which then takes the place of the file, so that a crash leaves the old file or the new one and never a
+	/// part of either. A write that fails is reported on standard error, and the next change tries again.
+	pub fn keep(&mut self, sidebar: &PaneState, model: Option<&ModelPick>) {
+		if self.saved.describe(sidebar, model) {
 			return;
 		}
 
-		self.saved = current;
+		self.saved = Preferences::of(sidebar, model);
 
 		let Some(path) = &self.path else {
 			return;
 		};
 
-		if let Err(error) = write(path, current) {
+		if let Err(error) = write(path, &self.saved) {
 			report(path, "cannot be written", &error);
 		}
 	}
@@ -144,12 +160,12 @@ fn settings_folder(home: Option<OsString>, configuration: Option<OsString>) -> O
 	return xdg_directory(configuration, home, ".config").map(|jade| return jade.join("desktop"));
 }
 
-fn write(path: &Path, preferences: Preferences) -> io::Result<()> {
+fn write(path: &Path, preferences: &Preferences) -> io::Result<()> {
 	if let Some(folder) = path.parent() {
 		fs::create_dir_all(folder)?;
 	}
 
-	let contents = serde_json::to_vec_pretty(&preferences).map_err(io::Error::other)?;
+	let contents = serde_json::to_vec_pretty(preferences).map_err(io::Error::other)?;
 	let temporary = path.with_extension("json.partial");
 
 	fs::write(&temporary, contents)?;
@@ -160,4 +176,13 @@ fn write(path: &Path, preferences: Preferences) -> io::Result<()> {
 fn report(path: &Path, problem: &str, error: &dyn std::error::Error) {
 	// Nothing is left to report a failed write to standard error to.
 	let _ = writeln!(io::stderr().lock(), "jade-desktop: {} {problem}: {error}", path.display());
+}
+
+impl ShellState {
+	/// Takes the preferences that `file` held at launch: the sidebar, and the model that a new session starts on.
+	pub fn restore_preferences(&mut self, file: PreferenceFile, preferences: Preferences) {
+		self.sidebar = preferences.sidebar();
+		self.model_used_last = preferences.model;
+		self.preferences = file;
+	}
 }

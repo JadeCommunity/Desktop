@@ -62,8 +62,11 @@ fn drag_edge(runtime: &mut Runtime<ShellState>, distance: f32) {
 /// A window that reads its preferences from the file at `path`, as a launch does.
 fn launch(path: &Path) -> Runtime<ShellState> {
 	let (file, preferences) = PreferenceFile::open(path.to_path_buf());
+	let mut state = fixtures::row();
 
-	return runtime_with(ShellState { sidebar: preferences.sidebar(), preferences: file, ..fixtures::row() });
+	state.restore_preferences(file, preferences);
+
+	return runtime_with(state);
 }
 
 /// A temporary folder, and the path of a preference file in it.
@@ -194,7 +197,7 @@ fn sidebar_drag_writes_the_width_once_when_it_ends() {
 	runtime.pointer_up(pointer, vertical);
 	rest(&mut runtime);
 
-	assert_eq!(saved(&path), Preferences { sidebar_width: 316.0, sidebar_open: true });
+	assert_eq!(saved(&path), Preferences { sidebar_width: 316.0, sidebar_open: true, model: None });
 }
 
 #[test]

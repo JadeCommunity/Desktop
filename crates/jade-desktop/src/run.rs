@@ -41,8 +41,7 @@ pub fn run() -> ExitCode {
 	if let Some(path) = preference_path(&state.profile) {
 		let (file, preferences) = PreferenceFile::open(path);
 
-		state.sidebar = preferences.sidebar();
-		state.preferences = file;
+		state.restore_preferences(file, preferences);
 	}
 
 	let application = application().with_state(state);
