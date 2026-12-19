@@ -59,7 +59,7 @@ The Jade desktop application, written in Rust. It is one of the repositories of 
 - Run project tools through devenv: `devenv shell -- <command>`, or `devenv tasks run <task>` for reusable commands.
 - Reusable commands are devenv tasks (decision D-0008 in the Jade planning database). Do not add another task runner or package manager.
 - Generated files (`.editorconfig`, `.rustfmt.toml`, `.pi/mcp.json`, `.pi/extensions/`, `.agents/skills/`) come from the profile that `devenv.yaml` imports from the Nix repository (`github:JadeCommunity/Nix`). Change the profile there, not the generated files. They are ignored by git.
-- Skills are installed by devenv tasks with `bunx skills add`. Their versions are pinned in `skills-lock.json`, which is committed. Besides humanizer and rust-best-practices, Desktop installs the unslop design skill (`.agents/skills/unslop`). Load it before designing or changing a view.
+- Skills are installed by devenv tasks with `bunx skills add`, outside CI only (T-0090). Their versions are pinned in `skills-lock.json`, which is committed. Besides humanizer and rust-best-practices, Desktop installs the unslop design skill (`.agents/skills/unslop`). Load it before designing or changing a view.
 - The `rune` command comes from the `desktop:rune-cli` task, which builds it from the Rune revision of `Cargo.toml` into `.devenv/state/rune-cli`. A shell does not build it, because that takes about 45 seconds. Run `devenv tasks run desktop:rune-cli` once in a checkout, and again after each bump of the pin. The `rune` command and the MCP server below need it, and the MCP server fails to start until it has run. `rune --version` names that revision. `devenv.nix` adds a `rune` MCP server to `.pi/mcp.json` next to the generated ones.
 
 ## Tasks
