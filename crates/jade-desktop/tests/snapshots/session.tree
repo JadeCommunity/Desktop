@@ -25,7 +25,7 @@ kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-heade
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/search/#0/trailing/#0/key0/#0 text [183.87 76.5 20.13 11.0] "⌘K"
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/new-session button [224.0 68.0 28.0 28.0] "New session"
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-header/sidebar-tools/new-session/icon icon [230.0 74.0 16.0 16.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll group [0.0 96.0 260.0 616.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll group [0.0 96.0 260.0 620.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list list [0.0 96.0 260.0 124.0] "Sessions"
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive group [8.0 96.0 244.0 116.0] "Active"
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/group-header button [8.0 116.0 244.0 24.0] "Active"
@@ -43,13 +43,10 @@ kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scrol
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fhost-icon icon [16.0 189.0 14.0 14.0]
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#1 text [38.0 188.0 184.0 16.0] "Local"
 kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-scroll/sidebar-list/#!group%2Factive/#!session%2Fsession-1/#!session%2Fsession-1%2Fthird-line/#!session%2Fsession-1%2Fagent icon [230.0 189.0 14.0 14.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer group [0.0 712.0 260.0 48.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom group [8.0 720.0 244.0 32.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/settings button [8.0 722.0 28.0 28.0] "Settings"
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/settings/icon icon [14.0 728.0 16.0 16.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/connection status [36.0 720.0 216.0 32.0] "Connected"
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/connection/#0 group [44.0 732.0 8.0 8.0]
-kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/connection/#1 text [60.0 728.0 62.15 16.0] "Connected"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer group [0.0 716.0 260.0 44.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom group [8.0 724.0 244.0 28.0]
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/settings button [8.0 724.0 28.0 28.0] "Settings"
+kit-root/shell/split/sidebar-region/pane-content/pane-body/sidebar/sidebar-footer/sidebar-bottom/settings/icon icon [14.0 730.0 16.0 16.0]
 kit-root/shell/split/sidebar-region/pane-open-main group [0.0 0.0 0.0 0.0]
 kit-root/shell/split/sidebar-region/pane-open group [0.0 0.0 0.0 0.0]
 kit-root/shell/split/sidebar-region/sidebar-grip separator [254.0 0.0 6.0 760.0] "Resize sidebar"
