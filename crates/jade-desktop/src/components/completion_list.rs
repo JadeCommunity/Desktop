@@ -4,8 +4,7 @@ use rune::text;
 use rune_kit::PopupItem;
 use rune_kit::PopupList;
 
-use crate::theme::Dark;
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// Gives the list its handlers.
 type Bind<S> = Box<dyn FnOnce(PopupList<S>) -> PopupList<S>>;
@@ -97,8 +96,8 @@ where
 	}
 
 	/// Puts the list in `layer` while it is open.
-	pub fn build(self, layer: &mut Vec<El>) {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme, layer: &mut Vec<El>) {
+		let kit = theme.kit();
 		let items = self.completions.into_iter().map(|completion| {
 			let item = PopupItem::new(completion.identifier, completion.label).description(completion.description);
 

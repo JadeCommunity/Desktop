@@ -3,8 +3,7 @@ use rune::Tx;
 use rune_kit::RadioGroup;
 use rune_kit::RadioItem;
 
-use crate::theme::Dark;
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// Gives a choice its handler.
 type Bind = Box<dyn FnOnce(RadioItem) -> RadioItem>;
@@ -78,8 +77,8 @@ impl ChoiceGroup {
 	}
 
 	#[must_use]
-	pub fn build(self) -> El {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme) -> El {
+		let kit = theme.kit();
 		let mut group = RadioGroup::new().key(self.key).label(self.label).gap(theme.spacing.small);
 
 		if self.label_hidden {

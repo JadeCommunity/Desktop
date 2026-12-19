@@ -1,10 +1,10 @@
 use rune::Color;
 use rune_kit::Kit;
 
+use super::BuiltInTheme;
 use super::ColorTokens;
 use super::MINIMUM_TEXT_CONTRAST;
 use super::StatusColors;
-use super::Theme;
 use super::contrast_ratio;
 use super::typography::MONOSPACE_FONT;
 
@@ -47,7 +47,7 @@ fn statuses(colors: &ColorTokens) -> [(&'static str, &StatusColors); 3] {
 
 #[test]
 fn theme_text_reaches_the_minimum_contrast_on_every_background() {
-	let colors = Theme::dark().colors;
+	let colors = BuiltInTheme::JadeDark.theme().colors;
 
 	for (background_name, background) in backgrounds(&colors) {
 		for (text_name, text) in [
@@ -71,7 +71,7 @@ fn theme_text_reaches_the_minimum_contrast_on_every_background() {
 
 #[test]
 fn theme_text_on_the_accent_and_on_each_state_reaches_the_minimum_contrast() {
-	let colors = Theme::dark().colors;
+	let colors = BuiltInTheme::JadeDark.theme().colors;
 
 	let ratio = contrast_ratio(colors.text_on_accent, colors.accent);
 	assert!(ratio >= MINIMUM_TEXT_CONTRAST, "text_on_accent on accent reaches {ratio:.2}:1");
@@ -84,7 +84,7 @@ fn theme_text_on_the_accent_and_on_each_state_reaches_the_minimum_contrast() {
 
 #[test]
 fn theme_text_levels_step_down_from_primary_to_tertiary() {
-	let colors = Theme::dark().colors;
+	let colors = BuiltInTheme::JadeDark.theme().colors;
 	let window = colors.background_window;
 
 	assert!(contrast_ratio(colors.text_primary, window) > contrast_ratio(colors.text_secondary, window));
@@ -93,7 +93,7 @@ fn theme_text_levels_step_down_from_primary_to_tertiary() {
 
 #[test]
 fn theme_backgrounds_and_borders_are_distinct() {
-	let colors = Theme::dark().colors;
+	let colors = BuiltInTheme::JadeDark.theme().colors;
 	let named = all_colors(&colors);
 
 	for (name, color) in &named[..7] {
@@ -112,14 +112,14 @@ fn theme_backgrounds_and_borders_are_distinct() {
 
 #[test]
 fn theme_colors_are_opaque() {
-	for (name, color) in all_colors(&Theme::dark().colors) {
+	for (name, color) in all_colors(&BuiltInTheme::JadeDark.theme().colors) {
 		assert!((color.a - 1.0).abs() < f32::EPSILON, "{name} is translucent");
 	}
 }
 
 #[test]
 fn theme_scales_grow_with_the_step() {
-	let theme = Theme::dark();
+	let theme = BuiltInTheme::JadeDark.theme();
 	let radii = theme.radii;
 	let spacing = theme.spacing;
 	let radius_steps = [radii.extra_small, radii.small, radii.medium, radii.large, radii.extra_large];
@@ -139,7 +139,7 @@ fn theme_scales_grow_with_the_step() {
 
 #[test]
 fn theme_type_is_compact_with_body_at_13_and_meta_at_12() {
-	let typography = Theme::dark().typography;
+	let typography = BuiltInTheme::JadeDark.theme().typography;
 
 	assert!((typography.body.size - 13.0).abs() < f32::EPSILON);
 	assert!((typography.caption.size - 12.0).abs() < f32::EPSILON);
@@ -150,7 +150,7 @@ fn theme_type_is_compact_with_body_at_13_and_meta_at_12() {
 
 #[test]
 fn theme_type_uses_the_weights_400_and_500_only() {
-	let typography = Theme::dark().typography;
+	let typography = BuiltInTheme::JadeDark.theme().typography;
 
 	for (name, style) in [
 		("caption", typography.caption),
@@ -180,7 +180,7 @@ fn on_grid(points: f32) -> bool {
 
 #[test]
 fn theme_spacing_and_the_sidebar_sit_on_the_4_point_grid() {
-	let theme = Theme::dark();
+	let theme = BuiltInTheme::JadeDark.theme();
 	let spacing = theme.spacing;
 	let sizes = theme.sizes;
 
@@ -212,7 +212,7 @@ fn theme_spacing_and_the_sidebar_sit_on_the_4_point_grid() {
 
 #[test]
 fn theme_row_marks_sit_a_whole_point_inside_a_line_of_meta_text() {
-	let theme = Theme::dark();
+	let theme = BuiltInTheme::JadeDark.theme();
 	let room = theme.typography.caption.line_px() - theme.sizes.row_mark;
 
 	assert!(room > 0.0 && (room / 2.0).fract() == 0.0, "a row mark leaves {room} points of its line");
@@ -220,7 +220,7 @@ fn theme_row_marks_sit_a_whole_point_inside_a_line_of_meta_text() {
 
 #[test]
 fn theme_session_row_holds_its_three_lines_and_their_padding() {
-	let theme = Theme::dark();
+	let theme = BuiltInTheme::JadeDark.theme();
 	let typography = theme.typography;
 	let lines = typography.caption.line_px() + typography.body.line_px() + typography.caption.line_px();
 
@@ -229,7 +229,7 @@ fn theme_session_row_holds_its_three_lines_and_their_padding() {
 
 #[test]
 fn theme_project_marks_keep_their_colour_and_carry_the_letter() {
-	let colors = Theme::dark().colors;
+	let colors = BuiltInTheme::JadeDark.theme().colors;
 
 	assert_eq!(colors.project_mark("monodrive"), colors.project_mark("monodrive"));
 
@@ -242,7 +242,7 @@ fn theme_project_marks_keep_their_colour_and_carry_the_letter() {
 
 #[test]
 fn theme_project_marks_spread_names_over_several_colours() {
-	let colors = Theme::dark().colors;
+	let colors = BuiltInTheme::JadeDark.theme().colors;
 	let mut used = Vec::new();
 
 	for name in ["monodrive", "ade", "jade", "rune", "website", "nix", "relate", "paseo"] {
@@ -258,7 +258,7 @@ fn theme_project_marks_spread_names_over_several_colours() {
 
 #[test]
 fn theme_information_callouts_take_the_secondary_text_and_not_the_accent() {
-	let theme = Theme::dark();
+	let theme = BuiltInTheme::JadeDark.theme();
 	let kit = theme.kit();
 
 	assert_eq!(kit.c.info.fg, theme.colors.text_secondary);
@@ -270,12 +270,12 @@ fn theme_information_callouts_take_the_secondary_text_and_not_the_accent() {
 fn theme_monospace_family_names_the_bundled_font() {
 	let families = rune::text::add_static_font(MONOSPACE_FONT);
 
-	assert_eq!(families, [Theme::dark().typography.monospace_family]);
+	assert_eq!(families, [BuiltInTheme::JadeDark.theme().typography.monospace_family]);
 }
 
 #[test]
 fn theme_surfaces_are_neutral() {
-	let colors = Theme::dark().colors;
+	let colors = BuiltInTheme::JadeDark.theme().colors;
 
 	for (name, background) in backgrounds(&colors) {
 		let [_, green_red, blue_yellow, _] = background.to_oklab();
@@ -287,7 +287,7 @@ fn theme_surfaces_are_neutral() {
 
 #[test]
 fn theme_kit_reads_the_tokens_by_role() {
-	let theme = Theme::dark();
+	let theme = BuiltInTheme::JadeDark.theme();
 	let colors = theme.colors;
 	let kit = theme.kit();
 
@@ -313,8 +313,8 @@ fn theme_kit_reads_the_tokens_by_role() {
 
 #[test]
 fn theme_kit_text_reaches_the_minimum_contrast_on_the_kit_backgrounds() {
-	let kit: Kit = Theme::dark().kit();
-	let palette = kit.c;
+	let kit: &Kit = BuiltInTheme::JadeDark.theme().kit();
+	let palette = &kit.c;
 
 	for (background_name, background) in [
 		("bg_base", palette.bg_base),

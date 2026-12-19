@@ -9,11 +9,13 @@ use rune_kit::Dialog;
 
 use super::IconButton;
 use crate::icons::generated::REICON_X;
-use crate::theme::Dark;
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// Gives the window its handler for closing.
 type Close = Box<dyn FnOnce(Dialog) -> Dialog>;
+
+/// Builds the close button in the theme of the window.
+type CloseButton = Box<dyn FnOnce(&Theme) -> El>;
 
 /// A window over the shell in two columns, such as the settings (D-0107).
 ///
@@ -28,7 +30,7 @@ pub struct Modal {
 	entries: Vec<El>,
 	header: Vec<El>,
 	body: Vec<El>,
-	close: Option<(El, Close)>,
+	close: Option<(CloseButton, Close)>,
 }
 
 impl Modal {
@@ -84,10 +86,10 @@ impl Modal {
 		S: 'static,
 		Dismiss: Fn(&mut S, &mut Tx) + Clone + 'static,
 	{
-		let button = IconButton::quiet(&REICON_X, "Close")
-			.on_press(close.clone())
-			.build()
-			.key("close");
+		let press = close.clone();
+		let button: CloseButton = Box::new(move |theme| {
+			return IconButton::quiet(&REICON_X, "Close").on_press(press).build(theme).key("close");
+		});
 
 		self.close = Some((button, Box::new(move |dialog: Dialog| return dialog.on_close_tx(close))));
 
@@ -95,12 +97,13 @@ impl Modal {
 	}
 
 	/// Puts the window in `layer` while it is open.
-	pub fn build(self, layer: &mut Vec<El>) {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme, layer: &mut Vec<El>) {
+		let kit = theme.kit();
 		let colors = &theme.colors;
 		let sizes = &theme.sizes;
 		let spacing = &theme.spacing;
 		let (close_button, close) = self.close.unzip();
+		let close_button = close_button.map(|button| return button(theme));
 
 		// The title sits in a row as tall as the title row of the page beside it, so the two read as one line.
 		let title = row()

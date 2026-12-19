@@ -2,9 +2,8 @@ use rune::Env;
 use rune::Runtime;
 
 use super::application;
-use super::context::dark;
+use super::context::story_theme;
 use crate::icons::generated;
-use crate::theme::Theme;
 
 const SIZE: (f32, f32) = (1120.0, 800.0);
 
@@ -294,10 +293,9 @@ fn playground_theme_story_state_changes_when_the_switch_is_pressed() {
 
 #[test]
 fn playground_theme_kit_is_built_from_the_dark_theme() {
-	let theme = Theme::dark();
+	let theme = story_theme();
 
-	assert_eq!(dark().kit.c.page, theme.colors.background_window);
-	assert_eq!(dark().theme.colors, theme.colors);
+	assert_eq!(theme.kit().c.page, theme.colors.background_window);
 }
 
 #[test]

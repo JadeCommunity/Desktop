@@ -76,7 +76,7 @@ fn empty_state(state: &ShellState, theme: &Theme) -> El {
 	if state.projects.is_empty() {
 		let add_folder = Button::primary("Add a folder")
 			.on_press(|state: &mut ShellState, transaction| state.add_folder(transaction))
-			.build()
+			.build(theme)
 			.key("add-folder");
 
 		return message(
@@ -90,7 +90,7 @@ fn empty_state(state: &ShellState, theme: &Theme) -> El {
 
 	let start = Button::primary("New session")
 		.on_press(|state: &mut ShellState, _| state.start_new_session())
-		.build()
+		.build(theme)
 		.key("main/new-session");
 
 	return message(

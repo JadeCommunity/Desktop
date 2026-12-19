@@ -8,7 +8,7 @@ use rune::Tx;
 use super::ShellState;
 use crate::components::SplitView;
 use crate::components::with_overlays;
-use crate::theme::dark;
+use crate::theme::BuiltInTheme;
 
 mod asks;
 mod composer;
@@ -27,13 +27,13 @@ mod transcript;
 /// The window: the sidebar and the main panel, and over them the overlays that the views open.
 #[must_use]
 pub fn view(state: &ShellState, context: &mut Cx<ShellState>) -> El {
-	let theme = &dark().theme;
+	let theme = BuiltInTheme::JadeDark.theme();
 	let traffic_lights = context.titlebar_inset();
 	let mut layer = Vec::new();
 	let (main, mut top_row) = main_area::main_area(state, theme, &mut layer);
 
 	if !state.sidebar.is_open() {
-		top_row.leading.insert(0, sidebar::sidebar_toggle(state));
+		top_row.leading.insert(0, sidebar::sidebar_toggle(state, theme));
 	}
 
 	settings::settings(state, theme, &mut layer);
@@ -46,7 +46,7 @@ pub fn view(state: &ShellState, context: &mut Cx<ShellState>) -> El {
 		)
 		.top_row(top_row)
 		.titlebar_inset(traffic_lights)
-		.build();
+		.build(theme);
 
 	return with_overlays(shell, layer).on_window_focus(|state: &mut ShellState, focused, _: &mut Tx| {
 		if !focused {

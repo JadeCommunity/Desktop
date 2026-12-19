@@ -90,7 +90,9 @@ pub struct Sizes {
 }
 
 impl Sizes {
-	pub(super) const fn standard() -> Self {
+	/// The sizes that every theme shares.
+	#[must_use]
+	pub const fn standard() -> Self {
 		return Self {
 			sidebar_width: 260.0,
 			sidebar_minimum_width: 220.0,

@@ -1,15 +1,18 @@
-//! The theme and the `rune-kit` tokens that every story reads, built once.
+//! The theme that every story draws in, and the frame around a story.
 
 use rune::El;
 use rune::col;
 
-pub use crate::theme::Dark;
-pub use crate::theme::dark;
+use crate::theme::BuiltInTheme;
+use crate::theme::Theme;
+
+/// The theme of the stories.
+pub fn story_theme() -> &'static Theme {
+	return BuiltInTheme::JadeDark.theme();
+}
 
 /// The window background and padding around a story.
-pub fn frame(body: El) -> El {
-	let theme = &dark().theme;
-
+pub fn frame(theme: &Theme, body: El) -> El {
 	return col()
 		.w_full()
 		.h_full()

@@ -10,8 +10,8 @@ use rune::el;
 use rune::row;
 use rune::text;
 
-use super::context::dark;
 use super::context::frame;
+use super::context::story_theme;
 use crate::theme::StatusColors;
 use crate::theme::Theme;
 use crate::theme::contrast_ratio;
@@ -28,7 +28,16 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 }
 
 fn story(name: &'static str, view: fn(&Theme) -> El) -> Story<()> {
-	return Story::new(name, || (), move |(), _| frame(view(&dark().theme))).stage(Stage::Scroll);
+	return Story::new(
+		name,
+		|| (),
+		move |(), _| {
+			let theme = story_theme();
+
+			return frame(theme, view(theme));
+		},
+	)
+	.stage(Stage::Scroll);
 }
 
 fn wrapping_row(theme: &Theme) -> El {

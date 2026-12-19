@@ -18,7 +18,8 @@ use super::application;
 use super::fixtures;
 use super::session_title;
 use super::window_chrome;
-use crate::theme::Theme;
+use crate::theme::BuiltInTheme;
+use crate::theme::Sizes;
 
 mod accessibility;
 mod composer;
@@ -336,7 +337,7 @@ fn shell_row_counts_only_the_lines_it_added_when_it_removed_none() {
 fn shell_long_list_rows_share_one_height_and_line_up_in_columns() {
 	let state = fixtures::long_list();
 	let runtime = runtime_with(fixtures::long_list());
-	let height = Theme::dark().sizes.session_row_height;
+	let height = Sizes::standard().session_row_height;
 	let mut marks = Vec::new();
 	let mut ends = Vec::new();
 
@@ -367,7 +368,7 @@ fn shell_long_list_rows_share_one_height_and_line_up_in_columns() {
 #[test]
 fn shell_group_header_has_24_points_above_and_8_below() {
 	let runtime = runtime_with(fixtures::groups_by_state());
-	let theme = Theme::dark();
+	let theme = BuiltInTheme::JadeDark.theme();
 	let headers: Vec<[f32; 4]> = runtime
 		.elements()
 		.into_iter()
@@ -637,7 +638,7 @@ fn shell_age_reads_in_the_largest_whole_unit() {
 #[test]
 fn shell_project_mark_shows_the_first_letter_in_the_colour_of_the_name() {
 	let runtime = runtime_with(fixtures::long_list());
-	let colors = Theme::dark().colors;
+	let colors = BuiltInTheme::JadeDark.theme().colors;
 
 	assert!(element(&runtime, "session/long-1/project-mark").is_some());
 	assert_eq!(colors.project_mark("monodrive"), colors.project_mark("monodrive"));

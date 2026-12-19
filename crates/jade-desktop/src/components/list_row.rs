@@ -9,9 +9,7 @@ use rune::text;
 use rune_kit::ControlSize;
 
 use crate::icons::generated::REICON_CHEVRON_RIGHT;
-use crate::theme::Dark;
 use crate::theme::Theme;
-use crate::theme::dark;
 
 /// Gives the row its press handler.
 type Bind = Box<dyn FnOnce(rune_kit::ListRow) -> rune_kit::ListRow>;
@@ -112,8 +110,8 @@ impl ListRow {
 	}
 
 	#[must_use]
-	pub fn build(self) -> El {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme) -> El {
+		let kit = theme.kit();
 		let colors = &theme.colors;
 		let typography = &theme.typography;
 

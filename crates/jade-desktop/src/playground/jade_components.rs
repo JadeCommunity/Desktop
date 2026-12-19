@@ -10,8 +10,8 @@ use rune::el;
 use rune::row;
 use rune::text;
 
-use super::context::dark;
 use super::context::frame;
+use super::context::story_theme;
 use crate::components::Button;
 use crate::components::Choice;
 use crate::components::ChoiceGroup;
@@ -96,7 +96,7 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 /// Entries of a column of pages, the first one current, and rows of plugins with their marks, states and versions.
 fn list_row() -> Story<ListRows> {
 	return Story::new("Components/List row", ListRows::default, |state, _| {
-		let theme = &dark().theme;
+		let theme = story_theme();
 		let colors = &theme.colors;
 		let spacing = &theme.spacing;
 
@@ -104,7 +104,7 @@ fn list_row() -> Story<ListRows> {
 			return ListRow::new(format!("story/entry/{index}"), title)
 				.current(state.entry == index)
 				.on_press(move |state: &mut ListRows, _: &mut Tx| state.entry = index)
-				.build();
+				.build(theme);
 		});
 
 		let entries = col()
@@ -127,7 +127,7 @@ fn list_row() -> Story<ListRows> {
 					.note("Built in · 0.1.0")
 					.opens_a_page()
 					.on_press(opened(0))
-					.build(),
+					.build(theme),
 			)
 			.child(el().w_full().h(theme.sizes.divider).fill(colors.border_subtle))
 			.child(
@@ -138,10 +138,11 @@ fn list_row() -> Story<ListRows> {
 					.note("Built in · 0.1.0")
 					.opens_a_page()
 					.on_press(opened(1))
-					.build(),
+					.build(theme),
 			);
 
 		return frame(
+			theme,
 			row()
 				.gap(spacing.huge)
 				.items_start()
@@ -152,64 +153,65 @@ fn list_row() -> Story<ListRows> {
 }
 
 /// The fields of a form: one line, several lines, one read only, one with an error, and a switch.
-fn form_fields(state: &Form) -> [El; 5] {
+fn form_fields(theme: &Theme, state: &Form) -> [El; 5] {
 	return [
 		TextField::line(&state.program, "Program")
 			.description(Some("The program that Jade starts for the agent"))
-			.action(Some(Button::quiet("Reset").build().key("story/reset")))
+			.action(Some(Button::quiet("Reset").build(theme).key("story/reset")))
 			.on_edit(|state: &mut Form| &mut state.program)
-			.build()
+			.build(theme)
 			.key("story/program"),
 		TextField::lines(&state.arguments, "Arguments", 2)
 			.description(Some("One argument per line"))
 			.on_edit(|state: &mut Form| &mut state.arguments)
-			.build()
+			.build(theme)
 			.key("story/arguments"),
 		TextField::line(&state.file, "Read only")
 			.note(Some("Set in the configuration file"))
 			.read_only(true)
 			.on_edit(|state: &mut Form| &mut state.file)
-			.build()
+			.build(theme)
 			.key("story/read-only"),
 		TextField::line(&state.timeout, "Timeout")
 			.error(Some("Enter a whole number"))
 			.on_edit(|state: &mut Form| &mut state.timeout)
-			.build()
+			.build(theme)
 			.key("story/invalid"),
 		Switch::new("Verbose", state.verbose)
 			.description(Some("Log every request to the agent"))
 			.on_toggle(|state: &mut Form| state.verbose = !state.verbose)
-			.build()
+			.build(theme)
 			.key("story/switch"),
 	];
 }
 
 fn form() -> Story<Form> {
 	return Story::new("Components/Form", Form::default, |state, _| {
-		let theme = &dark().theme;
+		let theme = story_theme();
 
 		return frame(
+			theme,
 			col()
 				.w(theme.sizes.modal_width)
 				.gap(theme.spacing.extra_large)
-				.children(form_fields(state)),
+				.children(form_fields(theme, state)),
 		);
 	});
 }
 
 fn modal() -> Story<Form> {
 	return Story::new("Components/Modal", Form::default, |state, _| {
+		let theme = story_theme();
 		let mut layer = Vec::new();
 		let reopen = Button::secondary("Open the modal")
 			.on_press(|state: &mut Form, _: &mut Tx| state.open = true)
-			.build()
+			.build(theme)
 			.key("story/open");
 
-		let theme = &dark().theme;
 		let entries = ["Form", "Appearance"].map(|title| {
 			return ListRow::new(["story/modal/", title].concat(), title)
 				.current(title == "Form")
-				.build();
+				.build(theme);
 		});
 
 		let title = text("Form").font(theme.typography.title).color(theme.colors.text_primary);
@@ -222,11 +224,11 @@ fn modal() -> Story<Form> {
 			.entries(entries)
 			.header([title])
 			.children([line])
-			.children(form_fields(state))
+			.children(form_fields(theme, state))
 			.on_close(|state: &mut Form, _: &mut Tx| state.open = false)
-			.build(&mut layer);
+			.build(theme, &mut layer);
 
-		return with_overlays(frame(reopen), layer);
+		return with_overlays(frame(theme, reopen), layer);
 	});
 }
 
@@ -241,7 +243,7 @@ fn labelled(theme: &Theme, name: &str, component: El) -> El {
 
 fn side_by_side() -> Story<Components> {
 	return Story::new("Components/Side by side", Components::default, |state, _| {
-		let theme = &dark().theme;
+		let theme = story_theme();
 
 		let group = SidebarGroup::new("story/group", "Active", 2)
 			.folded(state.folded)
@@ -252,7 +254,7 @@ fn side_by_side() -> Story<Components> {
 					.color(theme.colors.text_primary)
 					.px(theme.spacing.small);
 			}))
-			.build();
+			.build(theme);
 
 		let sidebar = col()
 			.w(COLUMN_WIDTH)
@@ -262,7 +264,7 @@ fn side_by_side() -> Story<Components> {
 				Sidebar::new("Sessions")
 					.header(text("Personal").font(theme.typography.title).color(theme.colors.text_primary))
 					.item(group)
-					.build(),
+					.build(theme),
 			);
 
 		let controls = row()
@@ -273,23 +275,23 @@ fn side_by_side() -> Story<Components> {
 				"Button",
 				row()
 					.gap(theme.spacing.small)
-					.child(Button::primary("Start session").build())
-					.child(Button::secondary("Add a folder").build())
-					.child(Button::danger("Delete").build()),
+					.child(Button::primary("Start session").build(theme))
+					.child(Button::secondary("Add a folder").build(theme))
+					.child(Button::danger("Delete").build(theme)),
 			))
 			.child(labelled(
 				theme,
 				"IconButton",
 				row()
 					.gap(theme.spacing.small)
-					.child(IconButton::new(&REICON_PLUS, "New session").build())
-					.child(IconButton::quiet(&REICON_MORE_H, "Session actions").build()),
+					.child(IconButton::new(&REICON_PLUS, "New session").build(theme))
+					.child(IconButton::quiet(&REICON_MORE_H, "Session actions").build(theme)),
 			))
-			.child(labelled(theme, "Spinner", Spinner::build()));
+			.child(labelled(theme, "Spinner", Spinner::build(theme)));
 
 		let search = SearchField::new(&state.search, "⌘K")
 			.on_edit(|state: &mut Components| &mut state.search)
-			.build()
+			.build(theme)
 			.key("story/search");
 
 		let choices = ChoiceGroup::new("story/choices", "Agent")
@@ -299,14 +301,15 @@ fn side_by_side() -> Story<Components> {
 					.on_select(move |state: &mut Components, _: &mut Tx| state.choice = index);
 			}))
 			.choices([Choice::new("Codex", "Codex", false).description("Not installed")])
-			.build();
+			.build(theme);
 
 		let prompt = PromptField::new(&state.draft, "Ask the agent")
 			.on_edit(|state: &mut Components| Some(&mut state.draft))
-			.build()
+			.build(theme)
 			.key("story/prompt");
 
-		let markdown = Markdown::new("story/markdown", "**Markdown** with `code` and a list:\n\n- one\n- two").build();
+		let markdown =
+			Markdown::new("story/markdown", "**Markdown** with `code` and a list:\n\n- one\n- two").build(theme);
 
 		let mut layer = Vec::new();
 
@@ -326,14 +329,14 @@ fn side_by_side() -> Story<Components> {
 			.open(state.models_open)
 			.on_toggle(|state: &mut Components| state.models_open = !state.models_open)
 			.on_close(|state: &mut Components| state.models_open = false)
-			.build(&mut layer);
+			.build(theme, &mut layer);
 
 		let effort = EffortSlider::new("story/effort", "Effort", &EFFORTS, state.effort)
 			.open(state.efforts_open)
 			.on_toggle(|state: &mut Components| state.efforts_open = !state.efforts_open)
 			.on_close(|state: &mut Components| state.efforts_open = false)
 			.on_choose(|state: &mut Components, stop| state.effort = stop)
-			.build(&mut layer);
+			.build(theme, &mut layer);
 
 		let body = col()
 			.gap(theme.spacing.extra_large)
@@ -349,6 +352,6 @@ fn side_by_side() -> Story<Components> {
 			.child(labelled(theme, "SearchField", col().w(COLUMN_WIDTH).child(search)))
 			.child(labelled(theme, "Sidebar and SidebarGroup", sidebar));
 
-		return with_overlays(frame(body), layer);
+		return with_overlays(frame(theme, body), layer);
 	});
 }

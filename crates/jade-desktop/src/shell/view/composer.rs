@@ -51,7 +51,7 @@ pub fn composer(
 
 	let placeholder = placeholder(snapshot);
 
-	completions(state, composer.map_or(0, |composer| return composer.completion), layer);
+	completions(state, composer.map_or(0, |composer| return composer.completion), theme, layer);
 
 	let field = PromptField::new(draft, placeholder)
 		.read_only(composer.is_some_and(|composer| return !composer.is_editable()))
@@ -59,15 +59,15 @@ pub fn composer(
 		.on_submit(|state: &mut ShellState, _: &mut Tx| state.send_prompt())
 		.on_change(|state: &mut ShellState, _: &mut Tx| state.draft_changed())
 		.on_key_preview(|state: &mut ShellState, event: &KeyEvent, _: &mut Tx| return state.completion_key(event))
-		.build()
+		.build(theme)
 		.key("composer/field");
 
 	return card(
 		theme,
 		field,
 		status(composer, running, theme),
-		options(open, snapshot, layer),
-		action(composer, running),
+		options(open, snapshot, theme, layer),
+		action(composer, running, theme),
 	);
 }
 
@@ -106,7 +106,7 @@ const fn placeholder(snapshot: &SessionSnapshot) -> &'static str {
 }
 
 /// The slash commands that complete the draft, in a list over the composer.
-fn completions(state: &ShellState, active: usize, layer: &mut Vec<El>) {
+fn completions(state: &ShellState, active: usize, theme: &Theme, layer: &mut Vec<El>) {
 	let completions: Vec<Completion> = state
 		.completions()
 		.into_iter()
@@ -130,12 +130,12 @@ fn completions(state: &ShellState, active: usize, layer: &mut Vec<El>) {
 		.on_active(|state: &mut ShellState, index| state.set_completion(index))
 		.on_choose(|state: &mut ShellState, name: &str, _: &mut Tx| state.choose_completion(name))
 		.on_close(|state: &mut ShellState| state.dismiss_completion())
-		.build(layer);
+		.build(theme, layer);
 }
 
 /// A select for each configuration option of the session, such as its model and its mode (D-0069). A new value
 /// shows once the agent takes it.
-fn options(open: &OpenSession, snapshot: &SessionSnapshot, layer: &mut Vec<El>) -> Vec<El> {
+fn options(open: &OpenSession, snapshot: &SessionSnapshot, theme: &Theme, layer: &mut Vec<El>) -> Vec<El> {
 	return snapshot
 		.configuration_options
 		.iter()
@@ -151,17 +151,17 @@ fn options(open: &OpenSession, snapshot: &SessionSnapshot, layer: &mut Vec<El>) 
 				.on_toggle(move |state: &mut ShellState| state.toggle_option(&toggling))
 				.on_close(|state: &mut ShellState| state.close_option())
 				.on_choose(move |state: &mut ShellState, name: &str, _: &mut Tx| state.choose_option(&choosing, name))
-				.build(layer);
+				.build(theme, layer);
 		})
 		.collect();
 }
 
 /// Stop while a turn runs, and otherwise send, which waits for text.
-fn action(composer: Option<&Composer>, running: bool) -> El {
+fn action(composer: Option<&Composer>, running: bool, theme: &Theme) -> El {
 	if running {
 		return IconButton::new(&REICON_STOP_FILLED, "Stop the turn")
 			.on_press(|state: &mut ShellState, _: &mut Tx| state.cancel_turn())
-			.build()
+			.build(theme)
 			.key("composer/stop");
 	}
 
@@ -172,7 +172,7 @@ fn action(composer: Option<&Composer>, running: bool) -> El {
 	return IconButton::primary(&REICON_ARROW_UP, "Send")
 		.disabled(!ready)
 		.on_press(|state: &mut ShellState, _: &mut Tx| state.send_prompt())
-		.build()
+		.build(theme)
 		.key("composer/send");
 }
 

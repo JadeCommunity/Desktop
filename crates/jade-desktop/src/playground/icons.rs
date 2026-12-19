@@ -16,9 +16,8 @@ use rune_kit::Callout;
 use rune_kit::Checkbox;
 use rune_kit::Switch;
 
-use super::context::Dark;
-use super::context::dark;
 use super::context::frame;
+use super::context::story_theme;
 use crate::icons;
 use crate::icons::generated;
 use crate::theme::Theme;
@@ -64,7 +63,7 @@ fn listed() -> Story<()> {
 		"Icons/Listed",
 		|| (),
 		|(), _| {
-			let theme = &dark().theme;
+			let theme = story_theme();
 			let mut tiles = row().w_full().gap(theme.spacing.large).flex_wrap();
 
 			for listed in generated::ALL {
@@ -78,7 +77,7 @@ fn listed() -> Story<()> {
 				tiles = tiles.child(tile);
 			}
 
-			return frame(tiles);
+			return frame(theme, tiles);
 		},
 	)
 	.stage(Stage::Scroll);
@@ -90,7 +89,8 @@ fn swap() -> Story<bool> {
 		"Icons/Controls with the swap",
 		|| true,
 		|checked, _| {
-			let Dark { theme, kit } = dark();
+			let theme = story_theme();
+			let kit = theme.kit();
 
 			let controls = col()
 				.w(420.0)
@@ -151,7 +151,7 @@ fn swap() -> Story<bool> {
 				.child(heading(theme, "Kept"))
 				.child(kept);
 
-			return frame(row().gap(theme.spacing.huge).items_start().child(controls).child(tables));
+			return frame(theme, row().gap(theme.spacing.huge).items_start().child(controls).child(tables));
 		},
 	)
 	.stage(Stage::Scroll);
@@ -171,7 +171,7 @@ fn agent_marks() -> Story<()> {
 		"Icons/Agent marks",
 		|| (),
 		|(), _| {
-			let theme = &dark().theme;
+			let theme = story_theme();
 			let claude = CLAUDE.get_or_init(|| plugin_mark(include_str!("../../../jade-plugin-claude-code/icon.svg")));
 			let pi = PI.get_or_init(|| plugin_mark(include_str!("../../../jade-plugin-pi/icon.svg")));
 
@@ -180,7 +180,7 @@ fn agent_marks() -> Story<()> {
 				.child(labelled_mark(theme, "Claude Code", icon(claude, 48.0)))
 				.child(labelled_mark(theme, "Pi", icon(pi, 48.0).color(theme.colors.text_primary)));
 
-			return frame(marks);
+			return frame(theme, marks);
 		},
 	);
 }

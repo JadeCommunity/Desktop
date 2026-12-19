@@ -6,9 +6,7 @@ use rune_kit::shell;
 use rune_kit::shell::PaneMotion;
 use rune_kit::shell::PaneState;
 
-use crate::theme::Dark;
 use crate::theme::Theme;
-use crate::theme::dark;
 
 /// The key of the sidebar's slot, which takes the sidebar's width.
 const SIDEBAR_KEY: &str = "sidebar-region";
@@ -80,8 +78,8 @@ impl SplitView {
 	}
 
 	#[must_use]
-	pub fn build(self) -> El {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme) -> El {
+		let kit = theme.kit();
 		let sizes = &theme.sizes;
 		let spacing = &theme.spacing;
 		let background = theme.colors.background_sidebar;

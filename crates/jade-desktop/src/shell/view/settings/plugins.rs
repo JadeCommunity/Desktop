@@ -37,7 +37,7 @@ pub(super) fn page(state: &ShellState, theme: &Theme) -> Page {
 			rows.push(el().w_full().h(theme.sizes.divider).fill(theme.colors.border_subtle));
 		}
 
-		rows.push(plugin_row(state, plugin));
+		rows.push(plugin_row(state, plugin, theme));
 	}
 
 	// The rows reach into the padding of the page, so that their marks and words line up with the title and only the
@@ -96,7 +96,7 @@ pub(super) const fn needs_the_person(agent: &Agent) -> bool {
 }
 
 /// The row of a plugin. A plugin without an agent shows its identifier, with no mark and no state.
-fn plugin_row(state: &ShellState, plugin: &PluginSettings) -> El {
+fn plugin_row(state: &ShellState, plugin: &PluginSettings, theme: &Theme) -> El {
 	let agent = agent_of(state, &plugin.plugin);
 	let name = agent.map_or(plugin.plugin.as_str(), |agent| return agent.name.as_str());
 	let mut row = ListRow::new(row_key(&plugin.plugin), name)
@@ -115,5 +115,5 @@ fn plugin_row(state: &ShellState, plugin: &PluginSettings) -> El {
 			state.show_settings_page(SettingsPage::Plugins { open: Some(opening.clone()) });
 			transaction.focus(BACK_KEY, transaction.by_keys());
 		})
-		.build();
+		.build(theme);
 }

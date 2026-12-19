@@ -142,7 +142,7 @@ fn status(session: &Session, now: Timestamp, theme: &Theme) -> (&'static str, El
 	}
 
 	if session.state == SessionState::Working {
-		return ("spinner", el().size(side, side).center().child(Spinner::build()));
+		return ("spinner", el().size(side, side).center().child(Spinner::build(theme)));
 	}
 
 	let time = text(age(session.updated_at, now))

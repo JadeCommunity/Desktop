@@ -1,8 +1,7 @@
 use rune::El;
 use rune_kit::Checkbox as KitCheckbox;
 
-use crate::theme::Dark;
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// Gives the box its handler.
 type Bind = Box<dyn FnOnce(KitCheckbox) -> KitCheckbox>;
@@ -52,8 +51,8 @@ impl Checkbox {
 	}
 
 	#[must_use]
-	pub fn build(self) -> El {
-		let Dark { theme, kit } = dark();
+	pub fn build(self, theme: &Theme) -> El {
+		let kit = theme.kit();
 		let mut checkbox = KitCheckbox::new(self.checked)
 			.label(self.label)
 			.wrap()

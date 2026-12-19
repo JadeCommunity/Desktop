@@ -4,7 +4,7 @@ use rune::TextEdit;
 use rune::Tx;
 use rune_kit::TextArea;
 
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// Gives the field its handlers.
 type Bind = Box<dyn FnOnce(TextArea) -> TextArea>;
@@ -89,8 +89,8 @@ impl<'edit> PromptField<'edit> {
 	}
 
 	#[must_use]
-	pub fn build(self) -> El {
-		let kit = &dark().kit;
+	pub fn build(self, theme: &Theme) -> El {
+		let kit = theme.kit();
 		let mut field = TextArea::new(self.edit)
 			.plain()
 			.auto_grow(1, MAXIMUM_LINES)

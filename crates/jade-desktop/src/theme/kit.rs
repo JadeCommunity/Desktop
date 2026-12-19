@@ -11,53 +11,50 @@ use rune_kit::TextAreaMetrics;
 use rune_kit::Type;
 
 use super::ColorTokens;
+use super::Radii;
+use super::Sizes;
+use super::Spacing;
 use super::StatusColors;
-use super::Theme;
 use super::Typography;
 
-impl Theme {
-	/// The `rune-kit` tokens for this theme.
-	///
-	/// `rune-kit` derives the tokens that Jade has no name for (layers above the raised background,
-	/// sheens, shadows) from the ones that it has. Build the kit once and share it, because
-	/// building it solves translucent colours for the window's blend mode.
-	#[must_use]
-	pub fn kit(&self) -> Kit {
-		let colors = &self.colors;
-		let seed = PaletteSeed { bg: colors.background_window, fg: colors.text_primary, accent: colors.accent };
+/// The `rune-kit` tokens for a theme made of these tokens.
+///
+/// `rune-kit` derives the tokens that Jade has no name for (layers above the raised background, sheens, shadows) from
+/// the ones that it has. It makes a light kit when the text is darker than the window, so a theme needs no flag for its
+/// kind.
+pub(super) fn kit(
+	colors: &ColorTokens,
+	radii: &Radii,
+	spacing: &Spacing,
+	sizes: &Sizes,
+	typography: &Typography,
+) -> Kit {
+	let seed = PaletteSeed { bg: colors.background_window, fg: colors.text_primary, accent: colors.accent };
 
-		let mut kit = Kit::from_palette_focus(seed, PaletteFocus::Custom(colors.focus_ring));
+	let mut kit = Kit::from_palette_focus(seed, PaletteFocus::Custom(colors.focus_ring));
 
-		apply_colors(&mut kit, colors);
+	apply_colors(&mut kit, colors);
 
-		// A ticked box takes the accent, as the primary button does, and an empty one a border that shows on a card.
-		kit.metrics.checkbox = Some(CheckboxColors {
-			fill: colors.accent,
-			border: colors.accent,
-			mark: colors.text_on_accent,
-			unchecked_border: Some(colors.border_strong),
-			..CheckboxColors::kit(&kit)
-		});
+	// A ticked box takes the accent, as the primary button does, and an empty one a border that shows on a card.
+	kit.metrics.checkbox = Some(CheckboxColors {
+		fill: colors.accent,
+		border: colors.accent,
+		mark: colors.text_on_accent,
+		unchecked_border: Some(colors.border_strong),
+		..CheckboxColors::kit(&kit)
+	});
 
-		kit.radius = Radius {
-			xs: self.radii.extra_small,
-			sm: self.radii.small,
-			md: self.radii.medium,
-			lg: self.radii.large,
-			xl: self.radii.extra_large,
-		};
+	kit.radius =
+		Radius { xs: radii.extra_small, sm: radii.small, md: radii.medium, lg: radii.large, xl: radii.extra_large };
 
-		kit.ty = kit_type(&self.typography);
+	kit.ty = kit_type(typography);
 
-		// Rune's editor exposes only its text line as its bounds, not the padding around it that also takes a click, so
-		// the accessibility audit measures an empty field at one line. A line as tall as the smallest target passes it.
-		kit.metrics.text_area = Some(TextAreaMetrics {
-			style: self.typography.body.lh(self.sizes.minimum_target),
-			padding: self.spacing.small,
-		});
+	// Rune's editor exposes only its text line as its bounds, not the padding around it that also takes a click, so the
+	// accessibility audit measures an empty field at one line. A line as tall as the smallest target passes it.
+	kit.metrics.text_area =
+		Some(TextAreaMetrics { style: typography.body.lh(sizes.minimum_target), padding: spacing.small });
 
-		return kit;
-	}
+	return kit;
 }
 
 const fn apply_colors(kit: &mut Kit, colors: &ColorTokens) {

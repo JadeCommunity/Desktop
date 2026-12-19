@@ -3,7 +3,7 @@ use rune::Transition;
 use rune::Tx;
 use rune_kit::Select;
 
-use crate::theme::dark;
+use crate::theme::Theme;
 
 /// Gives the select its handlers.
 type Bind = Box<dyn FnOnce(Select) -> Select>;
@@ -80,8 +80,8 @@ impl<'choices> OptionSelect<'choices> {
 
 	/// The current value, and the list in `layer` while it is open. The list goes the frame it closes, with no fade.
 	#[must_use]
-	pub fn build(self, layer: &mut Vec<El>) -> El {
-		let kit = &dark().kit;
+	pub fn build(self, theme: &Theme, layer: &mut Vec<El>) -> El {
+		let kit = theme.kit();
 		let first_overlay = layer.len();
 		let mut select = Select::new(self.key, self.choices)
 			.label(self.label)
