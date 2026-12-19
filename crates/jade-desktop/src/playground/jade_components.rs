@@ -205,9 +205,23 @@ fn modal() -> Story<Form> {
 			.build()
 			.key("story/open");
 
+		let theme = &dark().theme;
+		let entries = ["Form", "Appearance"].map(|title| {
+			return ListRow::new(["story/modal/", title].concat(), title)
+				.current(title == "Form")
+				.build();
+		});
+
+		let title = text("Form").font(theme.typography.title).color(theme.colors.text_primary);
+		let line = text("Changes apply to sessions that start after them.")
+			.font(theme.typography.body)
+			.color(theme.colors.text_secondary);
+
 		Modal::new("story/modal", "Settings")
-			.description("Changes apply to sessions that start after them.")
 			.open(state.open)
+			.entries(entries)
+			.header([title])
+			.children([line])
 			.children(form_fields(state))
 			.on_close(|state: &mut Form, _: &mut Tx| state.open = false)
 			.build(&mut layer);

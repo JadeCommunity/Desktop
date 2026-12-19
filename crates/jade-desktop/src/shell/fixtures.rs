@@ -59,6 +59,7 @@ use super::ModelPick;
 use super::NewSession;
 use super::NewSessionList;
 use super::Refusal;
+use super::SettingsPage;
 use super::SettingsWindow;
 use super::ShellState;
 
@@ -1013,7 +1014,7 @@ pub fn plugin_settings() -> Vec<PluginSettings> {
 	];
 }
 
-/// The settings window over a session, with Claude Code installed and Pi waiting for a sign-in.
+/// The settings window over a session, on the list of plugins, with Claude Code installed and Pi waiting for a sign-in.
 #[must_use]
 pub fn settings_window() -> ShellState {
 	let mut state = row();
@@ -1022,6 +1023,17 @@ pub fn settings_window() -> ShellState {
 	state.agents[1].hint = Some("Run pi in a terminal and sign in".to_owned());
 	state.settings = plugin_settings();
 	state.settings_window = Some(SettingsWindow::default());
+
+	return state;
+}
+
+/// The settings window of [`settings_window`], on the page of the plugin `identifier`.
+#[must_use]
+pub fn settings_plugin(identifier: &str) -> ShellState {
+	let mut state = settings_window();
+	let page = SettingsPage::Plugins { open: Some(PluginIdentifier::new(identifier)) };
+
+	state.settings_window = Some(SettingsWindow { page, ..SettingsWindow::default() });
 
 	return state;
 }

@@ -47,6 +47,7 @@ async fn controller_sends_a_changed_setting_and_shows_what_the_host_keeps() -> T
 
 	window.until("the agents and their settings", has_the_settings).await?;
 	window.press("settings");
+	window.press("settings/plugins/claude-code");
 
 	window.click_into("settings/claude-code/program");
 	window.press_key(Key::Text("-next".to_owned()), Mods::default());
@@ -75,6 +76,7 @@ async fn controller_shows_why_the_host_refused_a_value() -> TestResult {
 
 	window.until("the agents and their settings", has_the_settings).await?;
 	window.press("settings");
+	window.press("settings/plugins/claude-code");
 
 	window.click_into("settings/claude-code/program");
 
@@ -109,6 +111,7 @@ async fn controller_shows_a_value_of_the_configuration_file_read_only() -> TestR
 
 	window.until("the agents and their settings", has_the_settings).await?;
 	window.press("settings");
+	window.press("settings/plugins/claude-code");
 
 	window.click_into("settings/claude-code/program");
 	window.press_key(Key::Text("-next".to_owned()), Mods::default());

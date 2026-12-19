@@ -1,18 +1,26 @@
-//! The settings window (D-0102): a section for each agent with its state, its plugin and its settings, the standard
-//! ones first (D-0085).
+//! The settings window (D-0107): the entries of its pages in a column on the left, and the open page on the right. The
+//! Plugins page lists the plugins, and a row opens the page of its plugin with the settings of D-0102.
 
 use rune::El;
-use rune::el;
 use rune::text;
 
+use crate::components::ListRow;
 use crate::components::Modal;
+use crate::shell::SettingsPage;
 use crate::shell::ShellState;
 use crate::theme::Theme;
 
 mod plugin;
+mod plugins;
 
-/// What the window says under its title: a running session keeps the values it started with (D-0085).
-const APPLY_LATER: &str = "Changes apply to sessions that start after them.";
+/// The key of the button that goes from the page of a plugin back to the list.
+const BACK_KEY: &str = "settings/back";
+
+/// What a page draws: the start of its title row, and its body.
+struct Page {
+	header: Vec<El>,
+	body: Vec<El>,
+}
 
 /// Puts the settings window in `layer` while it is open.
 pub fn settings(state: &ShellState, theme: &Theme, layer: &mut Vec<El>) {
@@ -20,29 +28,41 @@ pub fn settings(state: &ShellState, theme: &Theme, layer: &mut Vec<El>) {
 		return;
 	};
 
-	let mut body = Vec::with_capacity(state.agents.len() * 2);
+	let entries = SettingsPage::ENTRIES.iter().map(|entry| {
+		let showing = entry.clone();
 
-	for agent in &state.agents {
-		if !body.is_empty() {
-			body.push(el().w_full().h(theme.sizes.divider).fill(theme.colors.border_subtle));
-		}
+		return ListRow::new(entry.key(), entry.title())
+			.current(entry.same_entry(&window.page))
+			.on_press(move |state: &mut ShellState, _| state.show_settings_page(showing.clone()))
+			.build();
+	});
 
-		body.push(plugin::section(state, window, agent, theme));
-	}
-
-	if body.is_empty() {
-		body.push(quiet(theme, "settings/no-agent", "No plugin declares an agent yet"));
-	}
+	let page = match &window.page {
+		SettingsPage::Plugins { open: None } => plugins::page(state, theme),
+		SettingsPage::Plugins { open: Some(plugin) } => plugin::page(state, window, plugin, theme),
+	};
 
 	Modal::new("settings", "Settings")
-		.description(APPLY_LATER)
 		.open(true)
-		.children(body)
+		.entries(entries)
+		.header(page.header)
+		.children(page.body)
 		.on_close(|state: &mut ShellState, _| state.close_settings())
 		.build(layer);
 }
 
-/// A short line where a section or the window has nothing to show.
+/// The title of a page, at the start of its title row.
+fn title(theme: &Theme, words: &str) -> El {
+	return text(words)
+		.key("settings/title")
+		.font(theme.typography.title)
+		.color(theme.colors.text_primary)
+		.truncate()
+		.shrink()
+		.role("heading");
+}
+
+/// A short line where a page has nothing to show.
 fn quiet(theme: &Theme, key: &str, words: &str) -> El {
 	return text(words)
 		.key(key)

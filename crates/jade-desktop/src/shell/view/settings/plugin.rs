@@ -1,34 +1,50 @@
-//! The form of a plugin: its agent's mark, name and state, its version, and its settings, the standard ones first
-//! (D-0085).
+//! The page of a plugin: its agent's state and the version of the plugin, then its settings, the standard ones first
+//! (D-0085). The title row has the way back to the list of plugins.
 
 use std::borrow::Cow;
 
-use jade_protocol::AgentState;
+use jade_protocol::PluginIdentifier;
 use jade_protocol::PluginSettings;
 use jade_protocol::Setting;
 use jade_protocol::SettingControl;
 use jade_protocol::SettingSource;
+use rune::Color;
 use rune::El;
 use rune::Key;
 use rune::TextEdit;
+use rune::Tx;
 use rune::col;
 use rune::icon;
 use rune::row;
 use rune::text;
 
+use super::BACK_KEY;
+use super::Page;
+use super::plugins::agent_of;
+use super::plugins::needs_the_person;
+use super::plugins::plugin_words;
+use super::plugins::row_key;
+use super::plugins::state_words;
 use super::quiet;
+use super::title;
 use crate::components::Button;
 use crate::components::Choice;
 use crate::components::ChoiceGroup;
+use crate::components::IconButton;
 use crate::components::Switch;
 use crate::components::TextField;
+use crate::icons::generated::REICON_CHEVRON_LEFT;
 use crate::shell::Agent;
 use crate::shell::STANDARD_KEYS;
 use crate::shell::SettingKey;
+use crate::shell::SettingsPage;
 use crate::shell::SettingsWindow;
 use crate::shell::ShellState;
 use crate::shell::setting_text;
 use crate::theme::Theme;
+
+/// What the page says above the settings: a running session keeps the values it started with (D-0085).
+const APPLY_LATER: &str = "Changes apply to sessions that start after them.";
 
 /// The note of a setting that the configuration file sets, which the window shows read only.
 const SET_IN_FILE: &str = "Set in the configuration file";
@@ -36,104 +52,106 @@ const SET_IN_FILE: &str = "Set in the configuration file";
 /// How many lines a field of arguments or variables shows while it is short.
 const LIST_LINES: usize = 2;
 
-/// The agent's mark, name and state, its plugin, and the settings of its plugin.
-pub(super) fn section(state: &ShellState, window: &SettingsWindow, agent: &Agent, theme: &Theme) -> El {
-	let plugin = state.plugin_settings(&agent.plugin);
-	let section = col()
-		.key(["settings/", agent.identifier.as_str()].concat())
-		.w_full()
-		.gap(theme.spacing.large)
-		.child(header(agent, plugin, theme));
+/// The page of `plugin`. A plugin without an agent shows its identifier, with no mark and no state.
+pub(super) fn page(state: &ShellState, window: &SettingsWindow, plugin: &PluginIdentifier, theme: &Theme) -> Page {
+	let agent = agent_of(state, plugin);
+	let name = agent.map_or(plugin.as_str(), |agent| return agent.name.as_str());
+	let mark = agent.and_then(|agent| return agent.icon.clone()).map(|mark| {
+		return icon(mark, theme.sizes.row_icon)
+			.key("settings/mark")
+			.color(theme.colors.text_primary)
+			.a11y_hidden();
+	});
 
-	let Some(plugin) = plugin else {
-		return section.child(quiet(theme, "settings/loading", "The host has not sent the settings of this agent yet"));
+	let back_to = plugin.clone();
+	let back = IconButton::quiet(&REICON_CHEVRON_LEFT, "Back to the plugins")
+		.on_press(move |state: &mut ShellState, transaction: &mut Tx| {
+			state.show_settings_page(SettingsPage::Plugins { open: None });
+			transaction.focus(row_key(&back_to), transaction.by_keys());
+		})
+		.build()
+		.key(BACK_KEY);
+
+	let header = [Some(back), mark, Some(title(theme, name))].into_iter().flatten().collect();
+
+	let Some(settings) = state.plugin_settings(plugin) else {
+		let waiting = quiet(theme, "settings/loading", "The host has not sent the settings of this plugin yet");
+
+		return Page { header, body: vec![waiting] };
 	};
 
 	let standard = STANDARD_KEYS
 		.iter()
-		.filter_map(|key| return plugin.settings.iter().find(|setting| return setting.key == *key));
+		.filter_map(|key| return settings.settings.iter().find(|setting| return setting.key == *key));
 
-	let declared = plugin
+	let declared = settings
 		.settings
 		.iter()
 		.filter(|setting| return !STANDARD_KEYS.contains(&setting.key.as_str()));
 
-	return section.children(
-		standard
-			.chain(declared)
-			.map(|setting| return field(window, plugin, setting, theme)),
-	);
+	let form = col()
+		.key(["settings/", plugin.as_str()].concat())
+		.w_full()
+		.gap(theme.spacing.extra_large)
+		.child(summary(state, settings, theme))
+		.children(
+			standard
+				.chain(declared)
+				.map(|setting| return field(window, settings, setting, theme)),
+		);
+
+	return Page { header, body: vec![form] };
 }
 
-fn header(agent: &Agent, plugin: Option<&PluginSettings>, theme: &Theme) -> El {
+/// The state of the agent and the version of the plugin on one line, and under it when a change applies.
+fn summary(state: &ShellState, plugin: &PluginSettings, theme: &Theme) -> El {
 	let colors = &theme.colors;
+	let typography = &theme.typography;
+	let agent = agent_of(state, &plugin.plugin);
 
-	// The mark and the plugin sit in the middle of the line of the name.
-	let name_line = || return row().h(theme.typography.title.line_px()).items_center();
-	let mark = agent.icon.clone().map(|mark| {
-		return name_line().child(icon(mark, theme.sizes.row_icon).color(colors.text_primary));
+	let agent_state = agent.map(|agent| {
+		return text(state_words(agent))
+			.key("state")
+			.font(typography.caption)
+			.color(state_color(theme, agent))
+			.wrap()
+			.grow(1.0)
+			.shrink();
 	});
 
-	let words = col()
-		.grow(1.0)
-		.shrink()
+	let version = text(plugin_words(plugin))
+		.key("plugin")
+		.font(typography.caption)
+		.color(colors.text_tertiary);
+
+	return col()
+		.key("summary")
+		.w_full()
+		.gap(theme.spacing.extra_small)
 		.child(
-			text(agent.name.as_str())
-				.font(theme.typography.title)
-				.color(colors.text_primary),
+			row()
+				.w_full()
+				.gap(theme.spacing.small)
+				.items_start()
+				.children(agent_state)
+				.child(version),
 		)
 		.child(
-			text(state_words(agent))
-				.key("state")
-				.font(theme.typography.caption)
+			text(APPLY_LATER)
+				.key("apply-later")
+				.font(typography.body)
 				.color(colors.text_secondary)
 				.wrap(),
 		);
-
-	let plugin = plugin.map(|plugin| {
-		return name_line().child(
-			text(plugin_words(plugin))
-				.key("plugin")
-				.font(theme.typography.caption)
-				.color(colors.text_tertiary),
-		);
-	});
-
-	return row()
-		.key("header")
-		.w_full()
-		.items_start()
-		.gap(theme.spacing.small)
-		.children(mark)
-		.child(words)
-		.children(plugin);
 }
 
-/// The plugin of the agent: built in, as every plugin of M-0001 is (D-0102), and its version.
-fn plugin_words(plugin: &PluginSettings) -> String {
-	if plugin.built_in {
-		return format!("Built in · {}", plugin.version);
+/// The colour of the state of the agent: the warning colour when it asks the person to act, as on its row.
+const fn state_color(theme: &Theme, agent: &Agent) -> Color {
+	if needs_the_person(agent) {
+		return theme.colors.warning.foreground;
 	}
 
-	return format!("Version {}", plugin.version);
-}
-
-/// Whether the agent can start a session, and what it needs when it cannot.
-fn state_words(agent: &Agent) -> String {
-	let state = match &agent.state {
-		AgentState::Installed => "Installed",
-		AgentState::Missing => "Not installed",
-		AgentState::SignInRequired => "Needs a sign-in",
-		AgentState::VersionUnsupported => "This version is not supported",
-		AgentState::Unknown(_) => "In a state that this version does not know",
-	};
-
-	let detail = match &agent.state {
-		AgentState::Installed => agent.version.as_deref(),
-		_ => agent.hint.as_deref(),
-	};
-
-	return detail.map_or_else(|| return state.to_owned(), |detail| return [state, " · ", detail].concat());
+	return theme.colors.text_secondary;
 }
 
 /// The control of a setting, drawn from its declaration (D-0085): a switch, a list of choices, or a field of text. A

@@ -65,8 +65,14 @@ pub struct Sizes {
 	/// The line that divides two regions of the window.
 	pub divider: f32,
 
-	/// The width of a window over the shell that holds a form, such as the settings.
+	/// The width of a window over the shell in two columns, such as the settings (D-0107).
 	pub modal_width: f32,
+
+	/// The height of that window, which stays the same from one of its pages to the next. A smaller window clamps it.
+	pub modal_height: f32,
+
+	/// The width of the left column of that window, which lists its pages.
+	pub modal_navigation_width: f32,
 
 	/// The widest the list of a select with groups gets, such as the models of a new session. A longer line wraps.
 	pub grouped_select_width: f32,
@@ -107,7 +113,9 @@ impl Sizes {
 			status_mark: 8.0,
 			spinner: 12.0,
 			divider: 1.0,
-			modal_width: 560.0,
+			modal_width: 760.0,
+			modal_height: 520.0,
+			modal_navigation_width: 200.0,
 			grouped_select_width: 360.0,
 			effort_track_width: 240.0,
 			effort_track_height: 24.0,

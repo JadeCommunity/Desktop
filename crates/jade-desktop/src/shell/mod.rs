@@ -42,6 +42,7 @@ pub use session::session_title;
 pub use settings::STANDARD_KEYS;
 pub use settings::SettingField;
 pub use settings::SettingKey;
+pub use settings::SettingsPage;
 pub use settings::SettingsWindow;
 pub use settings::setting_text;
 pub use state::ShellState;
