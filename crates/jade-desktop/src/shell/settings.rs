@@ -1,5 +1,5 @@
-//! The settings window (D-0102): a section for each agent with its state and the settings of its plugin, which the
-//! person changes there.
+//! The settings window (D-0107): its pages in a column on the left, and the open page on the right. The page of a
+//! plugin shows its agent's state and the settings of the plugin, which the person changes there (D-0102).
 //!
 //! A value that the configuration file sets wins and shows read only (D-0085). A field of text keeps what the person
 //! types as a draft while it has the focus, or while the window refuses it. Return and the loss of the focus send it,
@@ -58,9 +58,55 @@ pub struct SettingField {
 	pub refusal: Option<Refusal>,
 }
 
+/// A page of the settings window. Each variant is an entry of the left column, and holds the state of its page.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SettingsPage {
+	/// The list of the plugins, or the page of the plugin that the person opened from its row.
+	Plugins { open: Option<PluginIdentifier> },
+}
+
+impl SettingsPage {
+	/// The entries of the left column, in order. The window opens on the first.
+	pub const ENTRIES: [Self; 1] = [Self::Plugins { open: None }];
+
+	/// What the entry and the title of the page say.
+	#[must_use]
+	pub const fn title(&self) -> &'static str {
+		return match self {
+			Self::Plugins { .. } => "Plugins",
+		};
+	}
+
+	/// The key of the entry in the view.
+	#[must_use]
+	pub const fn key(&self) -> &'static str {
+		return match self {
+			Self::Plugins { .. } => "settings/page/plugins",
+		};
+	}
+
+	/// Whether `self` and `other` are pages of the same entry, whatever each shows inside it.
+	#[must_use]
+	pub fn same_entry(&self, other: &Self) -> bool {
+		return std::mem::discriminant(self) == std::mem::discriminant(other);
+	}
+}
+
+impl Default for SettingsPage {
+	/// The first entry, where the window opens.
+	fn default() -> Self {
+		return Self::ENTRIES[0].clone();
+	}
+}
+
 /// The settings window while it is open.
 #[derive(Debug, Default)]
 pub struct SettingsWindow {
+	/// The page that shows on the right.
+	pub page: SettingsPage,
+
+	/// What the window keeps about the settings that the person changed, on any page. A refusal stays when the person
+	/// goes to another page and back.
 	pub fields: BTreeMap<SettingKey, SettingField>,
 }
 
@@ -70,20 +116,23 @@ impl ShellState {
 		self.settings = listing.entries;
 	}
 
+	/// Opens the window on its first page.
 	pub fn open_settings(&mut self) {
 		self.settings_window.get_or_insert_default();
 	}
 
+	/// Shows `page` on the right. The field that the person was editing sends its value, as when it loses the focus.
+	pub fn show_settings_page(&mut self, page: SettingsPage) {
+		self.leave_focused_field();
+
+		if let Some(window) = &mut self.settings_window {
+			window.page = page;
+		}
+	}
+
 	/// Closes the window. The field that the person was editing sends its value, as when it loses the focus.
 	pub fn close_settings(&mut self) {
-		let fields = self.settings_window.iter().flat_map(|window| return &window.fields);
-		let edited = fields.filter(|(_, field)| return field.draft.as_ref().is_some_and(|draft| return draft.focused));
-		let edited = edited.map(|(key, _)| return key.clone()).collect::<Vec<_>>();
-
-		for key in &edited {
-			self.commit_setting(key);
-		}
-
+		self.leave_focused_field();
 		self.settings_window = None;
 	}
 
@@ -297,6 +346,28 @@ impl ShellState {
 		}
 
 		self.outbox.send(Intent::SetSetting { setting: key.clone(), value });
+	}
+
+	/// The field that has the focus goes away with its page or the window: it sends its draft, as when it loses the
+	/// focus. A draft that the window refused stays for when the person comes back, without the focus.
+	fn leave_focused_field(&mut self) {
+		let fields = self.settings_window.iter().flat_map(|window| return &window.fields);
+		let edited = fields.filter(|(_, field)| return field.draft.as_ref().is_some_and(|draft| return draft.focused));
+		let edited = edited.map(|(key, _)| return key.clone()).collect::<Vec<_>>();
+
+		for key in &edited {
+			self.leave_setting(key);
+		}
+
+		let Some(window) = &mut self.settings_window else {
+			return;
+		};
+
+		for key in &edited {
+			if let Some(draft) = window.fields.get_mut(key).and_then(|field| return field.draft.as_mut()) {
+				draft.focused = false;
+			}
+		}
 	}
 }
 

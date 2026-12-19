@@ -199,6 +199,9 @@ fn theme_spacing_and_the_sidebar_sit_on_the_4_point_grid() {
 		("minimum_target", sizes.minimum_target),
 		("session_row_height", sizes.session_row_height),
 		("row_icon", sizes.row_icon),
+		("modal_width", sizes.modal_width),
+		("modal_height", sizes.modal_height),
+		("modal_navigation_width", sizes.modal_navigation_width),
 	] {
 		assert!(on_grid(points), "{name} is {points}, off the 4 point grid");
 	}

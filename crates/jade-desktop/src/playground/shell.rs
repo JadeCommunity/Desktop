@@ -28,6 +28,7 @@ pub fn add(playground: Playground<()>) -> Playground<()> {
 		.story(story("Shell/Search", fixtures::searching))
 		.story(story("Shell/New session", fixtures::new_session))
 		.story(story("Shell/Settings", fixtures::settings_window))
+		.story(story("Shell/Settings of a plugin", || fixtures::settings_plugin("pi")))
 		.story(story("Shell/New session models", fixtures::new_session_models))
 		.story(story("Shell/New session agent to sign in", fixtures::new_session_agent_to_sign_in))
 		.story(story("Shell/New session default effort", fixtures::new_session_default_effort))

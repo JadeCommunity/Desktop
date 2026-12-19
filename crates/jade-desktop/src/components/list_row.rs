@@ -6,6 +6,7 @@ use rune::Tx;
 use rune::col;
 use rune::icon;
 use rune::text;
+use rune_kit::ControlSize;
 
 use crate::icons::generated::REICON_CHEVRON_RIGHT;
 use crate::theme::Dark;
@@ -19,7 +20,7 @@ type Bind = Box<dyn FnOnce(rune_kit::ListRow) -> rune_kit::ListRow>;
 /// words at the end, and a chevron when the row opens a page.
 ///
 /// The row of what shows now, such as the open page, steps up from its surface, as the open session does in the
-/// sidebar.
+/// sidebar. A screen reader hears the title, then the line under it and the words at the end.
 pub struct ListRow {
 	key: String,
 	title: String,
@@ -124,27 +125,30 @@ impl ListRow {
 		let title = self.title.clone();
 		let description = self.description.clone();
 
-		let mut row = rune_kit::ListRow::new(self.title).key(self.key).title_with(move |_, _| {
-			let description = description.map(|description| {
-				return text(description)
-					.key("description")
-					.font(description_font)
-					.color(description_color)
-					.wrap()
-					.w_full();
-			});
+		let mut row = rune_kit::ListRow::new(self.title)
+			.key(self.key)
+			.control_size(ControlSize::Small)
+			.title_with(move |_, _| {
+				let description = description.map(|description| {
+					return text(description)
+						.key("description")
+						.font(description_font)
+						.color(description_color)
+						.wrap()
+						.w_full();
+				});
 
-			return col()
-				.w_full()
-				.child(text(title).key("title").font(title_font).color(title_color).truncate().w_full())
-				.children(description);
-		});
+				return col()
+					.w_full()
+					.child(text(title).key("title").font(title_font).color(title_color).truncate().w_full())
+					.children(description);
+			});
 
 		if let Some(mark) = self.mark {
 			row = row.leading(icon(mark, theme.sizes.row_icon).color(colors.text_primary));
 		}
 
-		if let Some(note) = self.note {
+		if let Some(note) = &self.note {
 			row = row.trailing_accessory(text(note).key("note").font(typography.caption).color(colors.text_tertiary));
 		}
 
@@ -156,10 +160,17 @@ impl ListRow {
 			row = press(row);
 		}
 
-		let mut row = row.build(kit);
+		// rune-kit's small row has the padding of Jade's rows across, and the room of the sidebar's rows above and below.
+		let mut row = row
+			.build(kit)
+			.px(theme.spacing.small)
+			.py(theme.spacing.small)
+			.radius(theme.radii.medium);
 
-		if let Some(description) = self.description {
-			row = row.description(description);
+		let heard = [self.description, self.note].into_iter().flatten().collect::<Vec<_>>();
+
+		if !heard.is_empty() {
+			row = row.description(heard.join(", "));
 		}
 
 		if self.current {
