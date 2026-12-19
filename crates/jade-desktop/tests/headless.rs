@@ -294,3 +294,13 @@ fn sidebar_hidden() {
 fn settings() {
 	check(&Screen { name: "settings", fixture: fixtures::settings_window });
 }
+
+#[test]
+fn new_session_models() {
+	check(&Screen { name: "new-session-models", fixture: fixtures::new_session_agent_to_sign_in });
+}
+
+#[test]
+fn new_session_effort() {
+	check(&Screen { name: "new-session-effort", fixture: fixtures::new_session_top_effort });
+}
