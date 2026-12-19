@@ -67,11 +67,13 @@ pub struct Sizes {
 	/// The widest the list of a select with groups gets, such as the models of a new session. A longer line wraps.
 	pub grouped_select_width: f32,
 
-	/// The track of the effort slider: its width, its height, and the width of its handle.
+	/// The width of the track of the effort slider.
 	pub effort_track_width: f32,
 
+	/// The height of the track of the effort slider and of its handle: the smallest target of WCAG 2.2 at level AA.
 	pub effort_track_height: f32,
 
+	/// The width of the handle of the effort slider.
 	pub effort_handle_width: f32,
 
 	/// The side of a square of the glow of the effort slider's last stop.
@@ -103,7 +105,7 @@ impl Sizes {
 			modal_width: 560.0,
 			grouped_select_width: 360.0,
 			effort_track_width: 240.0,
-			effort_track_height: 20.0,
+			effort_track_height: 24.0,
 			effort_handle_width: 12.0,
 			effort_particle: 3.0,
 		};
