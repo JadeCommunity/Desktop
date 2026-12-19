@@ -1,5 +1,6 @@
 //! The layout of the window (D-0100): the sidebar, and beside it the main area as a panel inset from the window, whose
-//! top row shares the band of the traffic lights with the first row of the sidebar (T-0076).
+//! top row shares its band with the first row of the sidebar (T-0076), and the traffic lights a little above its middle
+//! (D-0109).
 
 use rune::Runtime;
 use rune::TitlebarAction;
@@ -72,13 +73,17 @@ fn layout_title_of_the_open_session_sits_in_the_top_row_of_the_panel() {
 }
 
 #[test]
-fn layout_traffic_lights_sit_in_the_middle_of_the_first_row_of_the_sidebar_and_the_top_row_of_the_panel() {
+fn layout_traffic_lights_sit_6_points_above_the_middle_of_the_top_row_of_the_panel() {
 	let runtime = runtime_with(fixtures::claude_code_edits_and_plan());
 	let [close, ..] = window_chrome().traffic_light_rects().expect("the window has traffic lights");
 	let lights = middle(close);
 
-	assert!(same(lights, middle(rect(&runtime, "toolbar"))), "the lights are not on the top row of the panel");
-	assert!(same(lights, middle(rect(&runtime, "profile"))), "the lights are not on the first row of the sidebar");
+	// T-0076 put the close button at (16, 25), on the middle of the top row of the panel. The owner asked for it about 6
+	// points higher (D-0109).
+	assert!(same(close[0], 16.0) && same(close[1], 19.0), "the close button is at {close:?}");
+	assert!(same(middle(rect(&runtime, "toolbar")) - lights, 6.0), "the lights are not 6 points above the top row");
+	assert!(same(lights, middle(rect(&runtime, "profile"))), "the profile is not on the line of the lights");
+	assert!(same(lights, middle(rect(&runtime, "sidebar-toggle"))), "the hide button is not on the line of the lights");
 }
 
 #[test]
