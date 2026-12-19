@@ -296,6 +296,11 @@ fn settings() {
 }
 
 #[test]
+fn settings_plugin() {
+	check(&Screen { name: "settings-plugin", fixture: || fixtures::settings_plugin("pi") });
+}
+
+#[test]
 fn new_session_models() {
 	check(&Screen { name: "new-session-models", fixture: fixtures::new_session_agent_to_sign_in });
 }
