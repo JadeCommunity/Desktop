@@ -376,6 +376,22 @@ fn shell_group_header_has_24_points_above_and_8_below() {
 }
 
 #[test]
+fn shell_rows_of_a_group_sit_8_points_apart() {
+	let state = fixtures::long_list();
+	let runtime = runtime_with(fixtures::long_list());
+	let rows: Vec<[f32; 4]> = state
+		.sessions_in(SessionGroup::Active)
+		.map(|session| return rect(&runtime, &["session/", session.identifier.as_str()].concat()))
+		.collect();
+
+	assert!(rows.len() >= 2, "the active group holds {} rows", rows.len());
+
+	for pair in rows.windows(2) {
+		assert!(same(pair[1][1] - bottom(pair[0]), 8.0), "the rows are {} points apart", pair[1][1] - bottom(pair[0]));
+	}
+}
+
+#[test]
 fn shell_sidebar_is_260_points_wide() {
 	let runtime = runtime_with(fixtures::row());
 
