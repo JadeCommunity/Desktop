@@ -1022,6 +1022,17 @@ pub fn settings_window() -> ShellState {
 	state.agents[1].state = AgentState::SignInRequired;
 	state.agents[1].hint = Some("Run pi in a terminal and sign in".to_owned());
 	state.settings = plugin_settings();
+	state.settings_window =
+		Some(SettingsWindow { page: SettingsPage::Plugins { open: None }, ..SettingsWindow::default() });
+
+	return state;
+}
+
+/// The settings window of [`settings_window`], on the Appearance page, where it opens.
+#[must_use]
+pub fn settings_appearance() -> ShellState {
+	let mut state = settings_window();
+
 	state.settings_window = Some(SettingsWindow::default());
 
 	return state;

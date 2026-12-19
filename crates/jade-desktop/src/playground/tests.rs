@@ -36,7 +36,7 @@ const COMPONENT_STORIES: [&str; 13] = [
 const JADE_COMPONENT_STORIES: [&str; 4] =
 	["Components/Side by side", "Components/List row", "Components/Form", "Components/Modal"];
 
-const SHELL_STORIES: [&str; 31] = [
+const SHELL_STORIES: [&str; 32] = [
 	"Shell/First open",
 	"Shell/Groups by state",
 	"Shell/A turn starts and ends",
@@ -46,6 +46,7 @@ const SHELL_STORIES: [&str; 31] = [
 	"Shell/Search",
 	"Shell/New session",
 	"Shell/Settings",
+	"Shell/Settings appearance",
 	"Shell/Settings of a plugin",
 	"Session/Claude Code edits and plan",
 	"Session/Pi edit and write",
@@ -160,6 +161,7 @@ fn playground_shell_stories_show_what_their_scenario_says() {
 		("Shell/New session effort", "Smarter"),
 		("Shell/New session top effort", "Max"),
 		("Shell/Settings", "Needs a sign-in · Run pi in a terminal and sign in"),
+		("Shell/Settings appearance", "Follows the appearance of the system"),
 		("Shell/Settings of a plugin", "Changes apply to sessions that start after them."),
 		("Session/Claude Code edits and plan", "Done. Both tasks are recorded"),
 		("Session/Sidebar hidden", "Show the sidebar"),

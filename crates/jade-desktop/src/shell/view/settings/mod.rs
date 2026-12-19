@@ -1,5 +1,6 @@
 //! The settings window (D-0107): the entries of its pages in a column on the left, and the open page on the right. The
-//! Plugins page lists the plugins, and a row opens the page of its plugin with the settings of D-0102.
+//! Appearance page picks the mode and the themes (D-0108). The Plugins page lists the plugins, and a row opens the page
+//! of its plugin with the settings of D-0102.
 
 use rune::El;
 use rune::text;
@@ -10,6 +11,7 @@ use crate::shell::SettingsPage;
 use crate::shell::ShellState;
 use crate::theme::Theme;
 
+mod appearance;
 mod plugin;
 mod plugins;
 
@@ -37,7 +39,11 @@ pub fn settings(state: &ShellState, theme: &Theme, layer: &mut Vec<El>) {
 			.build(theme);
 	});
 
+	// A list that a page opens goes over the window, so it joins the layer after the window.
+	let mut page_layer = Vec::new();
+
 	let page = match &window.page {
+		SettingsPage::Appearance { open } => appearance::page(state, *open, theme, &mut page_layer),
 		SettingsPage::Plugins { open: None } => plugins::page(state, theme),
 		SettingsPage::Plugins { open: Some(plugin) } => plugin::page(state, window, plugin, theme),
 	};
@@ -49,6 +55,8 @@ pub fn settings(state: &ShellState, theme: &Theme, layer: &mut Vec<El>) {
 		.children(page.body)
 		.on_close(|state: &mut ShellState, _| state.close_settings())
 		.build(theme, layer);
+
+	layer.append(&mut page_layer);
 }
 
 /// The title of a page, at the start of its title row.

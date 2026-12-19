@@ -1,5 +1,6 @@
-//! The settings window (D-0107): its pages in a column on the left, and the open page on the right. The page of a
-//! plugin shows its agent's state and the settings of the plugin, which the person changes there (D-0102).
+//! The settings window (D-0107): its pages in a column on the left, and the open page on the right. The Appearance page
+//! picks the mode and the theme of each kind (D-0108), which apply at once. The page of a plugin shows its agent's
+//! state and the settings of the plugin, which the person changes there (D-0102).
 //!
 //! A value that the configuration file sets wins and shows read only (D-0085). A field of text keeps what the person
 //! types as a draft while it has the focus, or while the window refuses it. Return and the loss of the focus send it,
@@ -25,6 +26,9 @@ use rune::TextEdit;
 use super::Intent;
 use super::Refusal;
 use super::ShellState;
+use crate::theme::AppearanceMode;
+use crate::theme::BuiltInTheme;
+use crate::theme::ThemeKind;
 
 /// The keys of the standard settings of an agent (D-0085), in the order the window shows them, before the settings
 /// that its plugin declares.
@@ -61,18 +65,22 @@ pub struct SettingField {
 /// A page of the settings window. Each variant is an entry of the left column, and holds the state of its page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SettingsPage {
+	/// The mode and the themes, with the list of the themes of the kind whose select the person opened.
+	Appearance { open: Option<ThemeKind> },
+
 	/// The list of the plugins, or the page of the plugin that the person opened from its row.
 	Plugins { open: Option<PluginIdentifier> },
 }
 
 impl SettingsPage {
 	/// The entries of the left column, in order. The window opens on the first.
-	pub const ENTRIES: [Self; 1] = [Self::Plugins { open: None }];
+	pub const ENTRIES: [Self; 2] = [Self::Appearance { open: None }, Self::Plugins { open: None }];
 
 	/// What the entry and the title of the page say.
 	#[must_use]
 	pub const fn title(&self) -> &'static str {
 		return match self {
+			Self::Appearance { .. } => "Appearance",
 			Self::Plugins { .. } => "Plugins",
 		};
 	}
@@ -81,6 +89,7 @@ impl SettingsPage {
 	#[must_use]
 	pub const fn key(&self) -> &'static str {
 		return match self {
+			Self::Appearance { .. } => "settings/page/appearance",
 			Self::Plugins { .. } => "settings/page/plugins",
 		};
 	}
@@ -134,6 +143,40 @@ impl ShellState {
 	pub fn close_settings(&mut self) {
 		self.leave_focused_field();
 		self.settings_window = None;
+	}
+
+	/// Draws the window in `mode` from the next frame, and keeps it in the preference file.
+	pub const fn pick_appearance_mode(&mut self, mode: AppearanceMode) {
+		self.appearance.mode = mode;
+	}
+
+	/// Opens the list of the themes of `kind` on the Appearance page, or closes it when it shows. The list of the other
+	/// kind closes.
+	pub fn toggle_theme_list(&mut self, kind: ThemeKind) {
+		if let Some(SettingsWindow { page: SettingsPage::Appearance { open }, .. }) = &mut self.settings_window {
+			*open = (*open != Some(kind)).then_some(kind);
+		}
+	}
+
+	/// Closes the list of themes that shows on the Appearance page.
+	pub const fn close_theme_list(&mut self) {
+		if let Some(SettingsWindow { page: SettingsPage::Appearance { open }, .. }) = &mut self.settings_window {
+			*open = None;
+		}
+	}
+
+	/// Draws the window in the built-in theme called `name` while the appearance is of `kind`, and closes the list. A
+	/// name of another kind changes nothing.
+	pub fn pick_theme(&mut self, kind: ThemeKind, name: &str) {
+		let picked = BuiltInTheme::ALL
+			.into_iter()
+			.find(|theme| return theme.kind() == kind && theme.name() == name);
+
+		if let Some(theme) = picked {
+			self.appearance.pick(kind, theme.into());
+		}
+
+		self.close_theme_list();
 	}
 
 	/// The settings of `plugin`, or `None` before the list of settings holds them.

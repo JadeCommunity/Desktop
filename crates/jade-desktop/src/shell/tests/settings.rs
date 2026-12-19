@@ -170,10 +170,10 @@ fn is_read_only(node: &Value) -> bool {
 		.is_some_and(|states| return states.iter().any(|state| return state == "read-only"));
 }
 
-/// The scenario "Open the settings": the button opens the window on a dimmed backdrop, with Plugins selected and a row
-/// for each plugin.
+/// The scenario "Open the settings": the button opens the window on a dimmed backdrop, on its first page, Appearance
+/// (D-0107), and the entry of Plugins lists a row for each plugin.
 #[test]
-fn settings_button_opens_the_window_on_the_list_of_plugins() {
+fn settings_button_opens_the_window_on_its_first_page_and_plugins_lists_the_plugins() {
 	let (outbox, _) = Outbox::channel();
 	let mut runtime = runtime_with(ShellState { settings: fixtures::plugin_settings(), outbox, ..fixtures::row() });
 
@@ -183,6 +183,15 @@ fn settings_button_opens_the_window_on_the_list_of_plugins() {
 	runtime.frame(0.0);
 
 	assert!(is_open(&runtime), "the window or its backdrop does not show");
+	assert_eq!(page(&runtime), Some(&SettingsPage::Appearance { open: None }));
+	assert!(
+		find_node(&runtime, |node| return node["name"] == "Appearance" && node["current"] == "page").is_some(),
+		"the entry of Appearance is not the current page"
+	);
+
+	runtime.click("settings/page/plugins");
+	runtime.frame(0.0);
+
 	assert_eq!(page(&runtime), Some(&SettingsPage::Plugins { open: None }));
 	assert!(
 		find_node(&runtime, |node| return node["name"] == "Plugins" && node["current"] == "page").is_some(),
@@ -195,7 +204,7 @@ fn settings_button_opens_the_window_on_the_list_of_plugins() {
 
 #[test]
 fn settings_window_lists_its_pages_in_order() {
-	assert_eq!(SettingsPage::ENTRIES.map(|entry| return entry.title()), ["Plugins"]);
+	assert_eq!(SettingsPage::ENTRIES.map(|entry| return entry.title()), ["Appearance", "Plugins"]);
 	assert_eq!(SettingsPage::default(), SettingsPage::ENTRIES[0]);
 }
 
@@ -490,7 +499,7 @@ fn settings_window_closes_on_escape_the_close_button_and_the_backdrop() {
 }
 
 #[test]
-fn settings_window_opens_again_on_the_list_of_plugins() {
+fn settings_window_opens_again_on_its_first_page() {
 	let (mut runtime, _) = page_of("pi");
 
 	runtime.click("close");
@@ -498,7 +507,7 @@ fn settings_window_opens_again_on_the_list_of_plugins() {
 	runtime.click("settings");
 	runtime.frame(0.0);
 
-	assert_eq!(page(&runtime), Some(&SettingsPage::Plugins { open: None }));
+	assert_eq!(page(&runtime), Some(&SettingsPage::ENTRIES[0]));
 }
 
 #[test]

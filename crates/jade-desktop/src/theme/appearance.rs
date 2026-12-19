@@ -109,20 +109,33 @@ impl Appearance {
 		};
 	}
 
-	/// The theme that the window draws in now, when the system's appearance is dark when `system_dark` is.
+	/// Picks `theme` for `kind`.
+	pub fn pick(&mut self, kind: ThemeKind, theme: ThemeIdentifier) {
+		match kind {
+			ThemeKind::Dark => self.dark_theme = theme,
+			ThemeKind::Light => self.light_theme = theme,
+		}
+	}
+
+	/// The theme that draws while the appearance is of `kind`: the one that the person picked for it.
 	///
 	/// A picked theme that is not there, or that is of the other kind, draws as the built-in theme of the kind. The
 	/// preference keeps its identifier, so a theme of a plugin that comes back draws again.
 	#[must_use]
-	pub fn theme(&self, system_dark: bool) -> &'static Theme {
-		let kind = self.kind(system_dark);
+	pub fn drawn(&self, kind: ThemeKind) -> BuiltInTheme {
 		let picked = self.theme_of(kind).as_str();
 
 		let built_in = BuiltInTheme::ALL
 			.into_iter()
 			.find(|theme| return theme.identifier() == picked && theme.kind() == kind);
 
-		return built_in.unwrap_or_else(|| return BuiltInTheme::of_kind(kind)).theme();
+		return built_in.unwrap_or_else(|| return BuiltInTheme::of_kind(kind));
+	}
+
+	/// The theme that the window draws in now, when the system's appearance is dark when `system_dark` is.
+	#[must_use]
+	pub fn theme(&self, system_dark: bool) -> &'static Theme {
+		return self.drawn(self.kind(system_dark)).theme();
 	}
 
 	/// The appearance of the window's own chrome, such as its buttons and the panels of the system that it opens, so

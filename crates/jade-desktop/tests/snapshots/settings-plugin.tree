@@ -79,11 +79,15 @@ kit-root/settings-layer/settings-dialog/body/frame group [180.0 120.0 760.0 520.
 kit-root/settings-layer/settings-dialog/body/frame/navigation group [188.0 128.0 192.0 504.0]
 kit-root/settings-layer/settings-dialog/body/frame/navigation/title group [188.0 128.0 184.0 48.0]
 kit-root/settings-layer/settings-dialog/body/frame/navigation/title/#0 heading [196.0 142.0 54.91 20.0] "Settings"
-kit-root/settings-layer/settings-dialog/body/frame/navigation/entries list [188.0 176.0 184.0 36.0] "Settings"
-kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fplugins listitem [188.0 176.0 184.0 36.0] "Plugins"
-kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fplugins/content group [196.0 184.0 168.0 20.0]
-kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fplugins/content/#0 group [196.0 184.0 168.0 20.0]
-kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fplugins/content/#0/title text [196.0 184.0 168.0 20.0] "Plugins"
+kit-root/settings-layer/settings-dialog/body/frame/navigation/entries list [188.0 176.0 184.0 76.0] "Settings"
+kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fappearance listitem [188.0 176.0 184.0 36.0] "Appearance"
+kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fappearance/content group [196.0 184.0 168.0 20.0]
+kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fappearance/content/#0 group [196.0 184.0 168.0 20.0]
+kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fappearance/content/#0/title text [196.0 184.0 168.0 20.0] "Appearance"
+kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fplugins listitem [188.0 216.0 184.0 36.0] "Plugins"
+kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fplugins/content group [196.0 224.0 168.0 20.0]
+kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fplugins/content/#0 group [196.0 224.0 168.0 20.0]
+kit-root/settings-layer/settings-dialog/body/frame/navigation/entries/#!settings%2Fpage%2Fplugins/content/#0/title text [196.0 224.0 168.0 20.0] "Plugins"
 kit-root/settings-layer/settings-dialog/body/frame/page group [380.0 128.0 552.0 504.0]
 kit-root/settings-layer/settings-dialog/body/frame/page/page-header group [380.0 128.0 552.0 48.0]
 kit-root/settings-layer/settings-dialog/body/frame/page/page-header/#!settings%2Fback button [396.0 138.0 28.0 28.0] "Back to the plugins"
