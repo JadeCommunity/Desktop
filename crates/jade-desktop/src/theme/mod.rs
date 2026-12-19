@@ -20,6 +20,9 @@ mod typography;
 #[cfg(test)]
 mod tests;
 
+pub use appearance::Appearance;
+pub use appearance::AppearanceMode;
+pub use appearance::ThemeIdentifier;
 pub use appearance::ThemeKind;
 pub use built_in::BuiltInTheme;
 pub use colors::ColorTokens;

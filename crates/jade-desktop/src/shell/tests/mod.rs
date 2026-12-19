@@ -1,3 +1,7 @@
+use std::fs;
+use std::path::Path;
+use std::path::PathBuf;
+
 use jade_client::ListStatus;
 use jade_client::Listing;
 use jade_protocol::AgentState;
@@ -8,9 +12,12 @@ use jade_protocol::Timestamp;
 use rune::ElementInfo;
 use rune::Env;
 use rune::Runtime;
+use tempfile::TempDir;
 
 use super::Agent;
 use super::ConnectionState;
+use super::PreferenceFile;
+use super::Preferences;
 use super::SessionGroup;
 use super::ShellState;
 use super::age;
@@ -22,6 +29,7 @@ use crate::theme::BuiltInTheme;
 use crate::theme::Sizes;
 
 mod accessibility;
+mod appearance;
 mod composer;
 mod layout;
 mod new_session;
@@ -53,6 +61,31 @@ fn runtime_with(state: ShellState) -> Runtime<ShellState> {
 	runtime.frame(0.0);
 
 	return runtime;
+}
+
+/// A window that reads its preferences from the file at `path`, as a launch does.
+fn launch(path: &Path) -> Runtime<ShellState> {
+	let (file, preferences) = PreferenceFile::open(path.to_path_buf());
+	let mut state = fixtures::row();
+
+	state.restore_preferences(file, preferences);
+
+	return runtime_with(state);
+}
+
+/// A temporary folder, and the path of a preference file in it.
+fn preference_file() -> (TempDir, PathBuf) {
+	let folder = tempfile::tempdir().expect("a temporary folder is created");
+	let path = folder.path().join("profiles").join("Personal.json");
+
+	return (folder, path);
+}
+
+/// What the preference file at `path` holds.
+fn saved(path: &Path) -> Preferences {
+	let contents = fs::read(path).expect("the preference file is written");
+
+	return serde_json::from_slice(&contents).expect("the preference file reads");
 }
 
 /// Longer than the sidebar's spring takes to come to rest, in seconds.

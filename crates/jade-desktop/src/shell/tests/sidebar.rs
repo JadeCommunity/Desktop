@@ -2,20 +2,20 @@
 //! button hides and shows the sidebar, and the window keeps both across launches (T-0077).
 
 use std::fs;
-use std::path::Path;
 use std::path::PathBuf;
 
 use rune::Runtime;
-use tempfile::TempDir;
 
 use super::element;
+use super::launch;
+use super::preference_file;
 use super::rect;
 use super::rest;
 use super::right;
 use super::runtime_with;
 use super::same;
+use super::saved;
 use super::window_chrome;
-use crate::shell::PreferenceFile;
 use crate::shell::Preferences;
 use crate::shell::ShellState;
 use crate::shell::fixtures;
@@ -50,31 +50,6 @@ fn drag_edge(runtime: &mut Runtime<ShellState>, distance: f32) {
 
 	runtime.pointer_up(horizontal + distance, vertical);
 	rest(runtime);
-}
-
-/// A window that reads its preferences from the file at `path`, as a launch does.
-fn launch(path: &Path) -> Runtime<ShellState> {
-	let (file, preferences) = PreferenceFile::open(path.to_path_buf());
-	let mut state = fixtures::row();
-
-	state.restore_preferences(file, preferences);
-
-	return runtime_with(state);
-}
-
-/// A temporary folder, and the path of a preference file in it.
-fn preference_file() -> (TempDir, PathBuf) {
-	let folder = tempfile::tempdir().expect("a temporary folder is created");
-	let path = folder.path().join("profiles").join("Personal.json");
-
-	return (folder, path);
-}
-
-/// What the preference file at `path` holds.
-fn saved(path: &Path) -> Preferences {
-	let contents = fs::read(path).expect("the preference file is written");
-
-	return serde_json::from_slice(&contents).expect("the preference file reads");
 }
 
 /// The width of the sidebar as the window draws it.
@@ -190,7 +165,7 @@ fn sidebar_drag_writes_the_width_once_when_it_ends() {
 	runtime.pointer_up(pointer, vertical);
 	rest(&mut runtime);
 
-	assert_eq!(saved(&path), Preferences { sidebar_width: 316.0, sidebar_open: true, model: None });
+	assert_eq!(saved(&path), Preferences { sidebar_width: 316.0, sidebar_open: true, ..Preferences::default() });
 }
 
 #[test]

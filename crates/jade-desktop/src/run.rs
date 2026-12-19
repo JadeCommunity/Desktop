@@ -44,7 +44,9 @@ pub fn run() -> ExitCode {
 		state.restore_preferences(file, preferences);
 	}
 
-	let application = application().with_state(state);
+	// The window's buttons and the panels it opens take the mode of the file from the start, as the view does.
+	let color_scheme = state.appearance.color_scheme();
+	let application = application().with_state(state).color_scheme(color_scheme);
 	let _runtime_context = runtime.enter();
 	let _connection = connect(&application.handle(), intents);
 

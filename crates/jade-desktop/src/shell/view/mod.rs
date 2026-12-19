@@ -8,7 +8,6 @@ use rune::Tx;
 use super::ShellState;
 use crate::components::SplitView;
 use crate::components::with_overlays;
-use crate::theme::BuiltInTheme;
 
 mod asks;
 mod composer;
@@ -25,9 +24,12 @@ mod sidebar;
 mod transcript;
 
 /// The window: the sidebar and the main panel, and over them the overlays that the views open.
+///
+/// It draws in the theme that the appearance picks now. Rune runs the view again when the system's appearance changes,
+/// so the window follows macOS under the system's mode with no observer of its own.
 #[must_use]
 pub fn view(state: &ShellState, context: &mut Cx<ShellState>) -> El {
-	let theme = BuiltInTheme::JadeDark.theme();
+	let theme = state.appearance.theme(context.system_dark());
 	let traffic_lights = context.titlebar_inset();
 	let mut layer = Vec::new();
 	let (main, mut top_row) = main_area::main_area(state, theme, &mut layer);
