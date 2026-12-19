@@ -10,8 +10,8 @@
 pub use self::action::Action;
 pub use self::command::Command;
 pub use self::listing::Listing;
+pub use self::listing::Reading;
 pub use self::listing::listing;
-pub use self::listing::models;
 
 use self::record::Record;
 use self::session::Session;

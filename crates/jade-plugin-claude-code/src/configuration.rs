@@ -46,8 +46,13 @@ pub struct Model {
 
 impl Model {
 	/// The model as the list of agents shows it (T-0078). Its efforts are the
-	/// values that the effort of a session takes.
-	pub fn describe(&self) -> AgentModel {
+	/// values that the effort of a session takes, and `default_effort` is its
+	/// default when the model offers it (T-0088).
+	pub fn describe(&self, default_effort: Option<&str>) -> AgentModel {
+		let default_effort = default_effort
+			.filter(|effort| return self.supported_effort_levels.iter().any(|level| return level == effort))
+			.map(str::to_owned);
+
 		return AgentModel {
 			value: self.value.clone(),
 			name: self.name(),
@@ -57,6 +62,7 @@ impl Model {
 				.iter()
 				.map(|level| return effort_choice(level))
 				.collect(),
+			default_effort,
 		};
 	}
 
@@ -75,6 +81,15 @@ pub fn read_models(response: &Value) -> Vec<Model> {
 		.cloned()
 		.and_then(|models| return serde_json::from_value(models).ok())
 		.unwrap_or_default();
+}
+
+/// The effort of an answer to `get_settings`: the one that applies, from
+/// `--effort`, from the person's settings, or else Claude Code's own. The
+/// answer holds the person's variables and tokens too, which this leaves alone.
+pub fn applied_effort(response: &Value) -> Option<String> {
+	return Settings::deserialize(response)
+		.ok()
+		.and_then(|settings| return settings.applied.effort);
 }
 
 /// An effort level of Claude Code, as a choice for the person.
@@ -108,8 +123,7 @@ pub struct Configuration {
 	known: bool,
 }
 
-/// The part of the answer to `get_settings` that the driver reads. The answer
-/// holds the person's variables and tokens too, which the driver leaves alone.
+/// The part of the answer to `get_settings` that the driver reads.
 #[derive(Debug, Deserialize)]
 struct Settings {
 	applied: AppliedSettings,
@@ -138,9 +152,7 @@ impl Configuration {
 	/// Reads the effort from the answer to `get_settings`. Returns whether it
 	/// changed.
 	pub fn read_settings(&mut self, response: &Value) -> bool {
-		let effort = Settings::deserialize(response)
-			.ok()
-			.and_then(|settings| return settings.applied.effort);
+		let effort = applied_effort(response);
 
 		if effort.is_none() || effort == self.effort {
 			return false;

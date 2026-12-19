@@ -183,7 +183,8 @@ async fn real_agent_pi_starts_with_a_picked_model() {
 }
 
 /// The host lists the models of both agents after it detects them, each with
-/// the values that a session's options take.
+/// the values that a session's options take, and with the effort that the
+/// agent gives it when the person picks none (T-0088).
 async fn models_of_both_agents() {
 	let host = Host::start().await;
 
@@ -200,7 +201,23 @@ async fn models_of_both_agents() {
 		"every model of Claude Code has efforts: {claude_code:?}"
 	);
 
+	// Claude Code applies an effort to every model, its own when the person set none.
+	let offers_its_default = |model: &AgentModel| {
+		return model
+			.default_effort
+			.as_ref()
+			.is_some_and(|default| return model.efforts.iter().any(|effort| return effort.value == *default));
+	};
+
+	assert!(
+		claude_code.iter().all(offers_its_default),
+		"every model of Claude Code starts on one of its efforts: {claude_code:?}"
+	);
+
 	assert!(pi.iter().all(|model| return model.value.contains('/')), "each value of Pi names its provider: {pi:?}");
+
+	// Pi starts on the person's default thinking level, which the models that reason offer.
+	assert!(pi.iter().any(offers_its_default), "a model of Pi starts on one of its efforts: {pi:?}");
 }
 
 /// The person picks a model of Pi with the thinking level `low`. Pi starts on

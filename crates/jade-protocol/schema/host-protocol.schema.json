@@ -93,6 +93,13 @@
 		"AgentModel": {
 			"description": "A model that an agent offers, before any session exists (D-0101).",
 			"properties": {
+				"defaultEffort": {
+					"description": "The value, among `efforts`, of the effort that the agent gives a\nsession of this model when the person picks none: the default that the\nperson set in the agent, or else the agent's own (T-0088). Nothing when\nthe agent does not say, or when its default is not one of `efforts`.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
 				"description": {
 					"type": [
 						"string",
