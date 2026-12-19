@@ -24,6 +24,7 @@ use tokio::task::JoinHandle;
 pub const SESSION_LIST: &str = include_str!("fixtures/session-list.json");
 pub const AGENT_LIST: &str = include_str!("fixtures/agent-list.json");
 pub const PROJECT_LIST: &str = include_str!("fixtures/project-list.json");
+pub const SETTING_LIST: &str = include_str!("fixtures/setting-list.json");
 pub const SESSION_LIST_AFTER_RESTART: &str = include_str!("fixtures/session-list-after-restart.json");
 pub const AGENT_LIST_AFTER_RESTART: &str = include_str!("fixtures/agent-list-after-restart.json");
 pub const PROJECT_LIST_AFTER_RESTART: &str = include_str!("fixtures/project-list-after-restart.json");
@@ -37,6 +38,7 @@ pub const INDEX_SNAPSHOT: &str = include_str!("fixtures/index-snapshot.json");
 pub const AGENT_INSTALLED: &str = include_str!("fixtures/agents-agent-installed.json");
 pub const PROJECT_ADDED: &str = include_str!("fixtures/projects-project-added.json");
 pub const PROJECT_REMOVED: &str = include_str!("fixtures/projects-project-removed.json");
+pub const SETTINGS_CHANGED: &str = include_str!("fixtures/settings-plugin-changed.json");
 
 pub fn value(recorded: &str) -> Result<Value, serde_json::Error> {
 	return serde_json::from_str(recorded);
@@ -60,6 +62,10 @@ where
 pub struct Feed {
 	pub topic: HostTopic,
 	member: &'static str,
+
+	/// The member that tells two entries apart.
+	key: &'static str,
+
 	entries: Mutex<Vec<Value>>,
 
 	/// How many times a client asked for the list.
@@ -69,8 +75,14 @@ pub struct Feed {
 impl Feed {
 	/// A feed that holds the entries of a recorded list. The topic starts at
 	/// the recorded sequence number, with updates of a kind that no client
-	/// knows, so that the list and the topic agree.
-	pub fn new(member: &'static str, recorded: &str, retention: usize) -> Result<Arc<Self>, Box<dyn Error>> {
+	/// knows, so that the list and the topic agree. The entries are told apart
+	/// by their member `key`.
+	pub fn new(
+		member: &'static str,
+		key: &'static str,
+		recorded: &str,
+		retention: usize,
+	) -> Result<Arc<Self>, Box<dyn Error>> {
 		let list = value(recorded)?;
 		let entries = list[member].as_array().ok_or("the recorded list has no entries")?.clone();
 		let sequence = list["sequence"].as_u64().ok_or("the recorded list has no sequence")?;
@@ -81,7 +93,7 @@ impl Feed {
 			topic.publish(json!({ "kind": format!("{member}/recorded") }));
 		}
 
-		return Ok(Arc::new(Self { topic, member, entries: Mutex::new(entries), requests: AtomicUsize::new(0) }));
+		return Ok(Arc::new(Self { topic, member, key, entries: Mutex::new(entries), requests: AtomicUsize::new(0) }));
 	}
 
 	/// The result of the list method.
@@ -117,7 +129,7 @@ impl Feed {
 		let entry = Value::Object(entry);
 
 		return self.publish(payload, |entries| {
-			match entries.iter_mut().find(|held| return held["identifier"] == entry["identifier"]) {
+			match entries.iter_mut().find(|held| return held[self.key] == entry[self.key]) {
 				Some(held) => *held = entry,
 				None => entries.push(entry),
 			}
@@ -151,13 +163,14 @@ impl Feed {
 	}
 }
 
-/// A host that serves the three lists and their topics, with the entries of
+/// A host that serves the four lists and their topics, with the entries of
 /// recorded lists. It serves on the socket of a state directory, as
 /// `TestHost` of the connection tests does.
 pub struct ListHost {
 	pub sessions: Arc<Feed>,
 	pub agents: Arc<Feed>,
 	pub projects: Arc<Feed>,
+	pub settings: Arc<Feed>,
 	pub run: RunIdentifier,
 	server: Option<Server>,
 	task: Option<JoinHandle<()>>,
@@ -165,22 +178,33 @@ pub struct ListHost {
 
 impl ListHost {
 	pub fn new(retention: usize, sessions: &str, agents: &str, projects: &str) -> Result<Self, Box<dyn Error>> {
-		let sessions = Feed::new("sessions", sessions, retention)?;
-		let agents = Feed::new("agents", agents, retention)?;
-		let projects = Feed::new("projects", projects, retention)?;
+		let sessions = Feed::new("sessions", "identifier", sessions, retention)?;
+		let agents = Feed::new("agents", "identifier", agents, retention)?;
+		let projects = Feed::new("projects", "identifier", projects, retention)?;
+		let settings = Feed::new("plugins", "plugin", SETTING_LIST, retention)?;
 
 		let router = Router::new()
 			.topic("index", sessions.topic.clone())
 			.topic("agents", agents.topic.clone())
 			.topic("projects", projects.topic.clone())
+			.topic("settings", settings.topic.clone())
 			.query("session/list", answer(&sessions))
 			.query("agent/list", answer(&agents))
 			.query("project/list", answer(&projects))
+			.query("setting/list", answer(&settings))
 			.query("echo", |parameters| async move { Ok(parameters.unwrap_or(Value::Null)) });
 
 		let server = Server::new(router);
 
-		return Ok(Self { sessions, agents, projects, run: server.run().clone(), server: Some(server), task: None });
+		return Ok(Self {
+			sessions,
+			agents,
+			projects,
+			settings,
+			run: server.run().clone(),
+			server: Some(server),
+			task: None,
+		});
 	}
 
 	/// A host with the first recorded lists, whose topics keep the last

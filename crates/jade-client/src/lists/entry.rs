@@ -1,6 +1,8 @@
 use crate::SubscriptionError;
 use jade_protocol::Agent;
 use jade_protocol::AgentIdentifier;
+use jade_protocol::PluginIdentifier;
+use jade_protocol::PluginSettings;
 use jade_protocol::Project;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::Session;
@@ -13,6 +15,7 @@ use jade_protocol::method::Method;
 use jade_protocol::method::NoError;
 use jade_protocol::method::ProjectList;
 use jade_protocol::method::SessionList;
+use jade_protocol::method::SettingList;
 use thiserror::Error;
 
 /// What a list method returned: the entries, and the sequence number of the
@@ -130,6 +133,29 @@ impl Entry for Project {
 			Update::Project(project) => Change::Upsert(project),
 			Update::ProjectRemoved(removed) => Change::Remove(removed.project),
 			Update::ProjectsSnapshot(snapshot) => Change::Replace(snapshot.projects),
+			_ => Change::Nothing,
+		};
+	}
+}
+
+impl Entry for PluginSettings {
+	type Key = PluginIdentifier;
+	type ListMethod = SettingList;
+
+	const TOPIC: Topic = Topic::Settings;
+
+	fn key(&self) -> &Self::Key {
+		return &self.plugin;
+	}
+
+	fn loaded(result: <Self::ListMethod as Method>::Result) -> Loaded<Self> {
+		return Loaded { entries: result.plugins, sequence: result.sequence };
+	}
+
+	fn change(update: Update) -> Change<Self> {
+		return match update {
+			Update::SettingsPlugin(settings) => Change::Upsert(settings),
+			Update::SettingsSnapshot(snapshot) => Change::Replace(snapshot.plugins),
 			_ => Change::Nothing,
 		};
 	}
