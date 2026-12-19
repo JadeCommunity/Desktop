@@ -34,7 +34,7 @@ const COMPONENT_STORIES: [&str; 13] = [
 	"Shell/Sidebar",
 ];
 
-const JADE_COMPONENT_STORIES: [&str; 1] = ["Components/Side by side"];
+const JADE_COMPONENT_STORIES: [&str; 3] = ["Components/Side by side", "Components/Form", "Components/Modal"];
 
 const SHELL_STORIES: [&str; 29] = [
 	"Shell/First open",
@@ -235,6 +235,27 @@ fn playground_jade_components_story_shows_every_component() {
 	] {
 		assert!(tree.contains(label), "Components/Side by side does not show {label}");
 	}
+}
+
+#[test]
+fn playground_form_stories_show_every_field() {
+	for story in ["Components/Form", "Components/Modal"] {
+		let tree = runtime_on(story).accessibility_json().to_string();
+
+		for label in
+			["Program", "Reset", "Arguments", "Set in the configuration file", "Enter a whole number", "Verbose"]
+		{
+			assert!(tree.contains(label), "{story} does not show {label}");
+		}
+	}
+}
+
+#[test]
+fn playground_modal_story_shows_its_title_and_line() {
+	let tree = runtime_on("Components/Modal").accessibility_json().to_string();
+
+	assert!(tree.contains("Settings"));
+	assert!(tree.contains("Changes apply to sessions that start after them."));
 }
 
 #[test]

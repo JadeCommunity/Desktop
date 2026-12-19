@@ -8,7 +8,8 @@ use crate::theme::dark;
 /// Gives the button its press handler.
 type Bind = Box<dyn FnOnce(rune_kit::Button) -> rune_kit::Button>;
 
-/// A button with a label: the primary action of a screen, on the accent, or a secondary action beside it.
+/// A button with a label: the primary action of a screen, on the accent, a secondary action beside it, or a quiet action
+/// inside a form.
 pub struct Button {
 	label: String,
 	variant: ButtonVariant,
@@ -33,6 +34,13 @@ impl Button {
 	#[must_use]
 	pub fn danger(label: impl Into<String>) -> Self {
 		return Self::of_variant(label, ButtonVariant::Danger);
+	}
+
+	/// A small action inside a form that stays out of the way of the fields, such as resetting one: muted text on no
+	/// surface until the pointer rests on it, as tall as the smallest target.
+	#[must_use]
+	pub fn quiet(label: impl Into<String>) -> Self {
+		return Self::of_variant(label, ButtonVariant::GhostMuted);
 	}
 
 	/// Whether the button can be pressed now. A disabled button keeps its press handler and never calls it.
@@ -64,7 +72,12 @@ impl Button {
 			button = press(button);
 		}
 
-		return button.build(kit).h(theme.sizes.control_height);
+		let height = match self.variant {
+			ButtonVariant::GhostMuted => theme.sizes.minimum_target,
+			_ => theme.sizes.control_height,
+		};
+
+		return button.build(kit).h(height);
 	}
 
 	fn of_variant(label: impl Into<String>, variant: ButtonVariant) -> Self {

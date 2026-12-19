@@ -60,6 +60,9 @@ pub struct Sizes {
 
 	/// The line that divides two regions of the window.
 	pub divider: f32,
+
+	/// The width of a window over the shell that holds a form, such as the settings.
+	pub modal_width: f32,
 }
 
 impl Sizes {
@@ -84,6 +87,7 @@ impl Sizes {
 			status_mark: 8.0,
 			spinner: 12.0,
 			divider: 1.0,
+			modal_width: 560.0,
 		};
 	}
 }
