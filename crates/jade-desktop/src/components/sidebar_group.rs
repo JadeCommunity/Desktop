@@ -17,7 +17,8 @@ type Bind = Box<dyn FnOnce(El) -> El>;
 /// A titled group of rows in the sidebar that folds: its title, how many rows it holds and a chevron, then the rows.
 ///
 /// Jade draws it itself rather than with rune-kit's section, whose header has no room for the 24 points above and the
-/// 8 below that D-0091 asks for.
+/// 8 below that D-0091 asks for. The rows sit 8 points apart, a step of the spacing scale more than the 4 that rune-kit
+/// leaves, which the owner asked for (T-0091).
 pub struct SidebarGroup {
 	key: String,
 	title: String,
@@ -123,7 +124,7 @@ impl SidebarGroup {
 			.child(header);
 
 		if !self.folded {
-			group = group.children(self.rows);
+			group = group.child(col().key("rows").w_full().gap(spacing.small).children(self.rows));
 		}
 
 		return group;
