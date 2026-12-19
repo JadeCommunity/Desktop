@@ -29,6 +29,9 @@ type Toggle<S> = Box<dyn Fn(&mut S)>;
 /// Moves the handle to a stop.
 type Choose<S> = Rc<dyn Fn(&mut S, usize)>;
 
+/// The width of the ring around the focused track, and its distance from the track, as rune-kit's controls draw theirs.
+const FOCUS_RING: f32 = 2.0;
+
 /// What the two ends of the track say.
 const FASTER: &str = "Faster";
 const SMARTER: &str = "Smarter";
@@ -209,6 +212,7 @@ where
 			.h(height)
 			.radius(theme.radii.small)
 			.fill(colors.background_raised)
+			.focus_ring(FOCUS_RING, FOCUS_RING, colors.focus_ring)
 			.label(self.label.as_str())
 			.range_value(
 				f64::from(u16::try_from(current).unwrap_or(u16::MAX)),
