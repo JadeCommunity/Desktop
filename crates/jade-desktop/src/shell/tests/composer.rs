@@ -177,6 +177,22 @@ fn composer_shows_a_prompt_that_the_host_lost_as_not_sent_with_its_text() {
 }
 
 #[test]
+fn composer_sends_with_one_click_while_the_list_of_commands_is_open() {
+	let (mut runtime, mut intents) = window(fixtures::with_slash_commands());
+
+	sent(&mut intents);
+	type_in(&mut runtime, "/c");
+
+	assert!(tree(&runtime).contains("/compact"), "the list of commands did not open");
+
+	runtime.click("composer/send");
+	runtime.frame(0.0);
+
+	assert_eq!(sent(&mut intents), [Intent::Prompt { session: session(&runtime), text: "/c".to_owned() }]);
+	assert!(!tree(&runtime).contains("/compact"), "the list of commands stayed open");
+}
+
+#[test]
 fn composer_stops_the_running_turn() {
 	let (mut runtime, mut intents) = window(fixtures::open_running_turn());
 
