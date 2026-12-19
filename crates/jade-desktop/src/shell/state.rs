@@ -34,6 +34,7 @@ use super::is_running;
 use super::session_title;
 use super::system_now;
 use crate::components::PaneState;
+use crate::theme::Appearance;
 
 /// How much the clock of the rows may lag behind: they read the time since the last activity in whole minutes.
 const CLOCK_STEP_MILLISECONDS: u64 = 30_000;
@@ -101,6 +102,9 @@ pub struct ShellState {
 
 	/// The model that the person used last, which a new session starts on (D-0101). The preference file keeps it.
 	pub model_used_last: Option<ModelPick>,
+
+	/// The mode and the themes that the person picked, which the view draws in (D-0108). The preference file keeps it.
+	pub appearance: Appearance,
 }
 
 impl Default for ShellState {
@@ -126,6 +130,7 @@ impl Default for ShellState {
 			settings: Vec::new(),
 			settings_window: None,
 			model_used_last: None,
+			appearance: Appearance::default(),
 		};
 	}
 }
@@ -300,14 +305,16 @@ impl ShellState {
 		}
 	}
 
-	/// Writes the width of the sidebar, whether it shows and the model used last to the preference file when they
-	/// changed. While the person drags the edge of the sidebar it waits, so that a drag writes once, when it ends.
+	/// Writes the width of the sidebar, whether it shows, the model used last and the appearance to the preference file
+	/// when they changed. While the person drags the edge of the sidebar it waits, so that a drag writes once, when it
+	/// ends.
 	pub fn keep_preferences(&mut self) {
 		if self.sidebar.is_resizing() {
 			return;
 		}
 
-		self.preferences.keep(&self.sidebar, self.model_used_last.as_ref());
+		self.preferences
+			.keep(&self.sidebar, self.model_used_last.as_ref(), &self.appearance);
 	}
 
 	/// Moves the clock of the window to `now`, and returns whether the view must draw again.

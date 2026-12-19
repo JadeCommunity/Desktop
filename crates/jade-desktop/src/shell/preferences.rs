@@ -1,6 +1,6 @@
 //! What the window keeps between launches, apart from what the host keeps: the sidebar's width and whether it shows,
-//! and the model used last, which a new session starts on (D-0101). The file sits in the operating system's folder for
-//! application settings, one per profile (D-0046).
+//! the model used last, which a new session starts on (D-0101), and the appearance (D-0108). The file sits in the
+//! operating system's folder for application settings, one per profile (D-0046).
 
 use std::env;
 use std::ffi::OsString;
@@ -17,6 +17,7 @@ use serde::Serialize;
 use super::ModelPick;
 use super::ShellState;
 use crate::components::PaneState;
+use crate::theme::Appearance;
 use crate::theme::Sizes;
 
 /// The client preferences of one profile.
@@ -32,20 +33,34 @@ pub struct Preferences {
 	/// changed in an open session. A new session starts on it while its agent can start one.
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub model: Option<ModelPick>,
+
+	/// The mode and the themes that the person picked. A file from before them reads as the appearance of a first
+	/// launch.
+	pub appearance: Appearance,
 }
 
 impl Default for Preferences {
-	/// The sidebar of a first launch: open, at the width of D-0091, and no model used yet.
+	/// The sidebar of a first launch: open, at the width of D-0091, no model used yet, and the system's appearance.
 	fn default() -> Self {
-		return Self { sidebar_width: Sizes::standard().sidebar_width, sidebar_open: true, model: None };
+		return Self {
+			sidebar_width: Sizes::standard().sidebar_width,
+			sidebar_open: true,
+			model: None,
+			appearance: Appearance::default(),
+		};
 	}
 }
 
 impl Preferences {
-	/// What `sidebar` shows now, and `model`.
+	/// What `sidebar` shows now, `model` and `appearance`.
 	#[must_use]
-	pub fn of(sidebar: &PaneState, model: Option<&ModelPick>) -> Self {
-		return Self { sidebar_width: sidebar.width(), sidebar_open: sidebar.is_open(), model: model.cloned() };
+	pub fn of(sidebar: &PaneState, model: Option<&ModelPick>, appearance: &Appearance) -> Self {
+		return Self {
+			sidebar_width: sidebar.width(),
+			sidebar_open: sidebar.is_open(),
+			model: model.cloned(),
+			appearance: appearance.clone(),
+		};
 	}
 
 	/// The sidebar that these preferences describe, with its width brought within the limits that a drag of its edge
@@ -64,12 +79,13 @@ impl Preferences {
 		return sidebar.collapsed();
 	}
 
-	/// Whether these preferences are what `sidebar` shows and `model`. It compares without copying the model, as the
-	/// window asks on every frame.
-	fn describe(&self, sidebar: &PaneState, model: Option<&ModelPick>) -> bool {
+	/// Whether these preferences are what `sidebar` shows, `model` and `appearance`. It compares without copying the
+	/// model or the appearance, as the window asks on every frame.
+	fn describe(&self, sidebar: &PaneState, model: Option<&ModelPick>, appearance: &Appearance) -> bool {
 		return self.sidebar_width.to_bits() == sidebar.width().to_bits()
 			&& self.sidebar_open == sidebar.is_open()
-			&& self.model.as_ref() == model;
+			&& self.model.as_ref() == model
+			&& self.appearance == *appearance;
 	}
 }
 
@@ -105,15 +121,16 @@ impl PreferenceFile {
 		return (Self { path: Some(path), saved: preferences.clone() }, preferences);
 	}
 
-	/// Writes what `sidebar` shows and `model` when they differ from what the file holds. The contents go to a temporary
-	/// file first, which then takes the place of the file, so that a crash leaves the old file or the new one and never a
-	/// part of either. A write that fails is reported on standard error, and the next change tries again.
-	pub fn keep(&mut self, sidebar: &PaneState, model: Option<&ModelPick>) {
-		if self.saved.describe(sidebar, model) {
+	/// Writes what `sidebar` shows, `model` and `appearance` when they differ from what the file holds. The contents go
+	/// to a temporary file first, which then takes the place of the file, so that a crash leaves the old file or the new
+	/// one and never a part of either. A write that fails is reported on standard error, and the next change tries
+	/// again.
+	pub fn keep(&mut self, sidebar: &PaneState, model: Option<&ModelPick>, appearance: &Appearance) {
+		if self.saved.describe(sidebar, model, appearance) {
 			return;
 		}
 
-		self.saved = Preferences::of(sidebar, model);
+		self.saved = Preferences::of(sidebar, model, appearance);
 
 		let Some(path) = &self.path else {
 			return;
@@ -179,10 +196,12 @@ fn report(path: &Path, problem: &str, error: &dyn std::error::Error) {
 }
 
 impl ShellState {
-	/// Takes the preferences that `file` held at launch: the sidebar, and the model that a new session starts on.
+	/// Takes the preferences that `file` held at launch: the sidebar, the model that a new session starts on, and the
+	/// appearance.
 	pub fn restore_preferences(&mut self, file: PreferenceFile, preferences: Preferences) {
 		self.sidebar = preferences.sidebar();
 		self.model_used_last = preferences.model;
+		self.appearance = preferences.appearance;
 		self.preferences = file;
 	}
 }
