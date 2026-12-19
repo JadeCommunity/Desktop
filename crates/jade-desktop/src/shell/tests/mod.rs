@@ -762,6 +762,7 @@ const COMPONENT_SOURCES: &[(&str, &str)] = &[
 	("components/completion_list.rs", include_str!("../../components/completion_list.rs")),
 	("components/confirmation.rs", include_str!("../../components/confirmation.rs")),
 	("components/layers.rs", include_str!("../../components/layers.rs")),
+	("components/list_row.rs", include_str!("../../components/list_row.rs")),
 	("components/option_select.rs", include_str!("../../components/option_select.rs")),
 	("components/diff_card.rs", include_str!("../../components/diff_card.rs")),
 	("components/effort_slider.rs", include_str!("../../components/effort_slider.rs")),
