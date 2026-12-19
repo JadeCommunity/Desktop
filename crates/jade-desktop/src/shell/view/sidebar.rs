@@ -12,7 +12,7 @@ use crate::components::IconButton;
 use crate::components::SearchField;
 use crate::components::Sidebar;
 use crate::components::SidebarGroup;
-use crate::icons::generated::REICON_EDIT;
+use crate::icons::generated::REICON_PLUS;
 use crate::icons::generated::REICON_SETTINGS;
 use crate::icons::generated::REICON_SIDEBAR;
 use crate::shell::SessionGroup;
@@ -128,7 +128,7 @@ fn tools(state: &ShellState, theme: &Theme) -> El {
 		.items_center()
 		.child(col().key("search").grow(1.0).shrink().child(search))
 		.child(
-			IconButton::new(&REICON_EDIT, "New session")
+			IconButton::new(&REICON_PLUS, "New session")
 				.on_press(|state: &mut ShellState, _| state.start_new_session())
 				.build()
 				.key("new-session"),
