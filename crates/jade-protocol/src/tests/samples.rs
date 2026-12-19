@@ -532,7 +532,7 @@ pub fn agents() -> Vec<Agent> {
 		.collect();
 }
 
-/// A model with a description and efforts, and one with neither.
+/// A model with a description, efforts and a default effort, and one with none of them.
 pub fn agent_models() -> Vec<AgentModel> {
 	let effort = |value: &str, name: &str| {
 		return ConfigurationOptionChoice { value: value.to_owned(), name: name.to_owned(), description: None };
@@ -544,8 +544,15 @@ pub fn agent_models() -> Vec<AgentModel> {
 			name: "Opus".to_owned(),
 			description: Some("Opus 5.5 · Best for everyday, complex tasks".to_owned()),
 			efforts: vec![effort("low", "Low"), effort("high", "High")],
+			default_effort: Some("high".to_owned()),
 		},
-		AgentModel { value: "local".to_owned(), name: "Local".to_owned(), description: None, efforts: Vec::new() },
+		AgentModel {
+			value: "local".to_owned(),
+			name: "Local".to_owned(),
+			description: None,
+			efforts: Vec::new(),
+			default_effort: None,
+		},
 	];
 }
 

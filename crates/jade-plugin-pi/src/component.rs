@@ -7,6 +7,7 @@ use crate::detection::Support;
 use crate::driver::Action;
 use crate::driver::Command;
 use crate::driver::Driver;
+use crate::driver::Reading;
 use crate::driver::SessionStart;
 use bindings::exports::jade::host::agents;
 use bindings::exports::jade::host::driver;
@@ -42,6 +43,9 @@ pub mod bindings {
 thread_local! {
 	/// What the driver learned about each session. The instance keeps it between calls.
 	static DRIVER: RefCell<Driver> = RefCell::new(Driver::default());
+
+	/// What the listing of the models has read so far. A new listing starts it again.
+	static LISTING: RefCell<Reading> = RefCell::new(Reading::default());
 }
 
 struct Plugin;
@@ -135,16 +139,18 @@ impl driver::Guest for Plugin {
 	}
 
 	fn list_models(_agent: String, _settings: Vec<Setting>) -> driver::Listing {
-		let listing = crate::driver::listing();
+		LISTING.replace(Reading::default());
 
-		let mut input = listing.input.to_string();
-		input.push('\n');
+		let listing = crate::driver::listing();
+		let input: String = listing.input.iter().map(|command| return format!("{command}\n")).collect();
 
 		return driver::Listing { arguments: listing.arguments, environment: Vec::new(), input: input.into_bytes() };
 	}
 
 	fn on_listing_output(_agent: String, line: String) -> Option<String> {
-		return crate::driver::models(&line).map(|models| return json(&models));
+		let models = LISTING.with_borrow_mut(|reading| return reading.read(&line));
+
+		return models.map(|models| return json(&models));
 	}
 }
 

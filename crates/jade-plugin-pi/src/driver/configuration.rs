@@ -115,7 +115,8 @@ fn model_option(current: &Model, models: &[Model]) -> ConfigurationOption {
 /// A model as the list of agents shows it (T-0078). Its efforts are the
 /// thinking levels that a session offers for it, and none when the session
 /// would show no thinking level, as for a model that does not reason.
-pub fn agent_model(model: &Model) -> AgentModel {
+/// `default_level` is its default effort when it offers that level (T-0088).
+pub fn agent_model(model: &Model, default_level: Option<&str>) -> AgentModel {
 	let choice = model_choice(model);
 	let levels = model.thinking_levels();
 
@@ -125,7 +126,17 @@ pub fn agent_model(model: &Model) -> AgentModel {
 		efforts.extend(levels.into_iter().map(level_choice));
 	}
 
-	return AgentModel { value: choice.value, name: choice.name, description: choice.description, efforts };
+	let default_effort = default_level
+		.filter(|level| return efforts.iter().any(|effort| return effort.value == *level))
+		.map(str::to_owned);
+
+	return AgentModel {
+		value: choice.value,
+		name: choice.name,
+		description: choice.description,
+		efforts,
+		default_effort,
+	};
 }
 
 fn model_choice(model: &Model) -> ConfigurationOptionChoice {

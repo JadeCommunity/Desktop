@@ -180,18 +180,26 @@ async fn claude_code_lists_its_models_through_the_component_as_the_recording_exp
 
 	let listing = within(plugin.list_models(AGENT)).await.expect("the driver gives the listing");
 	let launch = plugin.listing_launch(AGENT, &listing).expect("the plugin declares the agent");
-	let input: Value = serde_json::from_slice(&listing.input).expect("the input is one frame");
+	let input: Vec<Value> = listing
+		.input
+		.split(|byte| return *byte == b'\n')
+		.filter(|frame| return !frame.is_empty())
+		.map(|frame| return serde_json::from_slice(frame).expect("each frame is JSON"))
+		.collect();
 
 	assert_eq!(launch.program, "claude");
 	assert_eq!(json!(launch.arguments), events[0]["arguments"]);
-	assert_eq!(input, events[0]["input"]);
-	assert!(listing.input.ends_with(b"\n"), "the frame ends with a line feed");
+	assert_eq!(json!(input), events[0]["input"]);
+	assert!(listing.input.ends_with(b"\n"), "the last frame ends with a line feed");
 
-	let models = within(plugin.on_listing_output(AGENT, &events[1]["line"].to_string()))
-		.await
-		.expect("the line translates");
+	// The lines go to the component in order, as in a run, since it reads the effort before the models.
+	for (index, event) in events.iter().enumerate().skip(1) {
+		let models = within(plugin.on_listing_output(AGENT, &event["line"].to_string()))
+			.await
+			.expect("the line translates");
 
-	assert_eq!(json!(models), events[1]["models"]);
+		assert_eq!(json!(models), event["models"], "event {index}");
+	}
 }
 
 /// The start of a session as the `start` member of an event of a recording says.

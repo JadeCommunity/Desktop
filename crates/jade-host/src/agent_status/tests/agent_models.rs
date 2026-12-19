@@ -13,7 +13,8 @@ use serde_json::Value;
 use serde_json::json;
 use std::time::Duration;
 
-/// The models that the scripted agent lists, named after `name`.
+/// The models that the scripted agent lists, named after `name`: one with two
+/// efforts and the agent's own default among them, and one with none.
 fn models(name: &str) -> Vec<AgentModel> {
 	let effort = |value: &str| {
 		return ConfigurationOptionChoice { value: value.to_owned(), name: value.to_owned(), description: None };
@@ -25,12 +26,14 @@ fn models(name: &str) -> Vec<AgentModel> {
 			name: format!("{name} large"),
 			description: Some("The larger one".to_owned()),
 			efforts: vec![effort("low"), effort("high")],
+			default_effort: Some("high".to_owned()),
 		},
 		AgentModel {
 			value: format!("{name}-small"),
 			name: format!("{name} small"),
 			description: None,
 			efforts: Vec::new(),
+			default_effort: None,
 		},
 	];
 }
@@ -73,6 +76,25 @@ async fn agent_models_reach_the_topic_after_the_detection() {
 
 	assert_eq!(listed(&mut client, "scripted").await.models, models("first"));
 	assert_eq!(fixture.statuses.models(&jade_protocol::AgentIdentifier::new("scripted")), models("first"));
+}
+
+#[tokio::test]
+async fn agent_models_carry_the_effort_that_the_agent_gives_when_the_person_picks_none() {
+	let fixture = Fixture::new(&listing(&models("first"), 0));
+	let mut client = fixture.client().await;
+
+	client.subscribe_from("agents", Some(0)).await;
+	fixture.statuses.refresh().await;
+	until_models(&mut client, "scripted", &models("first")).await;
+
+	let defaults: Vec<Option<String>> = listed(&mut client, "scripted")
+		.await
+		.models
+		.into_iter()
+		.map(|model| return model.default_effort)
+		.collect();
+
+	assert_eq!(defaults, [Some("high".to_owned()), None]);
 }
 
 #[tokio::test]

@@ -21,7 +21,7 @@ Each file is a session of Claude Code 2.1.332 in stream-json (`claude -p --outpu
 
 A session that starts without an effort that the person picked asks Claude Code for its settings with `get_settings`, under the request `jade-settings`. The driver started to ask after the other sessions were recorded, so their `start` events write the request and no answer to it follows.
 
-`models.jsonl` is not a session. It is the run that lists the models of Claude Code 2.1.339 before any session exists (T-0078), recorded on 2026-12-18 in an empty folder: `claude` with the arguments of its first event, and the `initialize` request of its `input` on standard input. Claude Code answered with one line and ended at the end of its input. Its first event holds the `arguments` and the `input` that the driver gives the host, and the second the `line` that Claude Code printed, with the `models` that the driver reads from it. `src/tests/models.rs` replays it.
+`models.jsonl` is not a session. It is the run that lists the models of Claude Code 2.1.339 before any session exists (T-0078), with the effort that each one starts on when the person picks none (T-0088). It was recorded on 2026-12-19 in an empty folder: `claude` with the arguments of its first event, and the `get_settings` and `initialize` requests of its `input` on standard input. Claude Code answered each request with one line, in order, and ended at the end of its input. The owner set no effort in Claude Code, so it applied its own, `medium`. The first event holds the `arguments` and the `input` that the driver gives the host. Each later event holds a `line` that Claude Code printed, with the `models` that the driver reads once it has read the lines before it. `src/tests/models.rs` replays it.
 
 ## Format
 
@@ -42,7 +42,7 @@ A script started `claude` with the arguments and the variables that the `start` 
 - In `cancelled-while-asking.jsonl`, `cancelled-while-running.jsonl`, `two-step-plan.jsonl` and `resumed-plan.jsonl`, the `init` frames also lost `served_by_anthropic`, which says who served the session, `memory_paths` and `written_at`. Their answers to `initialize` lost four custom models of the owner's provider.
 - In `cancelled-while-running.jsonl`, the `task_id` and `run_id` of the task that runs the command became `task_01` and `run_01`.
 - In `effort.jsonl`, the answer to `get_settings` lost `effective` and `sources`, which hold the person's variables and tokens, and the model of its `applied` member, a custom model of the owner's provider, became `claude-opus-5-5`. The answer to `initialize` lost what the one of `models.jsonl` lost.
-- In `models.jsonl`, the answer to `initialize` lost `account`, which names the provider and the source of the token, `pid`, `agents`, `user_output_styles_dir`, which holds a path of the machine, and four custom models of the owner's provider. It keeps the three built-in commands that the other recordings keep.
+- In `models.jsonl`, the answer to `get_settings` lost `effective` and `sources`, which hold the person's variables and tokens, and the model of its `applied` member, a custom model of the owner's provider, became `claude-opus-5-5`. The answer to `initialize` lost `account`, which names the provider and the source of the token, `pid`, `agents`, `user_output_styles_dir`, which holds a path of the machine, and four custom models of the owner's provider. It keeps the three built-in commands that the other recordings keep.
 
 ## Recording again
 

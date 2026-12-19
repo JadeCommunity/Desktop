@@ -1,14 +1,16 @@
-//! The listing of the models of Claude Code (T-0078), replayed from
-//! `recordings/models.jsonl`.
+//! The listing of the models of Claude Code (T-0078), with the effort that
+//! each one starts on (T-0088), replayed from `recordings/models.jsonl`.
 //!
 //! The first event, `{"listing": {}}`, holds the `arguments` and the `input`
 //! that the driver gives the host for the run. Each later event is a `line`
 //! that Claude Code printed, with the `models` that the driver reads from it,
-//! or null for none. Run the tests with `JADE_BLESS_RECORDINGS=1` to write
-//! the expected members again, and read the diff.
+//! or null for none. One reading reads the lines in order, as in a run. Run
+//! the tests with `JADE_BLESS_RECORDINGS=1` to write the expected members
+//! again, and read the diff.
 
+use crate::listing::Reading;
 use crate::listing::listing;
-use crate::listing::models;
+use jade_protocol::AgentModel;
 use serde_json::Value;
 use serde_json::json;
 use std::fs;
@@ -28,28 +30,71 @@ fn events() -> Vec<Value> {
 }
 
 /// What the driver gives for `event`: the listing for the first event, and
-/// the models of a line for the others.
-fn expected_members(event: &Value) -> Vec<(&'static str, Value)> {
+/// the models that `reading` reads from a line for the others.
+fn expected_members(event: &Value, reading: &mut Reading) -> Vec<(&'static str, Value)> {
 	if event.get("listing").is_some() {
 		let listing = listing();
 
-		return vec![("arguments", json!(listing.arguments)), ("input", listing.input)];
+		return vec![("arguments", json!(listing.arguments)), ("input", json!(listing.input))];
 	}
 
 	let line = event.get("line").expect("an event with a line").to_string();
 
-	return vec![("models", json!(models(&line)))];
+	return vec![("models", json!(reading.read(&line)))];
+}
+
+/// The models that the driver reads from the lines of the recording, read in
+/// order.
+fn recorded_models() -> Vec<AgentModel> {
+	let mut reading = Reading::default();
+	let mut listed = None;
+
+	for line in events().iter().filter_map(|event| return event.get("line")) {
+		listed = reading.read(&line.to_string()).or(listed);
+	}
+
+	return listed.expect("the answer to initialize holds the models");
+}
+
+/// The answer to `get_settings`, with `effort` as the effort that applies, and
+/// the person's variables and tokens as Claude Code gives them.
+fn settings(effort: &str) -> String {
+	let secrets = json!({ "env": { "ANTHROPIC_AUTH_TOKEN": "secret-token" } });
+
+	return json!({
+		"type": "control_response",
+		"response": {
+			"subtype": "success",
+			"request_id": "jade-settings",
+			"response": {
+				"applied": { "model": "model-a", "effort": effort },
+				"effective": secrets,
+				"sources": [{ "source": "userSettings", "settings": secrets }],
+			},
+		},
+	})
+	.to_string();
+}
+
+/// The answer to `initialize`, with `models`.
+fn initialize(models: &Value) -> String {
+	return json!({
+		"type": "control_response",
+		"response": { "subtype": "success", "request_id": "jade-1", "response": { "models": models } },
+	})
+	.to_string();
 }
 
 #[test]
 fn models_of_the_recording_are_the_ones_that_the_driver_reads() {
 	let mut events = events();
+	let mut reading = Reading::default();
 
 	if std::env::var_os("JADE_BLESS_RECORDINGS").is_some() {
 		let mut lines = Vec::with_capacity(events.len() + 1);
 
 		for event in &mut events {
-			for (member, value) in expected_members(event) {
+			for (member, value) in expected_members(event, &mut reading) {
 				event[member] = value;
 			}
 
@@ -63,7 +108,7 @@ fn models_of_the_recording_are_the_ones_that_the_driver_reads() {
 	}
 
 	for (index, event) in events.iter().enumerate() {
-		for (member, value) in expected_members(event) {
+		for (member, value) in expected_members(event, &mut reading) {
 			assert_eq!(event.get(member), Some(&value), "event {index}, {member}");
 		}
 	}
@@ -71,8 +116,7 @@ fn models_of_the_recording_are_the_ones_that_the_driver_reads() {
 
 #[test]
 fn models_of_the_recording_are_the_five_of_claude_code_with_their_efforts() {
-	let line = events()[1]["line"].to_string();
-	let listed = models(&line).expect("the answer to initialize holds the models");
+	let listed = recorded_models();
 
 	let values: Vec<&str> = listed.iter().map(|model| return model.value.as_str()).collect();
 	let efforts: Vec<&str> = listed[0].efforts.iter().map(|effort| return effort.value.as_str()).collect();
@@ -81,6 +125,69 @@ fn models_of_the_recording_are_the_five_of_claude_code_with_their_efforts() {
 	assert_eq!(listed[0].name, "Default (recommended)");
 	assert_eq!(efforts, ["low", "medium", "high", "xhigh", "max"]);
 	assert_eq!(listed[0].efforts[0].name, "Low");
+}
+
+/// The person set no effort in Claude Code, which then applies its own,
+/// medium, to every model.
+#[test]
+fn models_of_the_recording_start_on_the_effort_that_claude_code_applies() {
+	let defaults: Vec<Option<String>> =
+		recorded_models().into_iter().map(|model| return model.default_effort).collect();
+
+	assert_eq!(defaults, vec![Some("medium".to_owned()); 5]);
+}
+
+#[test]
+fn models_are_asked_for_after_the_settings() {
+	let subtypes: Vec<Value> = listing()
+		.input
+		.iter()
+		.map(|frame| return frame["request"]["subtype"].clone())
+		.collect();
+
+	assert_eq!(subtypes, [json!("get_settings"), json!("initialize")]);
+}
+
+#[test]
+fn models_start_on_the_effort_that_applies_only_where_they_offer_it() {
+	let models = json!([
+		{ "value": "large", "supportedEffortLevels": ["low", "high", "max"] },
+		{ "value": "small", "supportedEffortLevels": ["low", "high"] },
+		{ "value": "local" },
+	]);
+
+	let mut reading = Reading::default();
+
+	assert_eq!(reading.read(&settings("max")), None, "the settings hold no models");
+
+	let listed = reading.read(&initialize(&models)).expect("the answer holds the models");
+	let defaults: Vec<Option<&str>> = listed.iter().map(|model| return model.default_effort.as_deref()).collect();
+
+	assert_eq!(defaults, [Some("max"), None, None]);
+}
+
+#[test]
+fn models_without_an_answer_to_get_settings_have_no_default_effort() {
+	let models = json!([{ "value": "large", "supportedEffortLevels": ["low", "high"] }]);
+	let listed = Reading::default()
+		.read(&initialize(&models))
+		.expect("the answer holds the models");
+
+	assert_eq!(listed[0].default_effort, None);
+}
+
+#[test]
+fn models_carry_nothing_of_the_settings_but_the_effort() {
+	let models = json!([{ "value": "large", "supportedEffortLevels": ["low", "high"] }]);
+	let mut reading = Reading::default();
+
+	reading.read(&settings("high"));
+
+	let listed = reading.read(&initialize(&models)).expect("the answer holds the models");
+	let written = serde_json::to_string(&listed).expect("the models encode");
+
+	assert_eq!(listed[0].default_effort.as_deref(), Some("high"));
+	assert!(!written.contains("secret-token"), "{written}");
 }
 
 #[test]
@@ -93,14 +200,14 @@ fn models_come_from_no_other_line() {
 	];
 
 	for line in lines {
-		assert_eq!(models(line), None, "{line}");
+		assert_eq!(Reading::default().read(line), None, "{line}");
 	}
 }
 
 #[test]
 fn models_without_effort_levels_offer_no_effort() {
 	let line = r#"{"type":"control_response","response":{"subtype":"success","request_id":"jade-1","response":{"models":[{"value":"local"}]}}}"#;
-	let listed = models(line).expect("the answer holds the models");
+	let listed = Reading::default().read(line).expect("the answer holds the models");
 
 	assert_eq!(listed.len(), 1);
 	assert_eq!(listed[0].name, "local");

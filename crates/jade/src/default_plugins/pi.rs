@@ -182,18 +182,27 @@ async fn pi_lists_its_models_through_the_component_as_the_recording_expects() {
 		.expect("the driver gives the listing");
 
 	let launch = plugin.listing_launch("pi", &listing).expect("the plugin declares the agent");
-	let input: serde_json::Value = serde_json::from_slice(&listing.input).expect("the input is one command");
+	let input: Vec<serde_json::Value> = listing
+		.input
+		.split(|byte| return *byte == b'\n')
+		.filter(|command| return !command.is_empty())
+		.map(|command| return serde_json::from_slice(command).expect("each command is JSON"))
+		.collect();
 
 	assert_eq!(launch.program, "pi");
 	assert_eq!(serde_json::json!(launch.arguments), steps[0]["expect"]["arguments"]);
-	assert_eq!(input, steps[0]["expect"]["input"]);
+	assert_eq!(serde_json::json!(input), steps[0]["expect"]["input"]);
+	assert!(listing.input.ends_with(b"\n"), "the last command ends with a line feed");
 
-	let models = tokio::time::timeout(LIMIT, plugin.on_listing_output("pi", &steps[1]["output"].to_string()))
-		.await
-		.expect("the call ends in time")
-		.expect("the line translates");
+	// The outputs go to the component in order, as in a run, since it reads the thinking level before the models.
+	for (index, step) in steps.iter().enumerate().skip(1) {
+		let models = tokio::time::timeout(LIMIT, plugin.on_listing_output("pi", &step["output"].to_string()))
+			.await
+			.expect("the call ends in time")
+			.expect("the line translates");
 
-	assert_eq!(serde_json::json!(models), steps[1]["expect"]);
+		assert_eq!(serde_json::json!(models), step["expect"], "step {}", index + 1);
+	}
 }
 
 #[tokio::test]

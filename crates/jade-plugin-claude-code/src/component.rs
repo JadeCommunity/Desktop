@@ -7,6 +7,7 @@ use crate::detection::SignIn;
 use crate::detection::detect;
 use crate::detection::sign_in;
 use crate::listing;
+use crate::listing::Reading;
 use crate::session::Session;
 use bindings::exports::jade::host::agents;
 use bindings::exports::jade::host::driver;
@@ -42,6 +43,9 @@ const DETECTION_OUTPUT_BYTES: u32 = 4096;
 thread_local! {
 	/// The sessions that run. The instance keeps them between calls.
 	static SESSIONS: RefCell<BTreeMap<String, Session>> = const { RefCell::new(BTreeMap::new()) };
+
+	/// What the listing of the models has read so far. A new listing starts it again.
+	static LISTING: RefCell<Reading> = RefCell::new(Reading::default());
 }
 
 struct Plugin;
@@ -128,16 +132,18 @@ impl driver::Guest for Plugin {
 	}
 
 	fn list_models(_agent: String, _settings: Vec<Setting>) -> driver::Listing {
-		let listing = listing::listing();
+		LISTING.replace(Reading::default());
 
-		let mut input = listing.input.to_string();
-		input.push('\n');
+		let listing = listing::listing();
+		let input: String = listing.input.iter().map(|frame| return format!("{frame}\n")).collect();
 
 		return driver::Listing { arguments: listing.arguments, environment: Vec::new(), input: input.into_bytes() };
 	}
 
 	fn on_listing_output(_agent: String, line: String) -> Option<String> {
-		return listing::models(&line).map(|models| return json(&models));
+		let models = LISTING.with_borrow_mut(|reading| return reading.read(&line));
+
+		return models.map(|models| return json(&models));
 	}
 }
 

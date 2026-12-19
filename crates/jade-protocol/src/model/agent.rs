@@ -101,4 +101,11 @@ pub struct AgentModel {
 	/// this model. Empty when the agent offers no choice.
 	#[serde(default, skip_serializing_if = "Vec::is_empty")]
 	pub efforts: Vec<ConfigurationOptionChoice>,
+
+	/// The value, among `efforts`, of the effort that the agent gives a
+	/// session of this model when the person picks none: the default that the
+	/// person set in the agent, or else the agent's own (T-0088). Nothing when
+	/// the agent does not say, or when its default is not one of `efforts`.
+	#[serde(default, skip_serializing_if = "Option::is_none")]
+	pub default_effort: Option<String>,
 }
