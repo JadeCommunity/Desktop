@@ -36,14 +36,16 @@ impl<'edit> PromptField<'edit> {
 		return self;
 	}
 
-	/// Where the typed text goes: `access` finds the `TextEdit` in the state.
+	/// Where the typed text goes: `access` finds the `TextEdit` in the state. An edit for which it finds none, as when
+	/// the view that drew the field has gone, is dropped.
 	#[must_use]
 	pub fn on_edit<S, Access>(mut self, access: Access) -> Self
 	where
 		S: 'static,
-		Access: for<'state> Fn(&'state mut S) -> &'state mut TextEdit + 'static,
+		Access: for<'state> Fn(&'state mut S) -> Option<&'state mut TextEdit> + 'static,
 	{
-		self.binds.push(Box::new(move |field: TextArea| return field.on_edit(access)));
+		self.binds
+			.push(Box::new(move |field: TextArea| return field.on_edit_opt(access)));
 
 		return self;
 	}

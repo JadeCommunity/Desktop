@@ -11,6 +11,7 @@ use jade_client::Listing;
 use jade_client::SessionReading;
 use jade_client::SessionStatus;
 use jade_protocol::AgentIdentifier;
+use jade_protocol::AgentModel;
 use jade_protocol::AgentState;
 use jade_protocol::Answerer;
 use jade_protocol::ArgumentsSettingControl;
@@ -54,7 +55,9 @@ use super::ConnectionState;
 use super::Delivery;
 use super::LOCAL_HOST;
 use super::MainView;
+use super::ModelPick;
 use super::NewSession;
+use super::NewSessionList;
 use super::Refusal;
 use super::SettingsWindow;
 use super::ShellState;
@@ -79,6 +82,27 @@ const MINUTE: u64 = 60_000;
 /// What the search of [`searching`] holds.
 pub const SEARCH: &str = "effect";
 
+/// The listing of the models of Claude Code 2.1.339 (T-0078), whose last line holds the models that its plugin reads.
+const CLAUDE_CODE_MODELS: &str = include_str!("../../../jade-plugin-claude-code/recordings/models.jsonl");
+
+/// The listing of the models of Pi 1.8.0 (T-0078), whose last line holds the models that its plugin reads.
+const PI_MODELS: &str = include_str!("../../../jade-plugin-pi/recordings/models.jsonl");
+
+/// The models in the field `field` of the last line of a recorded listing that has it.
+///
+/// # Panics
+///
+/// When no line has the field, or it holds no list of models, which the tests of the plugin would catch first.
+fn recorded_models(recording: &str, field: &str) -> Vec<AgentModel> {
+	let models = recording
+		.lines()
+		.filter_map(|line| return serde_json::from_str::<serde_json::Value>(line).ok()?.get(field).cloned())
+		.next_back()
+		.expect("a recorded listing holds the models that the plugin reads");
+
+	return serde_json::from_value(models).expect("the recorded models are models of the protocol");
+}
+
 /// The mark that a plugin's `icon.svg` draws.
 fn plugin_mark(cell: &'static OnceLock<OwnedIcon>, name: &str, document: &str) -> OwnedIcon {
 	return cell
@@ -88,7 +112,7 @@ fn plugin_mark(cell: &'static OnceLock<OwnedIcon>, name: &str, document: &str) -
 		.clone();
 }
 
-/// Claude Code, installed, with the mark of its plugin.
+/// Claude Code, installed, with the mark of its plugin and the models that it listed.
 #[must_use]
 pub fn claude_code() -> Agent {
 	static MARK: OnceLock<OwnedIcon> = OnceLock::new();
@@ -103,10 +127,11 @@ pub fn claude_code() -> Agent {
 		hint: None,
 		plugin: PluginIdentifier::new("claude-code"),
 		version: Some("2.1.339".to_owned()),
+		models: recorded_models(CLAUDE_CODE_MODELS, "models"),
 	};
 }
 
-/// Pi, installed, with the mark of its plugin.
+/// Pi, installed, with the mark of its plugin and the models that it listed.
 #[must_use]
 pub fn pi() -> Agent {
 	static MARK: OnceLock<OwnedIcon> = OnceLock::new();
@@ -121,6 +146,7 @@ pub fn pi() -> Agent {
 		hint: None,
 		plugin: PluginIdentifier::new("pi"),
 		version: Some("0.74.0".to_owned()),
+		models: recorded_models(PI_MODELS, "expect"),
 	};
 }
 
@@ -379,9 +405,66 @@ pub fn new_session() -> ShellState {
 	state.projects.push(project("rune"));
 	state.agents[1].state = AgentState::SignInRequired;
 	state.agents[1].hint = Some("Run pi in a terminal and sign in".to_owned());
-	state.main = MainView::NewSession(NewSession::default());
+	state.main = MainView::NewSession(Box::default());
 
 	return state;
+}
+
+/// The view that starts a session, with both agents ready, a prompt written, `effort` picked on Claude Code's Opus,
+/// and `choosing` open.
+fn new_session_on_opus(effort: Option<&str>, choosing: Option<NewSessionList>) -> ShellState {
+	let mut state = row();
+	let composer = Composer { draft: TextEdit::new("Add a dark theme to the settings screen"), ..Composer::default() };
+
+	state.projects.push(project("rune"));
+	state.main = MainView::NewSession(Box::new(NewSession {
+		pick: Some(ModelPick {
+			agent: claude_code().identifier,
+			model: Some("opus".to_owned()),
+			effort: effort.map(str::to_owned),
+		}),
+		composer,
+		choosing,
+		..NewSession::default()
+	}));
+
+	return state;
+}
+
+/// The view that starts a session, with the models of both agents open.
+#[must_use]
+pub fn new_session_models() -> ShellState {
+	return new_session_on_opus(Some("high"), Some(NewSessionList::Models));
+}
+
+/// The view of [`new_session`], with Pi waiting for a sign-in, and the list of models open.
+#[must_use]
+pub fn new_session_agent_to_sign_in() -> ShellState {
+	let mut state = new_session();
+
+	if let MainView::NewSession(new) = &mut state.main {
+		new.choosing = Some(NewSessionList::Models);
+	}
+
+	return state;
+}
+
+/// The view that starts a session, with the effort slider open on the agent's own effort.
+#[must_use]
+pub fn new_session_default_effort() -> ShellState {
+	return new_session_on_opus(None, Some(NewSessionList::Efforts));
+}
+
+/// The view that starts a session, with the effort slider open on High.
+#[must_use]
+pub fn new_session_effort() -> ShellState {
+	return new_session_on_opus(Some("high"), Some(NewSessionList::Efforts));
+}
+
+/// The view that starts a session, with the effort slider open on the most that Opus can do.
+#[must_use]
+pub fn new_session_top_effort() -> ShellState {
+	return new_session_on_opus(Some("max"), Some(NewSessionList::Efforts));
 }
 
 /// The state of a real session of Claude Code that recorded two tasks in its plan, wrote a file and edited it (T-0015).

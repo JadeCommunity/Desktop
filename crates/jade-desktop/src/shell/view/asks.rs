@@ -400,7 +400,7 @@ fn text_field(
 
 	let field = PromptField::new(edit, placeholder)
 		.read_only(!can_send)
-		.on_edit(move |state: &mut ShellState| return state.answer_text_mut(&editing))
+		.on_edit(move |state: &mut ShellState| return Some(state.answer_text_mut(&editing)))
 		.on_submit(move |state: &mut ShellState, _: &mut Tx| state.answer_with_text(&answering))
 		.build()
 		.key([prefix, "/field"].concat());

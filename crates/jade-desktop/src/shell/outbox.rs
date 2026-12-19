@@ -1,6 +1,7 @@
 use jade_protocol::AgentIdentifier;
 use jade_protocol::ConfigurationOptionIdentifier;
 use jade_protocol::ConfigurationOptionValue;
+use jade_protocol::ModelChoice;
 use jade_protocol::ProjectIdentifier;
 use jade_protocol::SessionIdentifier;
 use jade_protocol::SettingValue;
@@ -18,8 +19,8 @@ pub enum Intent {
 	/// Follow this session in the main area, and open it on the host.
 	Open(SessionIdentifier),
 
-	/// Start a session of `agent` in `project`.
-	Create { project: ProjectIdentifier, agent: AgentIdentifier },
+	/// Start a session of `agent` in `project`, on `model`, or on the agent's default model without one.
+	Create { project: ProjectIdentifier, agent: AgentIdentifier, model: Option<ModelChoice> },
 
 	/// Add the folder at this absolute path as a project.
 	AddProject { folder: String },

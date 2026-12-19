@@ -63,6 +63,7 @@ use jade_protocol::method::QuestionAnswerError;
 use jade_protocol::method::QuestionAnswerParameters;
 use jade_protocol::method::SessionCreate;
 use jade_protocol::method::SessionCreateError;
+use jade_protocol::method::SessionCreateParameters;
 use jade_protocol::method::SessionList;
 use jade_protocol::method::SessionListResult;
 use jade_protocol::method::SessionOpen;
@@ -79,6 +80,7 @@ use jade_protocol::method::SettingSetError;
 use jade_protocol::method::SettingSetParameters;
 use jade_protocol::method::reason::ConfigurationOptionNotFound;
 use jade_protocol::method::reason::FolderNotFound;
+use jade_protocol::method::reason::ModelNotOffered;
 use jade_protocol::method::reason::PermissionOptionNotFound;
 use jade_protocol::method::reason::PermissionRequestNotFound;
 use jade_protocol::method::reason::PluginNotFound;
@@ -158,6 +160,9 @@ struct Held {
 
 	/// The values that `setting/set` took, in order.
 	settings_set: Mutex<Vec<SettingSetParameters>>,
+
+	/// The parameters of each `session/create` that reached the host, in order.
+	creates: Mutex<Vec<SessionCreateParameters>>,
 }
 
 /// An answer that reached the host, with the name of the client that gave it (D-0097).
@@ -260,6 +265,22 @@ impl Host {
 		return lock(&self.held.answers).clone();
 	}
 
+	/// The parameters of each `session/create` that reached the host, in order.
+	pub fn creates(&self) -> Vec<SessionCreateParameters> {
+		return lock(&self.held.creates).clone();
+	}
+
+	/// Drops the models of an agent of the list without telling the clients, as when a listing of the host changed
+	/// them and its update has not reached the window yet.
+	pub fn forget_models(&self, agent: &str) {
+		for held in lock(&self.held.agents)
+			.iter_mut()
+			.filter(|held| return held.identifier.as_str() == agent)
+		{
+			held.models.clear();
+		}
+	}
+
 	/// Adds a session to the index, or replaces the one with its identifier, and tells the clients.
 	pub fn upsert_session(&self, session: Session) -> TestResult {
 		let mut sessions = lock(&self.held.sessions);
@@ -316,6 +337,34 @@ impl Host {
 		self.upsert_session(session.clone())?;
 
 		return Ok(session);
+	}
+
+	/// Refuses a model that the agent's list lacks, or an effort that the model lacks, as the host does (T-0078).
+	fn check_model(&self, parameters: &SessionCreateParameters) -> Result<(), SessionCreateError> {
+		let Some(choice) = &parameters.model else {
+			return Ok(());
+		};
+
+		let offered = lock(&self.held.agents)
+			.iter()
+			.filter(|agent| return agent.identifier == parameters.agent)
+			.flat_map(|agent| return agent.models.iter())
+			.any(|model| {
+				return model.value == choice.model
+					&& choice.effort.as_ref().is_none_or(|effort| {
+						return model.efforts.iter().any(|offered| return offered.value == *effort);
+					});
+			});
+
+		if offered {
+			return Ok(());
+		}
+
+		return Err(SessionCreateError::ModelNotOffered(ModelNotOffered {
+			agent: parameters.agent.clone(),
+			model: choice.model.clone(),
+			effort: choice.effort.clone(),
+		}));
 	}
 
 	/// The topic of a session, which sends the session's state a few times after each subscription.
@@ -469,6 +518,9 @@ impl Host {
 			.topic_family(SESSION_TOPIC_PREFIX, move |session| return topics.session_topic(session));
 
 		let router = add_method::<SessionCreate, _, _, _, _>(router, self, |host, parameters| async move {
+			lock(&host.held.creates).push(parameters.clone());
+			host.check_model(&parameters)?;
+
 			return host.create(parameters.project, parameters.agent).map_err(|error| {
 				return SessionCreateError::ProjectNotFound(jade_protocol::method::reason::ProjectNotFound {
 					project: ProjectIdentifier::new(error.to_string()),
@@ -692,6 +744,14 @@ impl Window {
 	pub fn press_return(&mut self) {
 		self.runtime
 			.key(rune::KeyEvent { key: rune::Key::Enter, mods: rune::Mods::default() });
+
+		self.runtime.frame(self.seconds);
+	}
+
+	/// Presses Escape.
+	pub fn press_escape(&mut self) {
+		self.runtime
+			.key(rune::KeyEvent { key: rune::Key::Escape, mods: rune::Mods::default() });
 
 		self.runtime.frame(self.seconds);
 	}

@@ -47,11 +47,6 @@ async fn controller_keeps_a_prompt_that_the_host_lost_in_its_restart_as_not_sent
 		.await?;
 
 	window.press("new-session");
-	window.press("new-session/start");
-	window
-		.until("the composer of the new session", |runtime| return runtime.find("composer/field").is_some())
-		.await?;
-
 	window.type_in("composer/field", "List the files");
 	window.press_return();
 

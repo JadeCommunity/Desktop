@@ -32,7 +32,8 @@ async fn controller_changes_the_model_of_a_session_and_shows_the_one_the_host_se
 		.await?;
 
 	window.press("new-session");
-	window.press("new-session/start");
+	window.type_in("composer/field", "List the files");
+	window.press("composer/send");
 	window
 		.until("the model of the new session", |runtime| return runtime.find("option/model-trigger").is_some())
 		.await?;

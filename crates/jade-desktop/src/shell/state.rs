@@ -286,7 +286,8 @@ impl ShellState {
 			Reply::Cancelled { result: Ok(()), .. }
 			| Reply::OptionSet { result: Ok(()), .. }
 			| Reply::Settled { result: Ok(()), .. } => {}
-			Reply::Created(Err(refusal)) | Reply::ProjectAdded(Err(refusal)) => {
+			Reply::Created(Err(refusal)) => self.not_created(refusal),
+			Reply::ProjectAdded(Err(refusal)) => {
 				if let MainView::NewSession(new) = &mut self.main {
 					new.phase = NewSessionPhase::Failed(refusal);
 				}

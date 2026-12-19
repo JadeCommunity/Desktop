@@ -147,7 +147,12 @@ fn playground_shell_stories_show_what_their_scenario_says() {
 		("Shell/Row without lines", "Sketch the settings screen"),
 		("Shell/Long list", "Sync the thumbnails in the background"),
 		("Shell/Search", "Review the Effect 4 upgrade"),
-		("Shell/New session", "Run pi in a terminal and sign in"),
+		("Shell/New session", "Ask the agent"),
+		("Shell/New session models", "Best for everyday, complex tasks"),
+		("Shell/New session agent to sign in", "Run pi in a terminal and sign in"),
+		("Shell/New session default effort", "Faster"),
+		("Shell/New session effort", "Smarter"),
+		("Shell/New session top effort", "Max"),
 		("Shell/Settings", "Changes apply to sessions that start after them."),
 		("Session/Claude Code edits and plan", "Done. Both tasks are recorded"),
 		("Session/Sidebar hidden", "Show the sidebar"),
@@ -234,6 +239,8 @@ fn playground_jade_components_story_shows_every_component() {
 		"Sessions",
 		"Ask the agent",
 		"Markdown",
+		"Opus",
+		"Effort",
 	] {
 		assert!(tree.contains(label), "Components/Side by side does not show {label}");
 	}

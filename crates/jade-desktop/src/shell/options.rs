@@ -71,10 +71,12 @@ impl ShellState {
 	/// The window lost focus, as when the person clicks in another application: an open list of values closes, as a
 	/// native pop-up menu does. Other overlays, such as the confirmation of a delete, stay.
 	pub fn window_unfocused(&mut self) {
-		if let MainView::Session(open) = &mut self.main
-			&& matches!(open.overlay, SessionOverlay::Choosing(_))
-		{
-			open.overlay = SessionOverlay::None;
+		match &mut self.main {
+			MainView::Session(open) if matches!(open.overlay, SessionOverlay::Choosing(_)) => {
+				open.overlay = SessionOverlay::None;
+			}
+			MainView::NewSession(new) => new.choosing = None,
+			MainView::Empty | MainView::Session(_) => {}
 		}
 	}
 
