@@ -8,6 +8,8 @@ use rune::App;
 use rune::AppSpec;
 use rune::Playground;
 
+use self::context::frame;
+use self::context::story_theme;
 use crate::icons::install;
 use crate::theme::Typography;
 use crate::theme::install_fonts;
@@ -36,12 +38,7 @@ pub fn application() -> App<()> {
 
 	return App::new(AppSpec {
 		families: (typography.interface_family, typography.monospace_family),
-		..AppSpec::new(
-			"Jade Playground",
-			(1120.0, 800.0),
-			|| (),
-			|(), _| context::frame(context::story_theme(), rune::el()),
-		)
+		..AppSpec::new("Jade Playground", (1120.0, 800.0), || (), |(), context| frame(story_theme(context), rune::el()))
 	})
 	.playground(stories());
 }

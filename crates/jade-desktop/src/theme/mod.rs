@@ -6,6 +6,7 @@
 
 use rune_kit::Kit;
 
+mod appearance;
 mod built_in;
 mod colors;
 mod contrast;
@@ -19,6 +20,7 @@ mod typography;
 #[cfg(test)]
 mod tests;
 
+pub use appearance::ThemeKind;
 pub use built_in::BuiltInTheme;
 pub use colors::ColorTokens;
 pub use colors::StatusColors;

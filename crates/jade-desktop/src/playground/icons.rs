@@ -62,8 +62,8 @@ fn listed() -> Story<()> {
 	return Story::new(
 		"Icons/Listed",
 		|| (),
-		|(), _| {
-			let theme = story_theme();
+		|(), context| {
+			let theme = story_theme(context);
 			let mut tiles = row().w_full().gap(theme.spacing.large).flex_wrap();
 
 			for listed in generated::ALL {
@@ -88,8 +88,8 @@ fn swap() -> Story<bool> {
 	return Story::new(
 		"Icons/Controls with the swap",
 		|| true,
-		|checked, _| {
-			let theme = story_theme();
+		|checked, context| {
+			let theme = story_theme(context);
 			let kit = theme.kit();
 
 			let controls = col()
@@ -170,8 +170,8 @@ fn agent_marks() -> Story<()> {
 	return Story::new(
 		"Icons/Agent marks",
 		|| (),
-		|(), _| {
-			let theme = story_theme();
+		|(), context| {
+			let theme = story_theme(context);
 			let claude = CLAUDE.get_or_init(|| plugin_mark(include_str!("../../../jade-plugin-claude-code/icon.svg")));
 			let pi = PI.get_or_init(|| plugin_mark(include_str!("../../../jade-plugin-pi/icon.svg")));
 
