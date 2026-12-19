@@ -3,8 +3,6 @@ use std::collections::BTreeSet;
 use jade_client::AskKey;
 use jade_client::SessionReading;
 use jade_client::SessionStatus;
-use jade_protocol::AgentIdentifier;
-use jade_protocol::AgentState;
 use jade_protocol::ConfigurationOptionIdentifier;
 use jade_protocol::MessageIdentifier;
 use jade_protocol::Project;
@@ -12,7 +10,10 @@ use jade_protocol::ProjectIdentifier;
 use jade_protocol::SessionIdentifier;
 
 use super::Agent;
+use super::Composer;
+use super::ModelPick;
 use super::Refusal;
+use super::StartingModel;
 
 /// What fills the window beside the sidebar.
 #[derive(Debug, Default)]
@@ -22,39 +23,57 @@ pub enum MainView {
 	Empty,
 
 	/// The person starts a session (D-0045).
-	NewSession(NewSession),
+	NewSession(Box<NewSession>),
 
 	/// The person works with an agent in a session.
 	Session(Box<OpenSession>),
 }
 
-/// The person picks a project and an agent for a new session.
+/// The person picks a project, writes the first prompt and picks the model that answers it, which picks the agent
+/// (D-0101).
 ///
 /// A choice that the lists no longer hold falls back to the first one that can start a session, so the view never
-/// offers a project or an agent that is gone.
+/// offers a project or a model that is gone.
 #[derive(Debug, Default)]
 pub struct NewSession {
 	pub project: Option<ProjectIdentifier>,
 
-	pub agent: Option<AgentIdentifier>,
+	/// The model that the person picked.
+	pub pick: Option<ModelPick>,
+
+	/// The first prompt. It moves to the composer of the session once the host has started it.
+	pub composer: Composer,
+
+	/// The list of the composer that is open, if one is.
+	pub choosing: Option<NewSessionList>,
 
 	pub phase: NewSessionPhase,
+}
+
+/// A list that the composer of a new session opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewSessionList {
+	/// The models of every agent, grouped by agent.
+	Models,
+
+	/// The efforts of the picked model.
+	Efforts,
 }
 
 /// Where the start of a new session stands.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub enum NewSessionPhase {
-	/// The person picks a project and an agent.
+	/// The person picks a project and a model, and writes the prompt.
 	#[default]
 	Picking,
 
 	/// The dialog to pick a folder is open, or the host adds the folder as a project.
 	AddingFolder,
 
-	/// The host starts the session.
-	Creating,
+	/// The host starts the session. The prompt goes to it once it has.
+	Creating { prompt: String },
 
-	/// The host did not add the folder or start the session. The person can pick again.
+	/// The host did not add the folder. The person can pick again.
 	Failed(Refusal),
 }
 
@@ -71,15 +90,10 @@ impl NewSession {
 		return chosen.or_else(|| return projects.iter().find(|project| return project.folder_exists));
 	}
 
-	/// The agent that runs the session: the chosen one while it is installed, or else the first that is.
+	/// The model that the session starts on, and with it the agent that runs it.
 	#[must_use]
-	pub fn agent<'agents>(&self, agents: &'agents [Agent]) -> Option<&'agents Agent> {
-		let ready = |agent: &&Agent| return agent.state == AgentState::Installed;
-		let chosen = self.agent.as_ref().and_then(|identifier| {
-			return agents.iter().filter(ready).find(|agent| return agent.identifier == *identifier);
-		});
-
-		return chosen.or_else(|| return agents.iter().find(ready));
+	pub fn model<'agents>(&self, agents: &'agents [Agent]) -> Option<StartingModel<'agents>> {
+		return StartingModel::of(self.pick.as_ref(), agents);
 	}
 
 	/// Whether the person can ask for the session now: nothing is on its way to the host.

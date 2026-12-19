@@ -38,9 +38,9 @@ pub async fn answer(client: Client, shell: AppHandle<ShellState>, intent: Intent
 
 			Reply::Opened { session, result: result.map_err(refusal) }
 		}
-		Intent::Create { project, agent } => {
+		Intent::Create { project, agent, model } => {
 			let result = client
-				.request::<SessionCreate>(&SessionCreateParameters { project, agent, model: None })
+				.request::<SessionCreate>(&SessionCreateParameters { project, agent, model })
 				.await;
 
 			Reply::Created(result.map_err(refusal))

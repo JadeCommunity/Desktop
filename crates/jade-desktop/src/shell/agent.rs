@@ -1,11 +1,13 @@
 use jade_protocol::AgentIdentifier;
+use jade_protocol::AgentModel;
 use jade_protocol::AgentState;
 use jade_protocol::Icon;
 use jade_protocol::PluginIdentifier;
 use rune::IconSource;
 use rune::OwnedIcon;
 
-/// An agent as the window shows it: its name and mark, and whether it can start a session (T-0013).
+/// An agent as the window shows it: its name and mark, whether it can start a session (T-0013), and the models it
+/// offers (D-0101).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Agent {
 	pub identifier: AgentIdentifier,
@@ -26,6 +28,9 @@ pub struct Agent {
 
 	/// The version of the agent's program, when it is installed and the plugin read it.
 	pub version: Option<String>,
+
+	/// The models that the agent offers, in its order. Empty until the host has listed them.
+	pub models: Vec<AgentModel>,
 }
 
 impl From<jade_protocol::Agent> for Agent {
@@ -48,6 +53,7 @@ impl From<jade_protocol::Agent> for Agent {
 			hint: agent.hint,
 			plugin: agent.plugin,
 			version: agent.version,
+			models: agent.models,
 		};
 	}
 }

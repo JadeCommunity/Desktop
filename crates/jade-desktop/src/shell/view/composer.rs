@@ -23,7 +23,7 @@ use crate::shell::option_choices;
 use crate::theme::Theme;
 
 /// What the empty field says, and what a screen reader calls it.
-const PLACEHOLDER: &str = "Ask the agent";
+pub(super) const PLACEHOLDER: &str = "Ask the agent";
 
 /// What the empty field says when the agent offers slash commands.
 const PLACEHOLDER_WITH_COMMANDS: &str = "Ask the agent, or type / for a command";
@@ -55,22 +55,34 @@ pub fn composer(
 
 	let field = PromptField::new(draft, placeholder)
 		.read_only(composer.is_some_and(|composer| return !composer.is_editable()))
-		.on_edit(move |state: &mut ShellState| return &mut state.composer_mut(&session).draft)
+		.on_edit(move |state: &mut ShellState| return Some(&mut state.composer_mut(&session).draft))
 		.on_submit(|state: &mut ShellState, _: &mut Tx| state.send_prompt())
 		.on_change(|state: &mut ShellState, _: &mut Tx| state.draft_changed())
 		.on_key_preview(|state: &mut ShellState, event: &KeyEvent, _: &mut Tx| return state.completion_key(event))
 		.build()
 		.key("composer/field");
 
+	return card(
+		theme,
+		field,
+		status(composer, running, theme),
+		options(open, snapshot, layer),
+		action(composer, running),
+	);
+}
+
+/// The card of a composer: the field, and under it the line about the prompt at the left, then the settings and the
+/// button at the right.
+pub(super) fn card(theme: &Theme, field: El, status: Option<El>, settings: Vec<El>, action: El) -> El {
 	let footer = row()
 		.key("composer/footer")
 		.w_full()
 		.gap(theme.spacing.small)
 		.items_center()
-		.children(status(composer, running, theme))
+		.children(status)
 		.child(el().grow(1.0))
-		.children(options(open, snapshot, layer))
-		.child(action(composer, running));
+		.children(settings)
+		.child(action);
 
 	return col()
 		.key(COMPOSER_KEY)
@@ -166,7 +178,7 @@ fn action(composer: Option<&Composer>, running: bool) -> El {
 
 /// A line at the left of the footer about the prompt: that it did not reach the host and why, that it is on its way, or
 /// that it waits for the turn to end.
-fn status(composer: Option<&Composer>, running: bool, theme: &Theme) -> Option<El> {
+pub(super) fn status(composer: Option<&Composer>, running: bool, theme: &Theme) -> Option<El> {
 	let composer = composer?;
 	let colors = &theme.colors;
 

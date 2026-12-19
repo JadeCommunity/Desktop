@@ -14,11 +14,15 @@ use super::context::frame;
 use crate::components::Button;
 use crate::components::Choice;
 use crate::components::ChoiceGroup;
+use crate::components::EffortSlider;
+use crate::components::GroupedChoice;
+use crate::components::GroupedSelect;
 use crate::components::IconButton;
 use crate::components::Markdown;
 use crate::components::Modal;
 use crate::components::PromptField;
 use crate::components::SearchField;
+use crate::components::SelectGroup;
 use crate::components::Sidebar;
 use crate::components::SidebarGroup;
 use crate::components::Spinner;
@@ -32,13 +36,24 @@ use crate::theme::Theme;
 const COLUMN_WIDTH: f32 = 260.0;
 const SIDEBAR_HEIGHT: f32 = 240.0;
 
-/// What the story keeps: the text of the search field, whether the group is folded, and the choice.
+/// The levels of the effort slider of the story, after the agent's own.
+const EFFORTS: [&str; 6] = ["Default", "Low", "Medium", "High", "Xhigh", "Max"];
+
+/// The models of the grouped select of the story.
+const MODELS: [&str; 3] = ["Opus", "Sonnet", "Haiku"];
+
+/// What the story keeps: the text of the search field, whether the group is folded, the choice, and the model and the
+/// effort with whether their lists are open.
 #[derive(Default)]
 pub struct Components {
 	search: TextEdit,
 	draft: TextEdit,
 	folded: bool,
 	choice: usize,
+	model: usize,
+	models_open: bool,
+	effort: usize,
+	efforts_open: bool,
 }
 
 /// What the stories of the form keep: the text of each field, the switch, and whether the modal is open.
@@ -205,21 +220,53 @@ fn side_by_side() -> Story<Components> {
 			.build();
 
 		let prompt = PromptField::new(&state.draft, "Ask the agent")
-			.on_edit(|state: &mut Components| &mut state.draft)
+			.on_edit(|state: &mut Components| Some(&mut state.draft))
 			.build()
 			.key("story/prompt");
 
 		let markdown = Markdown::new("story/markdown", "**Markdown** with `code` and a list:\n\n- one\n- two").build();
 
+		let mut layer = Vec::new();
+
+		let models = SelectGroup::new("story/models/agent", "Agent", None).choices(MODELS.into_iter().enumerate().map(
+			|(index, name)| {
+				return GroupedChoice::new(["story/models/", name].concat(), name, state.model == index)
+					.on_select(move |state: &mut Components| state.model = index);
+			},
+		));
+
+		let unavailable =
+			SelectGroup::new("story/models/other", "Other agent", None).unavailable("Not installed", None);
+
+		let model = GroupedSelect::new("story/model", "Model", MODELS[state.model], None)
+			.group(models)
+			.group(unavailable)
+			.open(state.models_open)
+			.on_toggle(|state: &mut Components| state.models_open = !state.models_open)
+			.on_close(|state: &mut Components| state.models_open = false)
+			.build(&mut layer);
+
+		let effort = EffortSlider::new("story/effort", "Effort", &EFFORTS, state.effort)
+			.open(state.efforts_open)
+			.on_toggle(|state: &mut Components| state.efforts_open = !state.efforts_open)
+			.on_close(|state: &mut Components| state.efforts_open = false)
+			.on_choose(|state: &mut Components, stop| state.effort = stop)
+			.build(&mut layer);
+
 		let body = col()
 			.gap(theme.spacing.extra_large)
 			.child(controls)
 			.child(labelled(theme, "PromptField", col().w(COLUMN_WIDTH).child(prompt)))
+			.child(labelled(
+				theme,
+				"GroupedSelect and EffortSlider",
+				row().gap(theme.spacing.small).child(model).child(effort),
+			))
 			.child(labelled(theme, "Markdown", col().w(COLUMN_WIDTH).child(markdown)))
 			.child(labelled(theme, "ChoiceGroup", col().w(COLUMN_WIDTH).child(choices)))
 			.child(labelled(theme, "SearchField", col().w(COLUMN_WIDTH).child(search)))
 			.child(labelled(theme, "Sidebar and SidebarGroup", sidebar));
 
-		return frame(body);
+		return with_overlays(frame(body), layer);
 	});
 }

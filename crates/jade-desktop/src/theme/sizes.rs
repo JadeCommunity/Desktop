@@ -63,6 +63,19 @@ pub struct Sizes {
 
 	/// The width of a window over the shell that holds a form, such as the settings.
 	pub modal_width: f32,
+
+	/// The widest the list of a select with groups gets, such as the models of a new session. A longer line wraps.
+	pub grouped_select_width: f32,
+
+	/// The track of the effort slider: its width, its height, and the width of its handle.
+	pub effort_track_width: f32,
+
+	pub effort_track_height: f32,
+
+	pub effort_handle_width: f32,
+
+	/// The side of a square of the glow of the effort slider's last stop.
+	pub effort_particle: f32,
 }
 
 impl Sizes {
@@ -88,6 +101,11 @@ impl Sizes {
 			spinner: 12.0,
 			divider: 1.0,
 			modal_width: 560.0,
+			grouped_select_width: 360.0,
+			effort_track_width: 240.0,
+			effort_track_height: 20.0,
+			effort_handle_width: 12.0,
+			effort_particle: 3.0,
 		};
 	}
 }

@@ -29,12 +29,9 @@ pub fn main_area(state: &ShellState, theme: &Theme, layer: &mut Vec<El>) -> (El,
 	);
 
 	return match &state.main {
-		MainView::NewSession(new) if reachable => (
-			main.center()
-				.padding(theme.spacing.extra_large)
-				.child(new_session(state, new, theme)),
-			TopRow::default(),
-		),
+		MainView::NewSession(new) if reachable => {
+			(main.child(new_session(state, new, theme, layer)), TopRow::default())
+		}
 		MainView::Session(open) if reachable => {
 			let top_row = top_row(state, open, theme, layer);
 
