@@ -1,4 +1,5 @@
-//! The lists of sessions, agents and projects of a profile (D-0082).
+//! The lists of sessions, agents, projects and plugin settings of a profile
+//! (D-0082).
 //!
 //! A [`List`] starts from what the host returns for its list method and
 //! follows the updates of its topic (D-0083). The rules, which a

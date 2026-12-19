@@ -12,6 +12,7 @@ use super::support::SESSION_REMOVED;
 use super::support::SESSION_SETTLED;
 use super::support::SESSION_WAITING;
 use super::support::SESSION_WORKING;
+use super::support::SETTINGS_CHANGED;
 use super::support::until;
 use crate::Client;
 use crate::ListStatus;
@@ -26,6 +27,8 @@ use jade_protocol::AgentState;
 use jade_protocol::ProtocolVersion;
 use jade_protocol::Session;
 use jade_protocol::SessionState;
+use jade_protocol::SettingControl;
+use jade_protocol::SettingSource;
 use jade_protocol::VersionRange;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -44,6 +47,7 @@ async fn ready() -> Result<(Harness, ListHost, Client, ProfileLists), Box<dyn st
 	until(&lists.sessions, |listing| return listing.status == ListStatus::Ready).await?;
 	until(&lists.agents, |listing| return listing.status == ListStatus::Ready).await?;
 	until(&lists.projects, |listing| return listing.status == ListStatus::Ready).await?;
+	until(&lists.settings, |listing| return listing.status == ListStatus::Ready).await?;
 
 	return Ok((harness, host, client, lists));
 }
@@ -178,6 +182,40 @@ async fn lists_follow_the_projects() -> TestResult {
 	let listing = until(&lists.projects, |listing| return listing.entries.len() == 1).await?;
 
 	assert_eq!(listing.entries[0].name, "rune");
+
+	return Ok(());
+}
+
+#[tokio::test]
+async fn lists_follow_the_settings_of_the_plugins() -> TestResult {
+	let (_harness, host, _client, lists) = ready().await?;
+
+	let plugins = lists.settings.entries();
+	assert_eq!(plugins.iter().map(|plugin| return plugin.plugin.as_str()).collect::<Vec<_>>(), ["claude-code", "pi"]);
+
+	host.settings.upsert(SETTINGS_CHANGED)?;
+	let listing = until(&lists.settings, |listing| {
+		return listing
+			.entries
+			.iter()
+			.flat_map(|plugin| return &plugin.settings)
+			.any(|setting| return setting.source == SettingSource::Profile);
+	})
+	.await?;
+
+	assert_eq!(listing.entries.len(), 2, "the change replaced the settings of Pi");
+
+	let variables = listing.entries[1]
+		.settings
+		.iter()
+		.find(|setting| return setting.key == "environment")
+		.map(|setting| return &setting.control);
+
+	let Some(SettingControl::Variables(variables)) = variables else {
+		return Err("Pi has no variables".into());
+	};
+
+	assert_eq!(variables.value.get("JADE_PROOF").map(String::as_str), Some("1"));
 
 	return Ok(());
 }
