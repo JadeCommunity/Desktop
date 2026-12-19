@@ -44,9 +44,8 @@ icons = [
 	"reicon:code-file",
 	"reicon:image",
 
-	# The icons of the shell: the new session button, the host of a row, the mark of a session that waits, the settings
-	# button and the button that hides the sidebar.
-	"reicon:edit",
+	# The icons of the shell: the host of a row, the mark of a session that waits, the settings button and the button
+	# that hides the sidebar. The new session button draws `reicon:plus` from the list above.
 	"reicon:monitor",
 	"reicon:alert-circle-filled",
 	"reicon:settings",

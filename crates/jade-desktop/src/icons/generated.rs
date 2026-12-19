@@ -3,7 +3,7 @@
 //! - `reicon`: Reicon 1.4.1, from `@iconify-json/reicon` 1.2.7, license MIT (<https://github.com/dqev/reicon/blob/main/LICENSE>).
 //! - `simple-icons`: Simple Icons 16.41.0, from `@iconify-json/simple-icons` 1.2.107, license CC0-1.0 (<https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md>).
 //!
-//! Digest of the icons: sha256:d9a983905e4c8d9ce1c530c7987bb9d80c6ee91c51742fbe8278f0f3e671b1c1
+//! Digest of the icons: sha256:0cb5de9d95183c5c7bbb052146ff35333eca58d1494e5e1c1ff63e89748ba719
 
 use rune::Icon;
 
@@ -223,12 +223,6 @@ pub static REICON_IMAGE: Icon = Icon {
 	body: r#"<g fill="currentColor" fill-rule="evenodd" clip-rule="evenodd"><path d="M7.5 6.75a2.25 2.25 0 1 0 0 4.5a2.25 2.25 0 0 0 0-4.5M6.75 9a.75.75 0 1 1 1.5 0a.75.75 0 0 1-1.5 0"/><path d="M7.067 2.75h9.866c.952 0 1.713 0 2.327.05c.63.052 1.172.16 1.67.413a4.25 4.25 0 0 1 1.857 1.858c.253.497.361 1.04.413 1.67c.05.613.05 1.374.05 2.326v5.913c0 .943 0 1.696-.052 2.306c-.053.619-.16 1.153-.411 1.644a4.25 4.25 0 0 1-1.857 1.857c-.498.254-1.04.361-1.67.413c-.614.05-1.375.05-2.327.05H7.068c-.953 0-1.713 0-2.328-.05c-.63-.052-1.172-.16-1.67-.413l-.037-.02a4.25 4.25 0 0 1-1.82-1.838C.96 18.433.852 17.89.8 17.26c-.05-.613-.05-1.374-.05-2.326V9.067c0-.952 0-1.713.05-2.327c.052-.63.16-1.172.413-1.67a4.25 4.25 0 0 1 1.858-1.857c.497-.253 1.04-.361 1.67-.413c.613-.05 1.374-.05 2.326-.05M21.75 9.1v4.07l-4.013-4.013a1.75 1.75 0 0 0-2.474 0L9.499 14.92l-1.242-1.243a1.75 1.75 0 0 0-2.475 0l-3.485 3.485l-.002-.024c-.044-.546-.045-1.246-.045-2.238V9.1c0-.992 0-1.692.045-2.238c.044-.537.127-.86.255-1.11A2.75 2.75 0 0 1 3.752 4.55c.25-.128.573-.21 1.11-.255c.546-.044 1.246-.045 2.238-.045h9.8c.992 0 1.692 0 2.238.045c.537.044.86.127 1.11.255a2.75 2.75 0 0 1 1.202 1.202c.128.25.21.573.255 1.11c.044.546.045 1.246.045 2.238M3.656 19.399a2.7 2.7 0 0 1-.799-.676l3.985-3.985a.25.25 0 0 1 .354 0l1.773 1.773a.75.75 0 0 0 1.06 0l6.294-6.293a.25.25 0 0 1 .354 0l5.073 5.073c-.001.79-.007 1.375-.045 1.847c-.044.537-.127.86-.255 1.11a2.75 2.75 0 0 1-1.201 1.202c-.252.128-.574.21-1.111.255c-.546.044-1.246.045-2.238.045H7.1c-.992 0-1.692 0-2.238-.045c-.537-.044-.86-.127-1.11-.255z"/></g>"#,
 };
 
-pub static REICON_EDIT: Icon = Icon {
-	name: "reicon:edit",
-	view: 24.0,
-	body: r#"<g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M11 2H9C4 2 2 4 2 9v6c0 5 2 7 7 7h6c5 0 7-2 7-7v-2"/><path stroke-miterlimit="10" d="M16.04 3.02L8.16 10.9c-.3.3-.6.89-.66 1.32l-.43 3.01c-.16 1.09.61 1.85 1.7 1.7l3.01-.43c.42-.06 1.01-.36 1.32-.66l7.88-7.88c1.36-1.36 2-2.94 0-4.94s-3.58-1.36-4.94 0"/><path stroke-miterlimit="10" d="M14.91 4.15a7.14 7.14 0 0 0 4.94 4.94"/></g>"#,
-};
-
 pub static REICON_MONITOR: Icon = Icon {
 	name: "reicon:monitor",
 	view: 24.0,
@@ -332,7 +326,6 @@ pub static ALL: &[&Icon] = &[
 	&REICON_FILE_TEXT,
 	&REICON_CODE_FILE,
 	&REICON_IMAGE,
-	&REICON_EDIT,
 	&REICON_MONITOR,
 	&REICON_ALERT_CIRCLE_FILLED,
 	&REICON_SETTINGS,

@@ -29,8 +29,8 @@ use crate::components::Spinner;
 use crate::components::Switch;
 use crate::components::TextField;
 use crate::components::with_overlays;
-use crate::icons::generated::REICON_EDIT;
 use crate::icons::generated::REICON_MORE_H;
+use crate::icons::generated::REICON_PLUS;
 use crate::theme::Theme;
 
 const COLUMN_WIDTH: f32 = 260.0;
@@ -200,7 +200,7 @@ fn side_by_side() -> Story<Components> {
 				"IconButton",
 				row()
 					.gap(theme.spacing.small)
-					.child(IconButton::new(&REICON_EDIT, "New session").build())
+					.child(IconButton::new(&REICON_PLUS, "New session").build())
 					.child(IconButton::quiet(&REICON_MORE_H, "Session actions").build()),
 			))
 			.child(labelled(theme, "Spinner", Spinner::build()));
